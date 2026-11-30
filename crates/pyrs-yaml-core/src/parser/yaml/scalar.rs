@@ -337,6 +337,55 @@ pub fn detect_block_header(yaml: &str, content_start: usize) -> BlockHeader {
         }
     }
 
+    // An empty block scalar *inside an explicit key body* gets a span whose start is the `:` that
+    // closes the key, one physical line below its header (measured: granit reports 13..13 for
+    // `?\n  0?,': |+\n:\n  ~\n`, where the `|+` sits at 10). Neither content-start fallback above
+    // fires because byte 13 is `:`. The guard here is deliberately narrow: the span's line must
+    // consist only of the explicit-key value marker (indent + `:` + break), and the line above it
+    // must end in a valid sigil header. A content line beginning with `|`, a quoted key holding a
+    // sigil, and an anchor's `&>` all fail one of those two tests and keep the old default.
+    // Cheap gate first: the measured shape starts on `:`, so every other call — including every
+    // block scalar with a content line, which already returned from the main scan — leaves this
+    // fallback without a single back-scan. That keeps the recovery free on the hot parse path.
+    if bytes.get(content_start) != Some(&b':') {
+        return BlockHeader::default();
+    }
+    let span_line_start = (0..content_start)
+        .rev()
+        .find(|&k| bytes[k] == b'\n' || bytes[k] == b'\r')
+        .map_or(0, |k| k + 1);
+    let span_line_end = (span_line_start..bytes.len())
+        .find(|&k| bytes[k] == b'\n' || bytes[k] == b'\r')
+        .unwrap_or(bytes.len());
+    let span_line = &bytes[span_line_start..span_line_end];
+    let leading = span_line
+        .iter()
+        .position(|b| !matches!(b, b' ' | b'\t'))
+        .unwrap_or(span_line.len());
+    let is_explicit_key_close =
+        span_line.get(leading) == Some(&b':') && leading + 1 == span_line.len();
+    if is_explicit_key_close && span_line_start > 0 {
+        let mut prior_end = span_line_start - 1;
+        while prior_end > 0 && matches!(bytes[prior_end - 1], b' ' | b'\t') {
+            prior_end -= 1;
+        }
+        let prior_start = (0..prior_end)
+            .rev()
+            .find(|&k| bytes[k] == b'\n' || bytes[k] == b'\r')
+            .map_or(0, |k| k + 1);
+        let line = &bytes[prior_start..prior_end];
+        // The tail grammar is the guard, not position guessing: a sigil inside a quoted key or
+        // an anchor is followed by the quote/colon/name that closes it, so `parse_block_header_tail`
+        // refuses it. Only a sigil whose tail reaches this line's end can be the header — the same
+        // answer the main scan reaches, without a second quote tracker (GitHub issue #800).
+        if let Some(k) = line.iter().position(|b| matches!(b, b'|' | b'>')) {
+            let sigil = prior_start + k;
+            if let Some(header) = parse_block_header_tail(bytes, sigil + 1, prior_end) {
+                return header;
+            }
+        }
+    }
+
     BlockHeader::default()
 }
 
@@ -440,6 +489,51 @@ mod tests {
                 CustomNode::Scalar { chomping, .. } => assert_eq!(chomping, &want, "{src:?}"),
                 other => panic!("expected a scalar value, got {other:?}"),
             }
+        }
+    }
+
+    /// An empty block scalar inside an explicit (complex) key is reported by the reader with a
+    /// span whose start lands on the `:` that closes the key body, not on the `|`/`>` header —
+    /// measured 10..13 for the emitted `?\n  0?,': |+\n:\n  ~\n`. Both content-start fallbacks
+    /// above only fire when the byte at `content_start` is itself a sigil, so this shape read back
+    /// as Clip, and the next emission spelled `|`: one byte lost per round. GitHub issue #812,
+    /// libFuzzer `yaml_roundtrip` crash-5f393a17eae637d8101e6b2076b66538d81d850c.
+    #[test]
+    fn an_empty_block_scalar_behind_an_explicit_key_keeps_its_indicator_across_rounds() {
+        use crate::ast::CustomNode;
+        use crate::parser::parse;
+        use crate::parser::yaml::Schema;
+        use crate::serializer::to_yaml;
+
+        // The 10-byte minimised input, and the writer's own first emission. Both must settle.
+        for src in ["? 0?,': |+", "?\n  0?,': |+\n:\n  ~\n"] {
+            let node = parse(src, Schema::Core).unwrap_or_else(|e| panic!("{src:?}: {e}"));
+            let one = to_yaml(&node);
+            let again = parse(&one, Schema::Core)
+                .unwrap_or_else(|e| panic!("emitted document refused: {e}\n---\n{one:?}"));
+            assert_eq!(
+                to_yaml(&again),
+                one,
+                "second round must not drop the chomping: {one:?}"
+            );
+        }
+
+        // Reader level: the header lives on the line above span start, and is recovered.
+        let src = "?\n  0?,': |+\n:\n  ~\n";
+        let node = parse(src, Schema::Core).expect("valid");
+        let CustomNode::Mapping { pairs, .. } = &node else {
+            panic!("expected a mapping, got {node:?}");
+        };
+        let (key, _) = pairs.iter().next().expect("one pair");
+        let CustomNode::Mapping { pairs: inner, .. } = key else {
+            panic!("expected a mapping key, got {key:?}");
+        };
+        let (_, value) = inner.iter().next().expect("one inner pair");
+        match value {
+            CustomNode::Scalar { chomping, .. } => {
+                assert_eq!(chomping, &Chomping::Keep, "lost the `+` on re-read")
+            }
+            other => panic!("expected a scalar value, got {other:?}"),
         }
     }
 
