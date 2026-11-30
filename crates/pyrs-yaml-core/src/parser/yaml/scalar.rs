@@ -344,6 +344,12 @@ pub fn detect_block_header(yaml: &str, content_start: usize) -> BlockHeader {
     // consist only of the explicit-key value marker (indent + `:` + break), and the line above it
     // must end in a valid sigil header. A content line beginning with `|`, a quoted key holding a
     // sigil, and an anchor's `&>` all fail one of those two tests and keep the old default.
+    // Cheap gate first: the measured shape starts on `:`, so every other call — including every
+    // block scalar with a content line, which already returned from the main scan — leaves this
+    // fallback without a single back-scan. That keeps the recovery free on the hot parse path.
+    if bytes.get(content_start) != Some(&b':') {
+        return BlockHeader::default();
+    }
     let span_line_start = (0..content_start)
         .rev()
         .find(|&k| bytes[k] == b'\n' || bytes[k] == b'\r')
