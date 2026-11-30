@@ -42,6 +42,12 @@ status: new
 
 #### 变更
 
+- **属性层不再把 issue #812 形态的 chomping 漂移归入 `BlockRestyled`** —— 空 block body 声明 `Keep`
+  且处于 block 上下文时，是唯一一处写入器逐字拼写 header、读取器也逐字读回的位置；因此 `|+` 读回 `|`
+  是丢失 header，而非归一化。`diff_trees` 现以 `effective_chomping` 判定该情形并记为 residual；flow
+  上下文与映射键位置没有 header 可丢，非 `Keep` 声明在声明与读回之间有读写规则，故均保留具名归一化。
+  最小 seed `? 0?,': |+` 由具名回归测试重放，在本次改动前该测试会失败。
+
 - **幂等语料门禁现在把 issue #808 的两个发现输入作为可达 seed 收进语料** —— 显式键 seed 按
   解析出的 AST 计数（全语料 103，下限 93）；写入器里重复的 note 归属谓词（pair 行槽位、
   header 位置、marker 形态）合并为单一函数，且已记录的 1,944 条逐 shape 的 seed emission

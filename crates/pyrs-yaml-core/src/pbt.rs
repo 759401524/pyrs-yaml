@@ -103,6 +103,7 @@ mod tests {
         b: &crate::ast::CustomNode,
         path: &str,
         in_flow: bool,
+        as_key: bool,
         labels: &mut std::collections::BTreeSet<Normalization>,
         residual: &mut Vec<String>,
     ) {
@@ -155,7 +156,35 @@ mod tests {
                         labels.insert(BlockRestyled);
                     }
                 }
-                if ca != cb || ia != ib {
+                // A chomping difference is only a legitimate normalization when the writer
+                // itself published it: `effective_chomping` is the header actually emitted for
+                // the claim `ca`, so `cb == effective_chomping(...)` means the writer rewrote an
+                // unspellable claim and the reader faithfully read that rewrite back. Anything
+                // else is the reader losing a header the writer DID spell (issue #812's `|+`
+                // read as `|`) and must surface as a residual.
+                if ca != cb {
+                    // Strict only where the serializer writes the header verbatim AND the reader
+                    // reads it back verbatim: an exactly empty body with a Keep claim, the shape
+                    // issue #812 lost. Other claims have rules between the claim and the re-read
+                    // (Strip -> Clip even on an empty body; break-only or trailing-break-less
+                    // bodies map the claim again), key positions drop the header entirely, and a
+                    // flow context spells an empty body without a header at all - those stay
+                    // named normalizations.
+                    let written = crate::serializer::effective_chomping(
+                        va,
+                        ca,
+                        va.lines().find(|l| !l.is_empty()).is_none(),
+                    );
+                    let strict = !as_key && !in_flow && va.is_empty() && *ca == Chomping::Keep;
+                    let explained = !strict || *cb == written;
+                    if explained {
+                        labels.insert(BlockRestyled);
+                    } else {
+                        residual.push(format!(
+                            "chomping at {path}: claim {ca:?} written {written:?} -> re-read {cb:?}"
+                        ));
+                    }
+                } else if ia != ib {
                     labels.insert(BlockRestyled);
                 }
             }
@@ -225,10 +254,11 @@ mod tests {
                         kb,
                         &format!("{here}[key]"),
                         child_flow,
+                        true,
                         labels,
                         residual,
                     );
-                    diff_trees(va, vb, &here, child_flow, labels, residual);
+                    diff_trees(va, vb, &here, child_flow, false, labels, residual);
                 }
             }
             (
@@ -268,6 +298,7 @@ mod tests {
                         xb,
                         &format!("{path}[{i}]"),
                         *fa || in_flow,
+                        false,
                         labels,
                         residual,
                     );
@@ -336,7 +367,7 @@ mod tests {
     ) -> (std::collections::BTreeSet<Normalization>, Vec<String>) {
         let mut labels = std::collections::BTreeSet::new();
         let mut residual = note_reach(before, emitted);
-        diff_trees(before, after, "$", false, &mut labels, &mut residual);
+        diff_trees(before, after, "$", false, false, &mut labels, &mut residual);
         (labels, residual)
     }
 
@@ -2033,6 +2064,88 @@ mod tests {
             value.as_ref(),
             "'",
             "a container key's item keeps the claim"
+        );
+    }
+
+    /// The property tier's oracle must classify an issue-#812-shaped chomping drift as a
+    /// residual instead of absorbing it under `BlockRestyled`. `before` is parsed from the
+    /// committed minimal seed (explicit key + empty body + `|+`); `after` downgrades only
+    /// that empty scalar's chomping to `Clip`, the shape the pre-fix reader produced.
+    #[test]
+    fn an_empty_body_chomping_drift_is_a_residual_not_a_normalization() {
+        use crate::ast::Chomping;
+        let seed = "? 0?,': |+";
+        let before = parse_with_options(seed, true, Schema::Core, 1000, DuplicateKeys::AsIs)
+            .expect("the minimal issue-#812 seed must parse");
+        let mut downgraded = 0usize;
+        fn downgrade(node: crate::ast::CustomNode, n: &mut usize) -> crate::ast::CustomNode {
+            use crate::ast::CustomNode as N;
+            match node {
+                N::Scalar {
+                    value,
+                    style,
+                    chomping,
+                    block_indent,
+                    meta,
+                } if value.is_empty() && chomping == Chomping::Keep => {
+                    *n += 1;
+                    N::Scalar {
+                        value,
+                        style,
+                        chomping: Chomping::Clip,
+                        block_indent,
+                        meta,
+                    }
+                }
+                N::Mapping {
+                    pairs,
+                    flow_style,
+                    meta,
+                } => {
+                    let rebuilt = pairs
+                        .into_iter()
+                        .map(|(k, v)| (downgrade(k, n), downgrade(v, n)))
+                        .collect();
+                    N::Mapping {
+                        pairs: rebuilt,
+                        flow_style,
+                        meta,
+                    }
+                }
+                N::Sequence {
+                    items,
+                    flow_style,
+                    meta,
+                } => N::Sequence {
+                    items: items.into_iter().map(|it| downgrade(it, n)).collect(),
+                    flow_style,
+                    meta,
+                },
+                other => other,
+            }
+        }
+        let after = downgrade(before.clone(), &mut downgraded);
+        assert_eq!(downgraded, 1, "the seed has exactly one empty Keep scalar");
+
+        let mut labels = std::collections::BTreeSet::new();
+        let mut residual = Vec::new();
+        diff_trees(
+            &before,
+            &after,
+            "$",
+            false,
+            false,
+            &mut labels,
+            &mut residual,
+        );
+
+        assert!(
+            !labels.contains(&Normalization::BlockRestyled),
+            "a reader-lost `+` must no longer be filed under BlockRestyled"
+        );
+        assert!(
+            residual.iter().any(|r| r.contains("chomping")),
+            "issue-#812-shaped chomping drift must reach residual after tightening"
         );
     }
 }
