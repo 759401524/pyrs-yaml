@@ -56,6 +56,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **An empty block scalar behind an explicit key keeps its chomping indicator across rounds** —
+  the reader reported such a scalar's span starting on the `:` that closes the key body, one line
+  below its `|`/`>` header, so the indicator fell outside the header scan and `|+` read back as
+  `|`; the next emission lost the `+` again (GitHub issue #812, libFuzzer `yaml_roundtrip`
+  crash-5f393a17). The header is now recovered from the line above the explicit-key close, with
+  the same tail grammar that keeps a sigil inside a quoted key from being mistaken for a header.
+
 - **Fuzzing found the writer emitting a document its own reader refuses** — merge expansion's
   orphaned-anchor repair could resurrect a tagged key that a sibling alias key had collided
   with, so two `! ""` keys appeared in one mapping. Rewritten tagged keys now fold with the
