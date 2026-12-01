@@ -38,6 +38,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **An explicit key that itself contains a block sigil no longer loses the empty body's chomping** —
+  issue #814's three `yaml_roundtrip` crashes all had a key like `0|,': |+`: the reader's
+  explicit-key fallback took the *first* `|` on the key line, found `,': |+` after it, and the
+  header grammar rejected it, so the real trailing `|+` was never tried and the empty body read
+  back as Clip (one byte lost per round, in all eight writer shapes). The fallback now tries every
+  sigil on the line and takes the first with a legal header tail — the same first-legal-tail rule
+  the main scan already uses, so a sigil inside a quoted key or an anchor is still refused (#800).
+  The three inputs are committed as reachable seeds under `fuzz/seeds/yaml_roundtrip/`; the fuzz
+  inventory moves from 353 seeds (230 `former-crash-*`) to 356 (233).
+
 - **The property tier no longer files an issue-#812-shaped chomping drift under `BlockRestyled`** —
   an empty block body that claims `Keep`, in a block context where the writer spells the header
   verbatim and the reader reads it back verbatim, is the one position where `|+` coming back as

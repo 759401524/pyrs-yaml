@@ -42,6 +42,13 @@ status: new
 
 #### 变更
 
+- **显式键自身含 block sigil 时，不再丢失空 body 的 chomping** —— issue #814 的三个
+  `yaml_roundtrip` 崩溃输入都有形如 `0|,': |+` 的键：reader 的显式键 fallback 取行内
+  *第一个* `|`，其后是 `,': |+`，头部文法拒绝，真正的行尾 `|+` 从未被尝试，空 body
+  于是读回 Clip（每轮丢一个字节，八组 writer 形态全中）。fallback 现遍历行内所有 sigil，
+  取第一个尾部文法规格合法的——与主扫描相同的"首个合法尾部"规则，因此引号键或 anchor
+  内的 sigil 仍被拒绝（#800）。三个输入已作为可达 seed 落到 `fuzz/seeds/yaml_roundtrip/`。
+
 - **属性层不再把 issue #812 形态的 chomping 漂移归入 `BlockRestyled`** —— 空 block body 声明
   `Keep` 且处于 block 上下文时，是唯一一处写入器逐字拼写 header、读取器也逐字读回的位置；
   因此 `|+` 读回 `|` 是丢失 header，而非归一化。`diff_trees` 现以 `effective_chomping` 判定该情形

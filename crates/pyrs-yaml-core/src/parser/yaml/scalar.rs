@@ -378,7 +378,15 @@ pub fn detect_block_header(yaml: &str, content_start: usize) -> BlockHeader {
         // an anchor is followed by the quote/colon/name that closes it, so `parse_block_header_tail`
         // refuses it. Only a sigil whose tail reaches this line's end can be the header — the same
         // answer the main scan reaches, without a second quote tracker (GitHub issue #800).
-        if let Some(k) = line.iter().position(|b| matches!(b, b'|' | b'>')) {
+        // Try every sigil, not just the first: an explicit key may itself contain a `|` before
+        // the real `|+` at the end of the line (`? 0|,': |+` from issue #814). The first sigil's
+        // tail is rejected by the grammar, the trailing header's is not — exactly the same
+        // first-legal-tail rule the main scan applies above.
+        for k in line
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| matches!(b, b'|' | b'>').then_some(i))
+        {
             let sigil = prior_start + k;
             if let Some(header) = parse_block_header_tail(bytes, sigil + 1, prior_end) {
                 return header;
@@ -534,6 +542,36 @@ mod tests {
                 assert_eq!(chomping, &Chomping::Keep, "lost the `+` on re-read")
             }
             other => panic!("expected a scalar value, got {other:?}"),
+        }
+    }
+
+    /// Issue #814: a key that itself contains a `|` before the real `|+` header. The fallback
+    /// used to take the first sigil on the line, hand `,': |+` to the tail grammar, get `None`
+    /// and fall back to Clip — so `|+` was lost on every round, all eight writer shapes.
+    #[test]
+    fn an_explicit_key_with_an_embedded_sigil_keeps_the_empty_body_header() {
+        use crate::parser::parse;
+        use crate::parser::yaml::Schema;
+        use crate::serializer::to_yaml;
+
+        // The three issue-#814 shapes, reduced to the inline explicit key that distinguishes
+        // them: each key carries a `|` before the real `|+` header. The writer turns these into
+        // a multi-line explicit key, where the reader's fallback must still find the trailing
+        // `|+` rather than the `|` embedded in the key.
+        for src in [
+            "? 0|,': |+",             // embedded `|` directly after `0`
+            "? 0|,,': |+",            // embedded `|` with more commas
+            "? 0?,,,,,,, 0|,,,': |+", // embedded `|` later in a longer key
+        ] {
+            let node = parse(src, Schema::Core).unwrap_or_else(|e| panic!("{src:?}: {e}"));
+            let one = to_yaml(&node);
+            let again = parse(&one, Schema::Core)
+                .unwrap_or_else(|e| panic!("emitted document refused: {e}\n---\n{one:?}"));
+            assert_eq!(
+                to_yaml(&again),
+                one,
+                "second round must not drop the chomping: {one:?}"
+            );
         }
     }
 
