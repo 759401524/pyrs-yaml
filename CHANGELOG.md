@@ -42,10 +42,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   an empty block body that claims `Keep`, in a block context where the writer spells the header
   verbatim and the reader reads it back verbatim, is the one position where `|+` coming back as
   `|` is a lost header rather than a normalization. `diff_trees` now checks that case against
-  `effective_chomping` (exposed crate-internally) and reports it as a residual; a flow-context or
-  mapping-key body has no header to lose, and a non-`Keep` claim has a writer/reader rule between
-  claim and re-read, so those keep their named normalization. The minimal seed `? 0?,': |+` is
-  replayed by a named regression test that would have reddened before this change.
+  `effective_chomping` (exposed crate-internally) and reports it as a residual; a quoted, inline,
+  flow-context or mapping-key body has no header to lose, and a non-`Keep` claim has a writer/reader
+  rule between claim and re-read, so those keep their named normalization. The block-scalar
+  generator now draws an empty body, so the shape is reached by the property tier instead of only
+  by fuzz (60 of 4000 drawn trees, half behind an explicit marker); the newly reachable empty
+  plain token written as `~` is filed under `NullToken` rather than reported as a value change.
+  The minimal seed `? 0?,': |+` is replayed by a named regression test that would have reddened
+  before this change.
 
 - **The idempotence corpus gate now carries the two issue-#808 discovery inputs as reachable
   seeds** — explicit-key seeds are counted from the parsed AST (103 of the corpus, floor 93);

@@ -1710,7 +1710,7 @@ pub mod proptest_strategies {
     /// A lone `\r` stays out: every YAML reader reads it as a line break, so only a
     /// double-quoted escape could carry it and the value would come back as `\n`.
     fn arb_scalar_text(block: bool) -> impl Strategy<Value = String> {
-        let pattern = if block { "[ -~\\n\\t]+" } else { "[ -~]+" };
+        let pattern = if block { "[ -~\\n\\t]*" } else { "[ -~]+" };
         proptest::string::string_regex(pattern).expect("regex")
     }
 

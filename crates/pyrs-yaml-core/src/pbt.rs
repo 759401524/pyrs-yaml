@@ -140,11 +140,21 @@ mod tests {
                 },
             ) => {
                 if va != vb {
-                    residual.push(format!(
-                        "value at {path}: {} -> {}",
-                        excerpt(va),
-                        excerpt(vb)
-                    ));
+                    // An empty scalar written in a position where no header or quote can carry
+                    // it (a flow body, or a plain token under properties) is spelled `~`, and
+                    // the reader reports that spelling as the scalar's text. Both sides still
+                    // denote the same null under the Core schema; `NullToken` is the existing
+                    // name for that normalization. Only the empty->null-token direction is
+                    // exempt - a real value turning into `~` is still a residual.
+                    if va.is_empty() && null_token(vb) {
+                        labels.insert(NullToken);
+                    } else {
+                        residual.push(format!(
+                            "value at {path}: {} -> {}",
+                            excerpt(va),
+                            excerpt(vb)
+                        ));
+                    }
                     return;
                 }
                 if sa != sb {
@@ -169,13 +179,19 @@ mod tests {
                     // (Strip -> Clip even on an empty body; break-only or trailing-break-less
                     // bodies map the claim again), key positions drop the header entirely, and a
                     // flow context spells an empty body without a header at all - those stay
-                    // named normalizations.
+                    // named normalizations. With an empty body now drawable by the generator, an
+                    // inline style (quoted or plain) is one more such position: it spells the
+                    // body as `""`/`~`, so only a BLOCK style can actually lose a header.
                     let written = crate::serializer::effective_chomping(
                         va,
                         ca,
                         va.lines().find(|l| !l.is_empty()).is_none(),
                     );
-                    let strict = !as_key && !in_flow && va.is_empty() && *ca == Chomping::Keep;
+                    let strict = !as_key
+                        && !in_flow
+                        && matches!(sa, ScalarStyle::Literal | ScalarStyle::Folded)
+                        && va.is_empty()
+                        && *ca == Chomping::Keep;
                     let explained = !strict || *cb == written;
                     if explained {
                         labels.insert(BlockRestyled);
