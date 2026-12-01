@@ -260,7 +260,11 @@ struct Serializer {
 /// map equality reads that field: a container key `|+1` beside `|` was accepted by the
 /// reader and emitted as two identical `? …: |` keys its own reader refuses (libFuzzer
 /// `yaml_roundtrip` crash-469125e3).
-fn effective_chomping(value: &str, chomping: &Chomping, no_content_line: bool) -> Chomping {
+pub(crate) fn effective_chomping(
+    value: &str,
+    chomping: &Chomping,
+    no_content_line: bool,
+) -> Chomping {
     if value.is_empty() {
         return *chomping;
     }
