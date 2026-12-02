@@ -43,6 +43,14 @@ status: new
 
 #### 변경
 
+- **명시 키 자체가 block sigil를 가져도 빈 body의 chomping을 잃지 않는다** —
+  issue #814의 `yaml_roundtrip` 크래시 3건은 모두 `0|,': |+` 형태의 키를 가졌다.
+  reader의 명시 키 fallback은 줄의 *첫* `|`를 취해 뒤의 `,': |+`를 헤더 문법이 거부하므로,
+  줄 끝의 실제 `|+`는 시도되지 않고 빈 body가 Clip으로 읽혔다(매 라운드 1바이트씩 손실,
+  8개 writer 형태 모두에서 발생). fallback은 이제 줄의 모든 sigil를 순회하며 뒤가 유효한
+  첫 번째 것을 취한다 — 메인 스캔과 같은 "첫 유효 뒤" 규칙이라 인용 키나 anchor 내부의
+  sigil는 계속 거부된다(#800). 3건은 도달 가능한 seed로 `fuzz/seeds/yaml_roundtrip/`에 저장되었다.
+
 - **속성 계층은 issue #812 형태의 chomping 드리프트를 더 이상 `BlockRestyled`로 분류하지 않는다** —
   빈 block body가 `Keep`를 선언하고 block 컨텍스트에 있을 때는 기록기가 헤더를 그대로 쓰고 판독기도
   그대로 읽는 유일한 위치이므로, `|+`가 `|`로 돌아오는 것은 정규화가 아니라 헤더 손실이다.
