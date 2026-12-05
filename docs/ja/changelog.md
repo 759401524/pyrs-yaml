@@ -15,6 +15,12 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.0] — 2026-12-05
+
+<details markdown="1">
+<summary>CSV/TSV と読み取り専用 XML エンジン · pyq の誤字提案 · 明示キーを持つ空ボディの
+Chomping</summary>
+
 #### 追加
 
 - **`pyrs-csv` は YAML ハブが使う同じ AST を通じて CSV/TSV を読書きする** —— `pyrs-json`、
@@ -88,6 +94,8 @@ status: new
   明示キーを持つ組の後ろのブロックスカラーでは、引用符付きキー内の指示文字 `>` が本来の `|` の
   Chomping 指示子を隠さなくなった。2つの最小化入力は名前付き回帰テストと到達可能な fuzz seed
   になった。
+
+</details>
 
 ### [v0.19.1] — 2026-11-23
 

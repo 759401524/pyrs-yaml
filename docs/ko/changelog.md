@@ -15,6 +15,11 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.0] — 2026-12-05
+
+<details markdown="1">
+<summary>CSV/TSV 및 읽기 전용 XML 엔진 · pyq 오타 제안 · 명시적 키 뒤 빈 본문의 chomping</summary>
+
 #### 추가
 
 - **`pyrs-csv`는 YAML 허브가 쓰는 같은 AST를 통해 CSV/TSV를 읽고 쓴다** — `pyrs-json`,
@@ -85,6 +90,8 @@ status: new
   값의 merge key는 두 번째 포맷에서 키의 주석이 pair 줄과 그 위 줄 사이를 오가지 않는다. 명시적
   키 쌍 뒤의 블록 스칼라에서는 인용된 키 안의 지시 문자 `>`가 실제 `|` chomping 지시자를
   가리지 않는다. 두 최소 입력은 이제 이름 붙은 회귀 테스트와 도달 가능한 fuzz seed다.
+
+</details>
 
 ### [v0.19.1] — 2026-11-23
 
