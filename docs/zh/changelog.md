@@ -17,6 +17,11 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.0] — 2026-12-05
+
+<details markdown="1">
+<summary>CSV/TSV 与只读 XML 引擎 · pyq 拼写提示 · 显式键后空主体的截断标记</summary>
+
 #### 新增
 
 - **`pyrs-csv` 通过 YAML 枢纽所用的同一棵 AST 读写 CSV/TSV** —— 与 `pyrs-json`、`pyrs-toml`
@@ -79,6 +84,8 @@ status: new
   自身的注释在第二次格式化时于 pair 行与上一行之间来回迁移；显式键所对应的块标量，若引号键里
   含指示字符，其 `>` 不再遮蔽真正的 `|` 截断指示符。两个最小化输入现为具名回归测试与可达的
   fuzz seed。
+
+</details>
 
 ### [v0.19.1] — 2026-11-23
 

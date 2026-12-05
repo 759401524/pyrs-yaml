@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.20.0] — 2026-12-05
+
+<details markdown="1">
+<summary>CSV/TSV and read-only XML engines · typo hints in pyq · empty-body chomping across explicit
+keys</summary>
+
 ### Added
 
 - **`pyrs-csv` reads and writes CSV/TSV through the same AST the YAML hub uses** — a new
@@ -88,6 +94,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   above on a second formatting pass; a block scalar behind an explicitly keyed pair whose quoted
   key contains indicator characters no longer lets the `>` in that key shadow the real `|` chomping
   indicator. Both minimized inputs are now named regression tests and reachable fuzz seeds.
+
+</details>
 
 ## [v0.19.1] — 2026-11-23
 
