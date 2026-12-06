@@ -219,7 +219,7 @@ jobs:
         run: |
           set -e
           docker run --rm -v ${{ github.workspace }}:/io -w /io alpine:latest sh -c '
-            apk add py3-pip py3-virtualenv git
+            apk add py3-pip py3-virtualenv py3-packaging git
             sh .ci/pytest-wheel.sh
           '
 
