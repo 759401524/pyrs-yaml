@@ -15,6 +15,13 @@ status: new
 
 ### [Unreleased]
 
+#### 修正
+
+- **`workflow_dispatch` で起動した `Publish` は `SKIP_PUBLISH` を表示し、Release job を起動しない**
+  — tag 以外の ref ではすべての leg が green なのに公開ステップだけが skipped となり、公開成功と誤読
+  できた。実行名をビルド canary と明示し、Release job は `refs/tags/` のみに限定。両方を
+  `tests/test_publish_toolchain.py` が同時に検証する。
+
 ### [v0.20.0] — 2026-12-05
 
 <details markdown="1">

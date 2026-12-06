@@ -17,6 +17,13 @@ status: new
 
 ### [Unreleased]
 
+#### 修复
+
+- **`workflow_dispatch` 触发的 `Publish` 现在标注 `SKIP_PUBLISH`，且不再调度 Release job** —
+  非 tag ref 上曾出现所有 leg 全绿、三个发布步骤却全部跳过的运行，容易被误读为发布成功。
+  运行标题现在明确标记为构建 canary，Release job 仅在 `refs/tags/` 上运行，
+  `tests/test_publish_toolchain.py` 同时锁定这两个条件。
+
 ### [v0.20.0] — 2026-12-05
 
 <details markdown="1">

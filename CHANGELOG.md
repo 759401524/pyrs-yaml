@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A dispatched `Publish` run announces `SKIP_PUBLISH` and never schedules the Release job** —
+  a `workflow_dispatch` on a non-tag ref used to finish green while the three publishing steps
+  were skipped, which read as a successful release. The run title now labels it a build canary,
+  the Release job only runs for `refs/tags/`, and a check in `tests/test_publish_toolchain.py`
+  locks the two together.
+
 ## [v0.20.0] — 2026-12-05
 
 <details markdown="1">

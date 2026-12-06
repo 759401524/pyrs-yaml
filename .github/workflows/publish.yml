@@ -1,5 +1,8 @@
 # Adapted from maturin-generated template for the pyrs-yaml project
 name: Publish
+# A dispatch is a build canary, not a release. Say so in the run title: the old run finished green
+# with a "Release" job whose three publishing steps were skipped, which read as a successful publish.
+run-name: ${{ github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') && format('BUILD CANARY (SKIP_PUBLISH) on {0}', github.ref_name) || format('Publish {0}', github.ref_name) }}
 
 on:
   push:
@@ -547,7 +550,7 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
-    if: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
+    if: ${{ startsWith(github.ref, 'refs/tags/') }}
     needs: [linux, linux-arm64-free-threaded, musllinux, windows, macos, sdist, pyq]
     permissions:
       # Use to sign the release artifacts
