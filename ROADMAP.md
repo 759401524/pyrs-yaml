@@ -152,11 +152,14 @@ end-to-end verification steps are in
 [`docs/dev/csv-tsv-support-design.md`](docs/dev/csv-tsv-support-design.md) and
 [`docs/dev/xml-read-only-design.md`](docs/dev/xml-read-only-design.md).
 
-### Open decision
+### No open decision
 
-| Item | State | Trigger to revisit |
-|:-----|:------|:-------------------|
-| `rust-i18n` as the error-message backend | Deferred 2026-10-16, price on record | A wheel-size or import-time budget is written down. The catalog alone compiles and links 46 crates (113 in the wheel graph, 67 without it); replacing it rewrites one `t!` call site and one locale-parity gate. The measurements are in the review note below. |
+The `rust-i18n` row was closed on 2026-12-07. Its revisit trigger — a wheel-size or import-time
+budget — was written down on 2026-10-16 as a promise and never became a measurement, so the cost was
+accepted rather than carried forward as an unreachable deadline. The graph price is 46 additional
+runtime crates; the benefit side has no byte or instruction number. The ruling, and the measured
+premise that would reopen it, are in
+[`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) `(nd)`.
 
 ### Closed, recorded in the ledger
 
@@ -185,8 +188,8 @@ redone.
 
 | Item | Decision | Rationale |
 |:-----|:---------|:----------|
-| `rust-i18n` as the error-message backend | **Defer, with the price on the record** | Measured on this tree over `cargo metadata`'s resolved graph, following normal edges only and treating a proc-macro crate's subtree as build-time: the wheel reaches **113** crates, and cutting the single `rust-i18n` edge leaves **67** - so **46** crates are compiled and linked for the catalog alone (a second `granit-parser` 1.3.0, `toml`, `serde`/`serde_json`/`serde-saphyr`, `globwalk`/`globset`/`ignore`, `encoding_rs`, `crossbeam-*`), and **58** more sit on the build side. `rust-i18n` 4.2.4 offers two optional features (`load-path`, `log-miss-tr`) and neither removes any of that, because the cone is non-optional. No byte share is claimed for the 3,845,632-byte `.pyd`: symbol attribution needs `cargo-bloat`, which is not a project tool, so this row prices the graph and stops there. |
-| Replacing it | **Not scoped** | The surface is one `t!` call site (`crates/pyrs-yaml-core/src/i18n.rs:106`, the `rust_i18n::t!(key)` inside `format_message`) reached through one external caller (`crates/pyrs-yaml/src/py/convert.rs:16`), over four catalog files (`en`, `ja-JP`, `ko-KR`, `zh-CN`) holding 32 keys each. The minimum substitute is a compile-time key table with the same `%{key}` placeholders plus the env/`locale` detection already written here - and the one locale-parity gate (`scripts/check_i18n.py`) would be rewritten against the new shape, since today it reads the YAML catalog. That is a contained change, bought against a benefit that still has no number in bytes or instructions. Revisit when a wheel-size or import-time budget is written down first. |
+| `rust-i18n` as the error-message backend | **Deferred then, accepted and closed 2026-12-07 — see (nd)** | Measured on this tree over `cargo metadata`'s resolved graph, following normal edges only and treating a proc-macro crate's subtree as build-time: the wheel reaches **113** crates, and cutting the single `rust-i18n` edge leaves **67** - so **46** crates are compiled and linked for the catalog alone (a second `granit-parser` 1.3.0, `toml`, `serde`/`serde_json`/`serde-saphyr`, `globwalk`/`globset`/`ignore`, `encoding_rs`, `crossbeam-*`), and **58** more sit on the build side. `rust-i18n` 4.2.4 offers two optional features (`load-path`, `log-miss-tr`) and neither removes any of that, because the cone is non-optional. No byte share is claimed for the 3,845,632-byte `.pyd`: symbol attribution needs `cargo-bloat`, which is not a project tool, so this row prices the graph and stops there. |
+| Replacing it | **Not scoped** | The surface is one `t!` call site (`crates/pyrs-yaml-core/src/i18n.rs:106`, the `rust_i18n::t!(key)` inside `format_message`) reached through one external caller (`crates/pyrs-yaml/src/py/convert.rs:16`), over four catalog files (`en`, `ja-JP`, `ko-KR`, `zh-CN`) holding 32 keys each. The minimum substitute is a compile-time key table with the same `%{key}` placeholders plus the env/`locale` detection already written here - and the one locale-parity gate (`scripts/check_i18n.py`) would be rewritten against the new shape, since today it reads the YAML catalog. That is a contained change, bought against a benefit that still has no number in bytes or instructions. Closed 2026-12-07 rather than kept on an unreachable trigger: the budget was never written and the substitute was never built. |
 | The earlier ruling on the second `granit-parser` | **Standing, and not overturned here** | That finding was about the *build* graph; this one walks the *link* graph and finds `granit-parser 1.3.0` reached by a normal edge through `rust-i18n-support`. The two agree only if the crate is dead-stripped before the binary is written, which is exactly the claim a graph walk cannot make. Closing this row needs a symbol-level measurement, not another dependency tree. |
 | The open question "replace `granit-parser` with a 100% YAML 1.2 compliant parser" | **Closed, not deferred** | The revisit rule was overdue on it: the item's own note says "Revisit v0.14.0" and four releases have shipped since, and no item may stay unchecked past two reviews. Its premise is gone rather than unproven — the recorded suite rate is 99.75% (405/406) with the single miss `ZYU8` a deliberate strictness rejection, and `docs/dev/quality-ledger.md` already states the rate is saturated, so more work on this axis buys no compliance. The gap that kept the option alive, eager-parse at 0.42x of `yaml-rs`, is measured in the same record to be the structural cost of strict compliance plus comment and span events — the fidelity this project sells, not slack an in-house scanner gets to drop. Reopening needs a measured premise: a prototype that keeps span and comment events and beats granit on the committed Ir scenarios. Until that probe is paid for, a 3-6 month rewrite is a bet, not a roadmap row. |
 
@@ -251,6 +254,22 @@ No item is open. The closed ones, each with its record:
 - **YAML Schema language** — shipped in v0.14.0; `type: map` / `type: seq` arrived in v0.18.0.
 - **`yaml-edit` competitor analysis** — closed 2026-08-11: passive tracking has no value.
 - **Community plugins** — shipped in v0.14.0.
+
+### Named but not open
+
+Two capabilities appear in the docs but have no scope and no version commitment. They are named
+here so a reader can tell the difference between "not done yet" and "not on the roadmap":
+
+- **XML write-back** (`to_xml` / `pyq to-xml`) is slice 3. The `+`-prefixed key convention is locked
+  by the read-only design, but opening a writer would move golden fixtures, four-locale docs and the
+  stubs together. See [`docs/dev/xml-read-only-design.md`](docs/dev/xml-read-only-design.md) §10.
+- **INI writing** stays with the user's tools. INI has no official grammar; this project reads it
+  through `configparser.RawConfigParser` in strict mode, and writing it would mean inventing one.
+  See [`docs/en/guides/formats.md`](docs/en/guides/formats.md) §INI.
+
+Neither is a deferred item on the two-review clock: both are outside the roadmap until a measured
+need and a scope are written. The reasoning is recorded in
+[`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) `(ne)`.
 
 **Committed and shipped**: v0.11.0 through v0.18.0. Each scope's table ends
 [`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md), and the release entries are in
