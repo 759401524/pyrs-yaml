@@ -16,6 +16,7 @@ is the `sdist` step, which packages source and compiles nothing.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -195,6 +196,32 @@ def test_every_containerised_suite_step_installs_the_tools_the_suite_calls():
         "build-docs.py imports tomli-w and the suite imports every script; the release test "
         "environment installs this file, not the docs group"
     )
+
+
+def test_musllinux_apk_line_covers_the_suites_runtime_deps():
+    """A floating image may move, but the recipe it runs must stay complete.
+
+    The v0.20.0 tag was the first one after `alpine:latest` shipped a virtualenv that imports
+    `packaging` without declaring it: every musllinux leg failed collection while `publish.yml`
+    had not changed. The weekly sentinel probes the image; this test locks the other half, that
+    the apk line still names every package the container suite calls and that the sentinel reads
+    its recipe from the same checker instead of keeping a second copy.
+    """
+    text = PUBLISH.read_text(encoding="utf-8")
+    suite = (REPO_ROOT / ".ci" / "pytest-wheel.sh").read_text(encoding="utf-8")
+    path = REPO_ROOT / "scripts" / "check_musllinux_apk_deps.py"
+    spec = importlib.util.spec_from_file_location("check_musllinux_apk_deps", path)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+
+    assert checker.findings(text, suite) == [], checker.findings(text, suite)
+    assert set(checker.REQUIRED) == {"py3-pip", "py3-virtualenv", "py3-packaging", "git"}
+    assert "py3-packaging" in checker.apk_packages(text)
+
+    sentinel = (REPO_ROOT / ".github" / "workflows" / "image-drift-sentinel.yml").read_text(encoding="utf-8")
+    assert "check_musllinux_apk_deps.py --apk" in sentinel
+    assert "check_musllinux_apk_deps.py --image" in sentinel
 
 
 def test_a_job_that_runs_uv_installs_it_without_a_target_gate():

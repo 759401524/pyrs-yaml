@@ -1,0 +1,36 @@
+name: Image drift sentinel
+
+# `publish.yml` builds musllinux wheels in `alpine:latest`, a floating tag. The v0.20.0 tag failed
+# when that image's virtualenv began importing `packaging` without declaring it; the workflow had
+# not changed. Probing the image weekly turns that class of upstream move into a report on a normal
+# day instead of a failed release. This is deliberately not part of the merge verdict: it measures
+# an external image, not a pull request.
+on:
+  schedule:
+    - cron: "17 3 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alpine:
+    name: alpine:latest wheel deps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve the musllinux recipe
+        id: recipe
+        run: |
+          set -e
+          echo "apk=$(python3 scripts/check_musllinux_apk_deps.py --apk)" >> "$GITHUB_OUTPUT"
+          echo "image=$(python3 scripts/check_musllinux_apk_deps.py --image)" >> "$GITHUB_OUTPUT"
+      - name: Probe the floating image
+        run: |
+          set -e
+          docker run --rm "${{ steps.recipe.outputs.image }}" sh -c '
+            apk add --no-cache ${{ steps.recipe.outputs.apk }}
+            python3 -c "import packaging; import virtualenv"
+            python3 -m virtualenv /tmp/probe
+            /tmp/probe/bin/pip --version
+          '

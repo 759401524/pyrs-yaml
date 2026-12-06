@@ -19,6 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **The musllinux leg's apk dependencies are now checked before a tag** — a weekly sentinel probes
+  `alpine:latest` with the exact package set the wheel suite needs, and a daemon-free checker fails
+  when `py3-packaging`, the transitive dependency that broke v0.20.0, or another required package
+  is dropped from `publish.yml`.
+
 - **Known residuals now carry an owner and a three-release review clock** — each entry in
   `.ci/known-residuals.json` records its role owner (mirrored in `QUALITY_MATRIX.md`) and the
   release it was last reviewed against. The v0.20.0 review found no exit met and deferred all five
