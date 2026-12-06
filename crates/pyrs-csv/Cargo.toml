@@ -1,6 +1,6 @@
 [package]
 name = "pyrs-csv"
-version = "0.19.1"
+version = "0.20.0"
 edition = "2024"
 rust-version = "1.96"
 description = "Native CSV/TSV engine producing the shared pyrs-ast CustomNode — pure Rust, no Python dependencies"
@@ -14,10 +14,10 @@ name = "pyrs_csv"
 # `default-features = false` keeps the tree `no_std`-clean; the `std` feature
 # below re-enables `indexmap/std` so the node-map hasher matches `pyrs-ast`.
 indexmap = { version = "2.7", default-features = false }
-pyrs-ast = { path = "../pyrs-ast", version = "0.19.1", default-features = false }
+pyrs-ast = { path = "../pyrs-ast", version = "0.20.0", default-features = false }
 # The type rules are the YAML core schema's own — CSV inference reuses them
 # instead of owning a second, drifting set.
-pyrs-schema = { path = "../pyrs-schema", version = "0.19.1" }
+pyrs-schema = { path = "../pyrs-schema", version = "0.20.0" }
 
 [features]
 # `std` is on by default for the host test harness; `no_std` users opt out

@@ -16004,3 +16004,38 @@ cells of its per-format table rather than in the hole registry: a registry entry
 spot *in the defence*, while those three cells (property, fuzz-parse, fuzz-round-trip) say what the
 format is and is not defended by. The row is named for CSV alone, because TSV is the same engine
 with a tab delimiter rather than a grammar of its own.
+
+### (nb) The v0.20.0 release notes were prepared against a retired runner image (2026-12-05)
+
+The maintainer asked for the release entries to be prepared, then for the full pre-release gate
+suite, then for the Ir baseline to be refreshed. Three decisions were made from measurements
+rather than from the shape of the red check.
+
+**The version number was checked against the tags before it was written.** Three commits in
+November carry release subjects for v0.19.0, v0.20.0 and v0.21.0, and none of them shipped an
+installable package: the first died on the PyYAML 6.0.4 parity change, the second on two
+bash-asserting tests in a musllinux image without bash, the third on the retired `macos-14`
+runner. The maintainer walked the number back to v0.19.1, and the later two numbers were
+removed from the ref namespace. That history is why the next MINOR is v0.20.0 and not v0.22.0:
+the numbers between were never releases, only failed publish attempts. A reader of the changelog
+gets both the version line and the ROADMAP's not-a-release table as the record of why.
+
+**A red Ir gate on a different image is a refusal, not a regression.** The first CI run of the
+release-prep pull request refused the whole matrix on one scenario: `load_toml_long_strings` was
++0.80% over a floor from image `20261116.376.1`, while the enforcing runner had moved to
+`20261129.29.1`. The gate's own message said the comparison was between numbers from different
+images and refused to call it either pass or regression. A controlled comparison on one host —
+the parent commit against the change, same toolchain — put the two binaries at the same sha256
+and 732 instructions apart (0.0005%), so the deleted `workspace.package.edition` line had not
+changed the machine code. Refreshing the baseline locally would have laundered a WSL2 host
+difference into the file the CI compares against; the refusal was left alone.
+
+**The refresh named exactly one scenario, and the artifact was reviewed before it was
+committed.** The first dispatch of `Ir baseline refresh` refused to write because
+`safe_dump_medium` moved +0.63% on the new image — the same shape as past runner moves recorded
+in (mz) and in `docs/dev/perf.md`. The second dispatch named only that scenario in `accept_drift`,
+so every other upward move still refused to be written. The artifact added one image row and
+moved the shared floors; twelve unkeyed `ir-floor:` marks in `QUALITY_MATRIX.md` had to follow the
+new flat table, while the six `@image`-keyed marks were left alone because they name the older
+rows. The gate then read all eighteen marks as true. This is the documented shape of a baseline
+change: the refresh job uploads an artifact, and a human commits it with the quotes it moves.

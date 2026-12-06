@@ -42,6 +42,7 @@ Python layer (flexible, ecosystem-friendly)          Rust layer (fast, safe, det
 
 | Version | Date | Changelog |
 |---------|------|-----------|
+| v0.20.0 | 2026-12-05 | [CHANGELOG.md §[0.20.0]](CHANGELOG.md#v0200--2026-12-05) |
 | v0.19.1 | 2026-11-23 | [CHANGELOG.md §[0.19.1]](CHANGELOG.md#v0191--2026-11-23) |
 | v0.18.3 | 2026-10-22 | [CHANGELOG.md §[0.18.3]](CHANGELOG.md#v0183--2026-10-22) |
 | v0.18.1 | 2026-10-17 | [CHANGELOG.md §[0.18.1]](CHANGELOG.md#v0181--2026-10-17) |
@@ -124,7 +125,7 @@ is why it is absent from the table a reader uses to find one.
 
 ## Planned
 
-No scope is open for v0.19.1. A milestone scope is written at a milestone review; when it ships,
+No scope is open for v0.20.0. A milestone scope is written at a milestone review; when it ships,
 its entries move to `CHANGELOG.md` and its table to the ledger. Only an undecided choice with a
 live trigger belongs here.
 
