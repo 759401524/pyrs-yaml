@@ -19,6 +19,10 @@ status: new
 
 #### 变更
 
+- **musllinux wheel leg 的 apk 依赖现已在 tag 前检查** — 每周镜像漂移哨兵在
+  `alpine:latest` 实跑 wheel 套件所需的依赖，免 Docker 检查器在 `publish.yml` 漏掉
+  `py3-packaging` 等必需包时失败。
+
 - **已知残留项现在带 owner 与每三个版本的复查期限** — `.ci/known-residuals.json` 的每一项记录
   角色 owner（与 `QUALITY_MATRIX.md` 一致）和上一次核对退出条件的版本。v0.20.0 复查发现五项
   均未达标，已在质量 ledger 中逐项写明理由并延期；下次复查在 v0.23.0，届时未复查则门禁变红。

@@ -285,6 +285,20 @@ pass_filenames = false
 files = "^(\\.ci/requirements-test\\.txt|tests/.*\\.py)$"
 priority = "checks"
 
+# The musllinux leg was the one that failed the v0.20.0 tag: `alpine:latest` moved and its
+# virtualenv began importing `packaging`, which the apk line did not install. The weekly sentinel
+# probes the floating image, but a release-day recipe must also be checked on a host with no
+# Docker daemon. This hook reads the apk line and the checked-in suite directly, and the sentinel
+# resolves its recipe from the same script, so there is only one package list to keep current.
+[[repos.hooks]]
+id = "musllinux-apk-deps"
+name = "musllinux apk line covers the container suite"
+language = "system"
+entry = "python scripts/check_musllinux_apk_deps.py"
+pass_filenames = false
+files = "^(\\.github/workflows/publish\\.yml|\\.github/workflows/image-drift-sentinel\\.yml|\\.ci/pytest-wheel\\.sh|scripts/check_musllinux_apk_deps\\.py)$"
+priority = "checks"
+
 # A live design document speaks in the present tense, and nothing read it: `docs/dev/event-stream.md` carried
 # "decision 6 landed" for a day against a trunk that only had the docs-only commit `0a074148` - the split's code
 # never merged, `git log origin/main -S owns_line -- '*.rs'` is empty there, and `event_notes.rs` never existed.
