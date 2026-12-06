@@ -47,9 +47,16 @@ Five things this refuses, and one it cannot see:
 - it cannot see an *unmarked* hand-copy of a live floor: absence of a marker reads as "this is
   history", which is the author's claim to make and the residual this gate leaves open.
 
+A refresh rewrites every number in the baseline, which used to mean hand-editing twelve marked
+readings in the prose and getting half of them wrong. `--fix` re-points only the digits immediately
+before each marker: it never rewrites the scenario name or the `@image` row a sentence declares,
+because those are the author's claim about which floor the sentence is about. A mark whose row is
+ambiguous or absent is left untouched and refused by the check that follows the rewrite.
+
 Usage:
     python scripts/check_ir_floor_quotes.py                # the governed pages
     python scripts/check_ir_floor_quotes.py path [...]     # explicit, for tests
+    python scripts/check_ir_floor_quotes.py --fix [path]   # re-point marked digits, then check
 
 Exit code 0 = every marked reading equals the file; 1 = a marked reading is stale, malformed, or
 names an unknown scenario; 2 = nothing was measurable (no baseline, no governed page, or a page that
@@ -58,6 +65,7 @@ cannot be read), which is never allowed to read as a pass.
 
 from __future__ import annotations
 
+import argparse
 import json
 import pathlib
 import re
@@ -182,17 +190,77 @@ def check(path: pathlib.Path, floors: dict[str, int], rows: dict[str, dict[str, 
     return problems
 
 
+def floor_for(
+    match: re.Match[str], floors: dict[str, int], rows: dict[str, dict[str, int]], keyed: set[str]
+) -> int | None:
+    """The floor this marker declares, or None when its row cannot be resolved."""
+    scenario = match.group("scenario")
+    image = match.group("image")
+    if image is not None:
+        matches = row_of(rows, image)
+        return rows[matches[0]].get(scenario) if len(matches) == 1 else None
+    return floors[scenario] if scenario in floors and scenario not in keyed else None
+
+
+def fix(path: pathlib.Path, floors: dict[str, int], rows: dict[str, dict[str, int]]) -> tuple[int, str | None]:
+    """Re-point the digits of resolvable markers, keeping their scenario and image untouched."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return 0, f"cannot read {path.as_posix()}: {exc}"
+
+    keyed = {scenario for row in rows.values() for scenario in row}
+    edits: list[tuple[int, int, str]] = []
+    for match in MARKER.finditer(text):
+        floor = floor_for(match, floors, rows, keyed)
+        before = DIGITS_BEFORE.search(text, 0, match.start())
+        if floor is None or before is None or not GROUPED.match(before.group(0)):
+            continue
+        if int(before.group(0).replace(",", "")) == floor:
+            continue
+        # Replace backwards so earlier offsets stay valid, and only the number: the marker is the
+        # declaration of which floor a sentence quotes, not something a refresh may rewrite.
+        edits.append((before.start(), before.end(), f"{floor:,}"))
+
+    if not edits:
+        return 0, None
+    for start, end, replacement in reversed(edits):
+        text = text[:start] + replacement + text[end:]
+    try:
+        # Windows' default newline would turn the whole page into CRLF: a checked-in fix must not
+        # create a second failure in the line-ending gate.
+        with path.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+    except OSError as exc:
+        return 0, f"cannot write {path.as_posix()}: {exc}"
+    return len(edits), None
+
+
 def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fix", action="store_true", help="re-point marked digits, then check")
+    parser.add_argument("paths", nargs="*", help="pages to check; defaults to the governed pages")
+    args = parser.parse_args(argv)
+
     baseline = load_baseline()
     if baseline is None:
         print("cannot measure: .ci/ir-baseline.json is missing, unreadable, or has no scenarios")
         return 2
     floors, rows = baseline
-    paths = [pathlib.Path(a) for a in argv] if argv else list(GOVERNED)
+    paths = [pathlib.Path(a) for a in args.paths] if args.paths else list(GOVERNED)
     readable = [p for p in paths if p.is_file()]
     if not readable:
         print(f"cannot measure: none of the {len(paths)} governed page(s) is a readable file")
         return 2
+    if args.fix:
+        changed = 0
+        for path in readable:
+            count, error = fix(path, floors, rows)
+            if error is not None:
+                print(error)
+                return 2
+            changed += count
+        print(f"re-pointed {changed} marked floor reading(s) across {len(readable)} page(s)")
     texts = {p: p.read_text(encoding="utf-8") for p in readable}
     marked = sum(len(MARKER.findall(text)) for text in texts.values())
     if marked == 0:

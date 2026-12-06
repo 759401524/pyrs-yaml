@@ -19,6 +19,10 @@ status: new
 
 #### 变更
 
+- **Ir baseline 刷新可一次重指所有引用地板** — 检查脚本的 `--fix` 从 `.ci/ir-baseline.json`
+  重写每个带 `ir-floor:` 标记的数值；按键控镜像的场景取指定 `@image` 行，其余取平铺列。标记本身
+  不变，无法解析的行会被拒绝，并以 LF 写回以免触发换行门禁。
+
 - **CSV 与 XML 新增 property tier** — 生成的 CSV 网格经 `from_csv` / `to_csv` 必须逐字节复现，
   畸形输入被两个读取器一致拒绝；生成的 XML 文档中 `from_xml` 与 `load_xml` 必须给出相同值图。
   格式矩阵的 property 格从 `no` 变 `yes`，XML 无 writer，round-trip 格仍为 `n/a`。

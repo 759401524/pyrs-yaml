@@ -85,6 +85,14 @@ def run(*paths):
     )
 
 
+def run_fix(*paths):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--fix"] + [str(p) for p in paths],
+        capture_output=True,
+        text=True,
+    )
+
+
 def page(tmp_path, body, name="page.md"):
     path = tmp_path / name
     path.write_text(body, encoding="utf-8")
@@ -261,6 +269,47 @@ def test_history_without_a_marker_is_left_alone(tmp_path):
     )
     result = run(page(tmp_path, body))
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+# ── --fix: re-point digits, never the declaration ──────────────────────────────────
+
+
+def test_fix_repoints_both_columns_without_rewriting_the_markers(tmp_path):
+    """A refresh changes twelve readings; the author's claim about which floor each quotes does not."""
+    scenario, version = disagreeing()[0]
+    key = next(k for k in rows() if k.endswith(f"image {version}"))
+    row_value = rows()[key][scenario]
+    flat_value = floors()[SCENARIO_A]
+    body = (
+        "# t\n\n" + marked(SCENARIO_A, flat_value + 123) + "\n" + row_marked(scenario, row_value + 456, version) + "\n"
+    )
+    target = page(tmp_path, body)
+    result = run_fix(target)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "re-pointed 2 marked floor reading(s)" in result.stdout
+
+    fixed = target.read_text(encoding="utf-8")
+    assert marked(SCENARIO_A, flat_value) in fixed, fixed
+    assert row_marked(scenario, row_value, version) in fixed, fixed
+    assert b"\r\n" not in target.read_bytes(), "a Windows fix must not turn the page into CRLF"
+    assert run(target).returncode == 0
+
+
+def test_fix_leaves_an_unresolvable_marker_for_the_check_to_refuse(tmp_path):
+    """Only resolvable readings are rewritten; a bad row stays visible as a refusal."""
+    body = "# t\n\n" + row_marked(KEYED, 123_456, "20990101.1.1") + "\n"
+    target = page(tmp_path, body)
+    result = run_fix(target)
+    assert result.returncode == 1, result.stdout
+    assert target.read_text(encoding="utf-8") == body
+    assert "no row for" in result.stdout
+
+
+def test_fix_on_a_clean_page_writes_nothing(tmp_path):
+    target = page(tmp_path, "# t\n\n" + marked(SCENARIO_B, floors()[SCENARIO_B]) + "\n")
+    result = run_fix(target)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "re-pointed 0 marked floor reading(s)" in result.stdout
 
 
 # ── wiring: a checker nobody invokes is a report, not a gate ─────────────────────────
