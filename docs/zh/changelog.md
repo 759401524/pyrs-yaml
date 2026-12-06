@@ -19,6 +19,10 @@ status: new
 
 #### 变更
 
+- **CSV 与 XML 新增 property tier** — 生成的 CSV 网格经 `from_csv` / `to_csv` 必须逐字节复现，
+  畸形输入被两个读取器一致拒绝；生成的 XML 文档中 `from_xml` 与 `load_xml` 必须给出相同值图。
+  格式矩阵的 property 格从 `no` 变 `yes`，XML 无 writer，round-trip 格仍为 `n/a`。
+
 - **musllinux wheel leg 的 apk 依赖现已在 tag 前检查** — 每周镜像漂移哨兵在
   `alpine:latest` 实跑 wheel 套件所需的依赖，免 Docker 检查器在 `publish.yml` 漏掉
   `py3-packaging` 等必需包时失败。

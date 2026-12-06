@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **CSV and XML now have a property tier** — generated CSV grids must survive `from_csv` /
+  `to_csv` byte for byte and be refused by both readers when malformed; generated XML documents
+  must give `from_xml` and `load_xml` the same value graph. The format matrix's property cells move
+  from `no` to `yes`, while XML's round-trip cell stays `n/a` because the engine has no writer.
+
 - **The musllinux leg's apk dependencies are now checked before a tag** — a weekly sentinel probes
   `alpine:latest` with the exact package set the wheel suite needs, and a daemon-free checker fails
   when `py3-packaging`, the transitive dependency that broke v0.20.0, or another required package

@@ -17,6 +17,11 @@ status: new
 
 #### 변경
 
+- **CSV와 XML에 property tier 추가** — 생성된 CSV는 `from_csv` / `to_csv`를 거쳐 바이트 단위로
+  복원되고, 잘못된 입력은 두 판독기가 모두 거부한다. 생성된 XML에서는 `from_xml`과 `load_xml`이
+  같은 값 그래프를 반환한다. format matrix의 property 칸이 `no`에서 `yes`로 바뀌고, writer가 없는
+  XML의 round-trip은 `n/a`로 남는다.
+
 - **musllinux의 apk 의존성을 태그 전에 검사하도록 변경** — 주간 이미지 드리프트 센티널이
   `alpine:latest`에서 휠 테스트에 필요한 패키지를 실제로 확인하고, 데몬이 없는 검사기가
   `publish.yml`에서 `py3-packaging` 등 필수 패키지가 빠지면 실패한다.

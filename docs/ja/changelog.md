@@ -17,6 +17,11 @@ status: new
 
 #### 変更
 
+- **CSV と XML に property tier を追加** — 生成した CSV は `from_csv` / `to_csv` でバイト単位に
+  復元され、不正な入力は両方の reader が拒否する。生成した XML では `from_xml` と `load_xml` が
+  同じ値グラフを返す。format matrix の property は `no` から `yes` に変わり、writer のない XML の
+  round-trip は `n/a` のまま。
+
 - **musllinux の apk 依存関係をタグ前に検査するようにした** — 週次のイメージドリフト哨兵が
   `alpine:latest` で wheel テストに必要なパッケージを実際に試し、デーモン不要の検査器が
   `publish.yml` から `py3-packaging` などの必須パッケージが消えた場合に失敗する。
