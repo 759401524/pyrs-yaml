@@ -213,3 +213,41 @@ def test_a_job_that_runs_uv_installs_it_without_a_target_gate():
         assert any("if" not in step for step in installs), (
             f"{name}: every setup-uv step carries an `if`, so a uv step on another target fails"
         )
+
+
+TAG_GATE = "${{ startsWith(github.ref, 'refs/tags/') }}"
+
+
+def test_a_dispatch_run_is_a_labelled_canary_that_cannot_release():
+    """A green `workflow_dispatch` must not be readable as a successful publish.
+
+    The 2026-12-06 dispatch on `main` finished with every wheel leg green and a green `Release`
+    job whose three side-effect steps were skipped; nothing reached PyPI. The canary is still the
+    only way to validate wheels before a tag, so it stays runnable. What changes is the signal:
+    the run title says `SKIP_PUBLISH`, and the Release job is not scheduled on a non-tag ref at
+    all. Both halves are asserted together because either one alone is easy to drop - a title
+    without the gate still invites the old misreading, and a gate without the title leaves a green
+    run with no visible explanation.
+    """
+    text = PUBLISH.read_text(encoding="utf-8")
+    document = yaml.safe_load(text)
+    triggers = document.get("on", document.get(True, {}))
+    assert "workflow_dispatch" in triggers, "the pre-tag wheel canary must stay runnable"
+
+    run_name = str(document.get("run-name", ""))
+    assert "workflow_dispatch" in run_name, "the run title must branch on the dispatch event"
+    assert "startsWith(github.ref, 'refs/tags/')" in run_name, "a tag push must still read as Publish"
+    assert "SKIP_PUBLISH" in run_name, "a canary run must say in its title that it publishes nothing"
+
+    release = document["jobs"]["release"]
+    assert str(release.get("if", "")) == TAG_GATE, (
+        "the Release job itself must be tag-only; on a dispatch it must not appear as a green check"
+    )
+    publishing = [
+        step
+        for step in release["steps"]
+        if step.get("name") in {"Install uv", "Publish to PyPI", "Create GitHub Release"}
+    ]
+    assert len(publishing) == 3, [step.get("name") for step in publishing]
+    for step in publishing:
+        assert str(step.get("if", "")) == TAG_GATE, step
