@@ -10,12 +10,12 @@
 
 [![GitHub 分支](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 关注](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 问题](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
 
-高性能 Python 库，支持 YAML、TOML、JSON、JSONC 与 JSON5，完美往返，基于 Rust 和 PyO3 构建。
+高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
 
 ## 特性
 
 - **YAML 1.2 合规** — 使用 granit-parser 实现完整 YAML 1.2 支持，原生保留注释
-- **五种格式，同一文档树** — 原生 TOML、JSON、JSONC、JSON5 读取器（`load_*`、`from_*`）与写入器（`to_toml`、`doc.to_json` / `to_jsonc` / `to_json5`）共享 YAML 文档树；只要目标方言能承载，注释与源码写法都会保留
+- **七种格式，同一文档树** — 原生 TOML、JSON、JSONC、JSON5 读取器（`load_*`、`from_*`）与写入器（`to_toml`、`doc.to_json` / `to_jsonc` / `to_json5`）共享 YAML 文档树；只要目标方言能承载，注释与源码写法都会保留。CSV/TSV 作为交换 spoke 加入（`from_csv` / `to_csv` / `load_csv`），行走的始终是源文本，因此 CSV → YAML → CSV 一轮往返可逐字节复现；XML 则只读地映射到同一 AST（`from_xml` / `load_xml`），本切片没有写入器。YAML 仍是唯一可编辑的表示
 - **行分隔 JSON** — `load_json_lines(text)` 返回一个 `JsonLines` 迭代器，每行解析为一个文档，因此读取 `.jsonl` / NDJSON 分片时同一时刻只有一条记录是活的
 - **完美往返** — 保留注释、锚点、标签、chomping 指示符、标量样式和流式/块式格式
 - **就地编辑** — 通过 JSONPath 风格路径（`doc.set("$.a.b", v)`）或 `Node` 树 API 编辑已解析文档，不丢失格式
@@ -72,7 +72,7 @@ $ pyrs-yaml to-json config.yaml
 
 ### 原生 CLI（`pyq`）
 
-这些引擎也可以脱离 Python 使用，即 `pyq` 二进制——基于同一 crate 矩阵（`pyrs-yaml-core`、`pyrs-json`、`pyrs-toml`）的 jq/yq 风格工具：
+这些引擎也可以脱离 Python 使用，即 `pyq` 二进制——基于同一 crate 矩阵（`pyrs-yaml-core`、`pyrs-json`、`pyrs-toml`、`pyrs-csv`、`pyrs-xml`）的 jq/yq 风格工具：
 
 ```bash
 cargo install --path crates/pyrs-yaml-cli
@@ -86,7 +86,7 @@ $ pyq diff base.yaml head.yaml          # 语义对比；有差异时退出码 1
 $ pyq merge base.yaml head.yaml         # 右偏深度合并
 ```
 
-命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `from-json` / `from-toml` / `from-ini`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://759401524.github.io/pyrs-yaml/zh/guides/pyq/)。
+命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://759401524.github.io/pyrs-yaml/zh/guides/pyq/)。
 
 ## 环境要求
 
@@ -297,7 +297,9 @@ cfg.name  # "Alice"
 | 块标量（`\|`、`>`） | 保留 |
 | 合并键（`<<: *alias`） | 解析（可通过 `resolve_merges=False` 关闭） |
 | **TOML / JSON / JSONC / JSON5** | **完整（读取、写入、往返；方言能承载的注释均保留）** |
-| **事件流** | **五种格式均支持 `parse_stream(format=...)`** |
+| **CSV / TSV** | **通过同一 AST 读写（`from_csv` / `to_csv` / `load_csv`）；行走的是源文本，因此一轮往返逐字节复现原文；列数不齐的行与重名列会被拒绝** |
+| **XML** | **只读（`from_xml` / `load_xml`）；DTD 与实体声明被拒绝；本切片无 `to_xml`** |
+| **事件流** | **五种格式（YAML / TOML / JSON / JSONC / JSON5）支持 `parse_stream(format=...)`** |
 | **NumPy ndarray** | **完整（0 维到 N 维）** |
 | **JSON Schema 校验** | **完整** |
 | **异步 I/O** | **完整** |
