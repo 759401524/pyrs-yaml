@@ -1,6 +1,6 @@
 [package]
 name = "pyrs-xml"
-version = "0.19.1"
+version = "0.20.0"
 edition = "2024"
 rust-version = "1.96"
 description = "Read-only XML to YAML engine producing the shared pyrs-ast CustomNode — pure Rust, no Python dependencies"
@@ -16,8 +16,8 @@ name = "pyrs_xml"
 # map hasher matches `pyrs-ast`. There is no XML crate: the scanner is ours,
 # so the DTD/entity attack surface never enters the dependency graph.
 indexmap = { version = "2.7", default-features = false }
-pyrs-ast = { path = "../pyrs-ast", version = "0.19.1", default-features = false }
-pyrs-schema = { path = "../pyrs-schema", version = "0.19.1" }
+pyrs-ast = { path = "../pyrs-ast", version = "0.20.0", default-features = false }
+pyrs-schema = { path = "../pyrs-schema", version = "0.20.0" }
 
 [features]
 default = ["std"]
