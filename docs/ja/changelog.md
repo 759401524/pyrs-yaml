@@ -17,6 +17,11 @@ status: new
 
 #### 変更
 
+- **Ir ベースライン更新で引用地板を一括更新できるようにした** — 検査スクリプトの `--fix` が
+  `.ci/ir-baseline.json` から `ir-floor:` 付きの数値を書き換える。キー付きシナリオは指定された
+  `@image` の行を、それ以外はフラット列を使う。マーカー自体は変えず、解決できない行は拒否し、
+  LF で書き出すため改行コードのゲートも通る。
+
 - **CSV と XML に property tier を追加** — 生成した CSV は `from_csv` / `to_csv` でバイト単位に
   復元され、不正な入力は両方の reader が拒否する。生成した XML では `from_xml` と `load_xml` が
   同じ値グラフを返す。format matrix の property は `no` から `yes` に変わり、writer のない XML の

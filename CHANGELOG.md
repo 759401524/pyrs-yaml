@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Ir baseline refreshes can re-point quoted floors in one pass** — the check script's `--fix`
+  rewrites every `ir-floor:`-marked reading from `.ci/ir-baseline.json`, using the named `@image`
+  row where the scenario is keyed and the flat column otherwise. It leaves the marker itself
+  untouched, refuses an unresolvable row, and writes LF so the fix cannot trip the line-ending gate.
+
 - **CSV and XML now have a property tier** — generated CSV grids must survive `from_csv` /
   `to_csv` byte for byte and be refused by both readers when malformed; generated XML documents
   must give `from_xml` and `load_xml` the same value graph. The format matrix's property cells move

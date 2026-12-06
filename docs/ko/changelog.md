@@ -17,6 +17,11 @@ status: new
 
 #### 변경
 
+- **Ir 기준선 갱신 시 인용된 하한을 한 번에 다시 지정** — 검사 스크립트의 `--fix`가
+  `.ci/ir-baseline.json`에서 `ir-floor:` 표시가 붙은 수치를 다시 쓴다. 키가 있는 시나리오는
+  지정된 `@image` 행을, 그 외에는 평면 열을 사용한다. 표시 자체는 바꾸지 않고, 확인할 수 없는
+  행은 거부하며, LF로 기록해 줄바꿈 검사에 걸리지 않는다.
+
 - **CSV와 XML에 property tier 추가** — 생성된 CSV는 `from_csv` / `to_csv`를 거쳐 바이트 단위로
   복원되고, 잘못된 입력은 두 판독기가 모두 거부한다. 생성된 XML에서는 `from_xml`과 `load_xml`이
   같은 값 그래프를 반환한다. format matrix의 property 칸이 `no`에서 `yes`로 바뀌고, writer가 없는
