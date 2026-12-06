@@ -23,8 +23,10 @@ Python layer (flexible, ecosystem-friendly)          Rust layer (fast, safe, det
 │  .set_value / .to_yaml()       │                   │  MergedView (read-only)          │
 │  Tag registry (@decorator)     │                   │  Tag handler registry            │
 │  Pydantic integration          │                   │  YAML_SCHEMA constants           │
-│  Error formatting (Python)     │                   │  Serializer hot-path             │
-│  Benchmark orchestration       │                   │  YAMLTestSuite compliance        │
+│  from_csv / to_csv / load_csv  │                   │  Serializer hot-path             │
+│  from_xml / load_xml           │                   │  exchange spokes → shared AST    │
+│  Error formatting (Python)     │                   │  YAMLTestSuite compliance        │
+│  Benchmark orchestration       │                   │                                  │
 └────────────────────────────────┘                   └──────────────────────────────────┘
 ```
 
@@ -32,6 +34,10 @@ Python layer (flexible, ecosystem-friendly)          Rust layer (fast, safe, det
 |:------|:---------------|:---------|
 | **Rust core** | Parse, serialize, AST data, safety guards | Zero-copy, memory-safe, deterministic GC |
 | **Python layer** | API design, ecosystem integration, user interaction | Dynamic typing, decorators, introspection, Python toolchain |
+
+The format engines are peers over one AST: `pyrs-yaml-core` (YAML), `pyrs-json` (JSON/JSONC/JSON5),
+`pyrs-toml` (TOML), `pyrs-csv` (CSV/TSV) and `pyrs-xml` (read-only XML). YAML is the editable
+representation; the four others are exchange spokes. `pyq` exposes the same matrix without Python.
 
 **Data ownership**: `Node` is a borrowed reference into `YamlDocument`'s AST. `Node` is invalid when
 `YamlDocument` is garbage-collected. `Node` must not outlive its parent document.
@@ -125,24 +131,26 @@ is why it is absent from the table a reader uses to find one.
 
 ## Planned
 
-No scope is open for v0.20.0. A milestone scope is written at a milestone review; when it ships,
+No scope is open for v0.20.1. A milestone scope is written at a milestone review; when it ships,
 its entries move to `CHANGELOG.md` and its table to the ledger. Only an undecided choice with a
 live trigger belongs here.
 
-### The next scope: a CSV/TSV spoke, then XML
+### Shipped in v0.20.0: the CSV/TSV and XML spokes
 
-Two formats are being added to `pyq` as exchange spokes — YAML stays the only editable
+These two items were the open scope through v0.20.0 and are now released; they stay here as the
+record of what that scope meant, not as work still pending. YAML remains the only editable
 representation, exactly as TOML and JSON are.
 
 | Item | State | Notes |
 |:-----|:------|:------|
-| CSV/TSV reading and writing | In progress | A new `pyrs-csv` engine crate beside `pyrs-json` and `pyrs-toml`: the header row becomes the keys of a sequence of mappings, cells are typed against the YAML core schema, and the cell's source text is what travels, so a CSV → YAML → CSV cycle reproduces the original bytes. A ragged row and a duplicate column name are refused with a position. |
-| XML reading (read-only) | Shipped in slice 2 | Round-trip-first with a custom convention — and not the `@attr` / `#text` family, which this repository cannot use: `@` is a YAML reserved indicator (a parse error) and `#text` is read as a comment (silent data loss). The locked prefix is `+`: `+@attr` / `+content` / `+c_<n>` / `+p_<n>`. Slice 2 reads only; `pyq from-xml` and `pyrs_yaml.from_xml` / `load_xml` are the call sites, and a DTD is refused at the markup boundary. A DTD is refused by design, which closes the XXE and entity-expansion surface structurally. |
+| CSV/TSV reading and writing | Shipped in v0.20.0 | A `pyrs-csv` engine crate beside `pyrs-json` and `pyrs-toml`: the header row becomes the keys of a sequence of mappings, cells are typed against the YAML core schema, and the cell's source text is what travels, so a CSV → YAML → CSV cycle reproduces the original bytes. A ragged row and a duplicate column name are refused with a position. `pyq from-csv` / `to-csv` and `pyrs_yaml.from_csv` / `to_csv` / `load_csv` are the call sites. |
+| XML reading (read-only) | Shipped in v0.20.0 | Round-trip-first with a custom convention — and not the `@attr` / `#text` family, which this repository cannot use: `@` is a YAML reserved indicator (a parse error) and `#text` is read as a comment (silent data loss). The locked prefix is `+`: `+@attr` / `+content` / `+c_<n>` / `+p_<n>`. Read-only in this slice; `pyq from-xml` and `pyrs_yaml.from_xml` / `load_xml` are the call sites, and a DTD is refused at the markup boundary. A DTD is refused by design, which closes the XXE and entity-expansion surface structurally. |
 
 The two decisions, the refusals and the defence-tier gap are written down in
 [`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) as entry `(na)`; the design and its
 end-to-end verification steps are in
-[`docs/dev/csv-tsv-support-design.md`](docs/dev/csv-tsv-support-design.md).
+[`docs/dev/csv-tsv-support-design.md`](docs/dev/csv-tsv-support-design.md) and
+[`docs/dev/xml-read-only-design.md`](docs/dev/xml-read-only-design.md).
 
 ### Open decision
 

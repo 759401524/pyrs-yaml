@@ -1,6 +1,6 @@
 ---
 title: pyrs-yaml
-description: pyrs-yaml 首页：高性能 Python 库，支持 YAML、TOML、JSON、JSONC 与 JSON5 五种格式，完美往返，基于 Rust 和 PyO3 构建。
+description: pyrs-yaml 首页：高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
 tags:
   - docs
 status: new
@@ -10,7 +10,7 @@ status: new
 
 ## pyrs-yaml
 
-**高性能 Python 库，支持 YAML、TOML、JSON、JSONC 与 JSON5，完美往返，基于 Rust 和 PyO3 构建。**
+**高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。**
 
 [:material-rocket-launch: 开始使用 :material-arrow-right:](quick-start.md){ .md-button .md-button--primary }
 [:material-code-braces: 浏览 API 参考](api/reference.md){ .md-button }

@@ -11,12 +11,12 @@
 
 [![GitHub forks](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub watchers](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub issues](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
 
-A high-performance Python library for YAML, TOML, JSON, JSONC and JSON5 with perfect round-trip support, built with Rust and PyO3.
+A high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML with perfect round-trip support, built with Rust and PyO3.
 
 ## Features
 
 - **YAML 1.2 compliant** - Uses granit-parser for full YAML 1.2 support with native comment preservation
-- **Five formats, one document tree** - Native TOML, JSON, JSONC and JSON5 readers (`load_*`, `from_*`) and writers (`to_toml`, `doc.to_json` / `to_jsonc` / `to_json5`) share the YAML document tree, keeping comments and source spellings wherever the target dialect can carry them
+- **Seven formats, one document tree** - Native TOML, JSON, JSONC and JSON5 readers (`load_*`, `from_*`) and writers (`to_toml`, `doc.to_json` / `to_jsonc` / `to_json5`) share the YAML document tree, keeping comments and source spellings wherever the target dialect can carry them. CSV/TSV join as an exchange spoke (`from_csv` / `to_csv` / `load_csv`, source spellings preserved so a CSV → YAML → CSV cycle reproduces the bytes), and XML reads into the same AST (`from_xml` / `load_xml`) without a writer in this slice. YAML remains the only editable representation
 - **Line-delimited JSON** - `load_json_lines(text)` returns a `JsonLines` iterator that resolves one document per line, so a `.jsonl` / NDJSON shard is read with only one record live at a time
 - **Perfect Round-Trip** - Preserves comments, anchors, tags, chomping, scalar styles, and flow/block formatting
 - **In-Place Editing** - Edit parsed documents via JSONPath-style paths (`doc.set("$.a.b", v)`) or the `Node` tree API, without losing formatting
@@ -77,7 +77,7 @@ Commands: `fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `
 
 ### Native CLI (`pyq`)
 
-The engines are also usable without Python, as the `pyq` binary — a jq/yq-style tool over the same crate matrix (`pyrs-yaml-core`, `pyrs-json`, `pyrs-toml`):
+The engines are also usable without Python, as the `pyq` binary — a jq/yq-style tool over the same crate matrix (`pyrs-yaml-core`, `pyrs-json`, `pyrs-toml`, `pyrs-csv`, `pyrs-xml`):
 
 ```bash
 cargo install --path crates/pyrs-yaml-cli
@@ -91,7 +91,7 @@ $ pyq diff base.yaml head.yaml          # semantic compare; exit 1 if different
 $ pyq merge base.yaml head.yaml         # right-biased deep merge
 ```
 
-Commands: `fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `from-json` / `from-toml` / `from-ini`. Format is detected from the file extension, and `--input jsonc|json5` reads the JSONC/JSON5 dialects. See the [pyq guide](https://759401524.github.io/pyrs-yaml/en/guides/pyq/) for details.
+Commands: `fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml`. Format is detected from the file extension, and `--input jsonc|json5` reads the JSONC/JSON5 dialects. See the [pyq guide](https://759401524.github.io/pyrs-yaml/en/guides/pyq/) for details.
 
 ## Requirements
 
@@ -303,7 +303,9 @@ cfg.name  # "Alice"
 | Block scalars (`\|`, `>`) | Preserved |
 | Merge keys (`<<: *alias`) | Resolved (opt-out via `resolve_merges=False`) |
 | **TOML / JSON / JSONC / JSON5** | **Full (load, write, round-trip; comments kept wherever the dialect carries them)** |
-| **Event streams** | **All five formats via `parse_stream(format=...)`** |
+| **CSV / TSV** | **Read and write via the same AST (`from_csv` / `to_csv` / `load_csv`); source spellings travel, so a cycle reproduces the bytes; ragged rows and duplicate columns are refused** |
+| **XML** | **Read-only (`from_xml` / `load_xml`); DTD and entity declarations refused; no `to_xml` in this slice** |
+| **Event streams** | **All five formats (YAML / TOML / JSON / JSONC / JSON5) via `parse_stream(format=...)`** |
 | **NumPy ndarray** | **Full (0-D through N-D)** |
 | **JSON Schema validation** | **Full** |
 | **Async I/O** | **Full** |
