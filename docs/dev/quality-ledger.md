@@ -16080,3 +16080,45 @@ behaviour but does not meet any exit criterion:
 **A deferral is not a carry.** Reaching v0.23.0 without a new review reddens the gate even if every
 repro still passes, so the next review has to re-check each exit, either close the entry with its
 marker in the same change or record a fresh reason here, and move both release fields forward.
+
+### (nd) The `rust-i18n` decision is closed, not deferred (2026-12-07)
+
+The Open decision table made replacing the message catalog contingent on a wheel-size or
+import-time budget being written down. That condition was recorded on 2026-10-16 and never met:
+no byte or import-time budget exists, no symbol-level attribution was made for the 3,845,632-byte
+`.pyd`, and the review note's graph walk is the only price on record. A trigger that cannot be
+satisfied is not a decision with a deadline; it is a permanent deferral written as a question.
+
+**The ruling is to accept the cost and close the decision.** `rust-i18n` stays. Known price: 46
+additional crates on the link graph (113 in the wheel graph, 67 without it) and 58 on the build
+side, measured in the 2026-10-16 review note. Benefit: no number in bytes or instructions, and the
+substitute was never built. Replacing it would rewrite one `t!` call site, four catalogs of 32 keys
+each and the locale-parity gate in `scripts/check_i18n.py`; that is a contained change bought
+against an unmeasured gain. Closing the row records that the cost is known and accepted, not that it
+was measured away.
+
+Reopening needs a measured premise rather than another dependency walk: a symbol-level byte share
+for the catalog in the shipped `.pyd`, or a cold-import timing comparison against an actual built
+alternative. Until one exists, no version scope is owed to this item and the ROADMAP carries no
+open decision.
+
+### (ne) XML writing and INI writing are named, not scoped (2026-12-07)
+
+The four-locale formats guide describes XML as read-only and INI as read-through-`configparser`
+with writing left to the reader's tools. The read-only XML design names `to_xml` as slice 3. None
+of those statements promised a release, but the roadmap had no place that said so, which makes a
+bounded scope choice read as an overdue task.
+
+**XML write-back stays out of scope.** The `+`-prefixed key convention is locked by
+`docs/dev/xml-read-only-design.md`, and a writer would change golden fixtures, four-locale docs and
+the Python stub in the same change. That is a scope decision, not a patch: it needs a version, a
+fixture migration plan and a defence tier of its own — the current property tier measures only what
+a reader can promise, and the round-trip cell stays `n/a` because there is no writer to exercise.
+
+**INI writing stays with the user's tools.** INI has no official grammar; `configparser` in strict
+mode is the project's declared reading contract, and a writer would have to choose what to emit for
+a grammar the input does not define. The existing recipe — load INI, route through YAML, dump — is
+already documented in `docs/en/guides/formats.md` and needs no engine crate.
+
+These two are named but not open: they do not enter the two-review rule, because no milestone has
+committed to them. Promoting either requires a measured need and a scope, written in that order.
