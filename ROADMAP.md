@@ -172,6 +172,13 @@ The revisit rule in the Research & Exploration section below governs: every mile
 re-evaluates each open item and promotes it to a `### vX.Y.Z` scope here, defers it with a reason,
 or closes it. An item may not stay in this section once it ships.
 
+The five known residuals are not scope items, but they are on the same clock. Each now has an owner
+in `.ci/known-residuals.json`, mirrored in `QUALITY_MATRIX.md`, and was reviewed against v0.20.0;
+none met its exit, so each was deferred with a reason in
+[`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) `(nc)`. The next review is due at
+v0.23.0, three MINOR releases later, and the gate reddens at that release until the review is
+redone.
+
 ---
 
 ## Review Notes 2026-10-16 (the weight of the message catalog)

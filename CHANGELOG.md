@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Known residuals now carry an owner and a three-release review clock** — each entry in
+  `.ci/known-residuals.json` records its role owner (mirrored in `QUALITY_MATRIX.md`) and the
+  release it was last reviewed against. The v0.20.0 review found no exit met and deferred all five
+  with reasons in the quality ledger; the next review is due at v0.23.0, when the gate reddens
+  until the entries are reviewed again.
+
 ### Fixed
 
 - **A dispatched `Publish` run announces `SKIP_PUBLISH` and never schedules the Release job** —

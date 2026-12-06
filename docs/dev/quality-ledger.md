@@ -16039,3 +16039,44 @@ moved the shared floors; twelve unkeyed `ir-floor:` marks in `QUALITY_MATRIX.md`
 new flat table, while the six `@image`-keyed marks were left alone because they name the older
 rows. The gate then read all eighteen marks as true. This is the documented shape of a baseline
 change: the refresh job uploads an artifact, and a human commits it with the quotes it moves.
+
+### (nc) Known residuals got owners and a three-release review clock (2026-12-07)
+
+The five entries in `.ci/known-residuals.json` each had a checkable exit and a live characterization
+test, and `QUALITY_MATRIX.md` already printed an owner in its table — but the owner was prose in a
+different file and nothing made the tree revisit an entry that stayed open. The maintainer asked
+for owners and a review cadence. Each entry now carries `owner`, `reviewed_on`, `reviewed_release`
+and `review_due`; `tests/test_known_residuals.py` compares the owner against the matrix table and
+reddens when a shipped release reaches `review_due` without a new review. The cadence is three
+MINOR releases, so this review was made against v0.20.0 and the next one is due at v0.23.0.
+
+**Owner is a role, not a name.** The three `engine:` entries belong to hub / Rust core, where the
+writer's placement and key-identity decisions live. `api:set-comment-container-owner` belongs to
+the binding writer and `api:dict-door-key-fold` to the binding, because both are decisions about
+what a Python door hands back rather than about what the Rust engines parse. The registry now says
+the same thing the assessment table says, and a drift between the two is a test failure rather
+than a reader's guess.
+
+**None of the five meets its exit; all five are explicitly deferred, with the reason recorded
+here.** The five marked characterization tests ran green on this head, which pins today's
+behaviour but does not meet any exit criterion:
+
+- `engine:container-inline-note-position` (hub / Rust core): a TOML header note still keeps its
+  text and table but not its line. The 2026-10-25 measurement removed granit from the blamed path;
+  nothing since has moved the hub's last-line placement rule.
+- `api:set-comment-container-owner` (binding writer): `set_comment(..., standalone=False)` on a
+  container still hands the note to the last child, and the edit fuzz tier still withholds the
+  ownership claim recorded in (ei), #113.
+- `engine:entry-blank-lines` (hub / Rust core): the reader records no slot between entries, so all
+  eight positions still round to the compact form. Filling it means per-container writer state,
+  whose price on the Ir serialize floors has not been paid.
+- `api:dict-door-key-fold` (binding): `1 == True` still folds two source keys into one Python dict
+  entry while the YAML and JSON doors write both. PyYAML folds at the same point, so the open
+  question is what shape this project's door should have, not whether a reader drifted.
+- `engine:key-identity-route-parity` (hub / Rust core): the AST route still keys by scalar text and
+  the direct route by resolved object, so their answers cross over on adjacent pairs. Aligning
+  them decides which documents are valid at all, which needs a ruling rather than a patch.
+
+**A deferral is not a carry.** Reaching v0.23.0 without a new review reddens the gate even if every
+repro still passes, so the next review has to re-check each exit, either close the entry with its
+marker in the same change or record a fresh reason here, and move both release fields forward.
