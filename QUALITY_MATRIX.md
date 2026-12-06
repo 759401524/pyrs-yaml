@@ -22,7 +22,7 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,114 Rust `#[test]`, 2,236 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| unit / integration | 1,114 Rust `#[test]`, 2,238 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
 | fuzz | 9 targets, 356 seeds of which 233 are `former-crash-*`, thinnest 7 (`parse_json`) / fullest 177 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
@@ -1001,7 +1001,10 @@ test that pins today's behaviour, the layer that owns the fix, and a checkable e
 `tests/test_known_residuals.py` fails when an entry has no live repro or a marked repro has no
 entry, and fixing the behaviour reddens the characterization test itself, which forces the marker
 and the entry out in the same change. This is a registry of decisions, not a second measurement:
-none of these is a shape the matrix is blind to.
+none of these is a shape the matrix is blind to. Each entry now carries its owner, the release at
+which the exit was last re-checked and the release due for the next review — three MINOR releases
+later. The v0.20.0 review found no exit met and deferred all five with reasons in ledger `(nc)`;
+at v0.23.0 the gate reddens until they are reviewed again.
 
 | residual | owner | why it is still open | exit |
 | --- | --- | --- | --- |

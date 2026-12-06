@@ -15,6 +15,13 @@ status: new
 
 ### [Unreleased]
 
+#### 변경
+
+- **알려진 잔여 항목에 소유자와 3개 릴리스 주기의 검토 시점을 추가** — `.ci/known-residuals.json`의
+  각 항목이 `QUALITY_MATRIX.md`와 같은 역할 소유자와 종료 조건을 마지막으로 확인한 릴리스를
+  기록한다. v0.20.0 검토에서는 다섯 항목 모두 미달이므로 이유를 적어 품질 ledger에 유보했다. 다음
+  검토는 v0.23.0이며, 다시 검토할 때까지 게이트가 실패한다.
+
 #### 수정
 
 - **`workflow_dispatch`로 실행한 `Publish`는 `SKIP_PUBLISH`를 표시하고 Release job을 실행하지 않음**

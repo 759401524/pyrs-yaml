@@ -35,8 +35,11 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_PATH = REPO_ROOT / ".ci" / "known-residuals.json"
 DOC_PATH = REPO_ROOT / "QUALITY_MATRIX.md"
+CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
 MARKER = "known_residual"
 ID_PATTERN = re.compile(r"\b(?:engine|api):[a-z0-9-]+\b")
+RELEASE_PATTERN = re.compile(r"^## \[v(\d+)\.(\d+)\.(\d+)\]", re.M)
+REVIEW_INTERVAL = 3
 
 
 def marker_id(decorator: ast.expr) -> str | None:
@@ -114,6 +117,72 @@ def test_registry_entries_are_actionable(registry):
         assert len(exit_criterion) > 40, f"{residual}: the exit criterion is not concrete"
         assert not exit_criterion.lower().startswith(("fix ", "improve ", "todo")), (
             f"{residual}: {exit_criterion!r} names an action, not a checkable state"
+        )
+
+
+def matrix_owners() -> dict[str, str]:
+    """The owner column of the Known residuals table, keyed by residual id."""
+    doc = DOC_PATH.read_text(encoding="utf-8")
+    heading = "### Known residuals"
+    start = doc.find(heading)
+    assert start != -1, "QUALITY_MATRIX.md has no Known residuals section"
+    end = doc.find("\n### ", start + len(heading))
+    section = doc[start : end if end != -1 else None]
+    owners: dict[str, str] = {}
+    for line in section.splitlines():
+        if not line.startswith("| `"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        owners[cells[0].strip("`")] = cells[1]
+    return owners
+
+
+def parse_release(value: str) -> tuple[int, int, int]:
+    match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", value)
+    assert match, f"{value!r} is not a release version"
+    return int(match.group(1)), int(match.group(2)), int(match.group(3))
+
+
+def latest_release() -> tuple[int, int, int]:
+    releases = [
+        tuple(int(part) for part in match)
+        for match in RELEASE_PATTERN.findall(CHANGELOG_PATH.read_text(encoding="utf-8"))
+    ]
+    assert releases, "the changelog declares no released version"
+    return max(releases)  # type: ignore[return-value]
+
+
+def test_every_entry_has_an_owner_matching_the_matrix(registry):
+    """Ownership is a field, not a paragraph: the registry and the assessment must agree."""
+    owners = matrix_owners()
+    declared = {entry["id"]: entry.get("owner") for entry in registry["residuals"]}
+    assert set(owners) == set(declared), f"the matrix names {sorted(owners)}, the registry declares {sorted(declared)}"
+    for residual, owner in declared.items():
+        assert owner, f"{residual}: owner is empty"
+        assert owners[residual] == owner, (
+            f"{residual}: registry says {owner!r}, QUALITY_MATRIX.md says {owners[residual]!r}"
+        )
+
+
+def test_every_entry_is_on_a_three_release_review_clock(registry):
+    """A residual may stay open, but only with a dated review that goes stale on a version line.
+
+    The 2026-12-07 review re-checked all five exit criteria against v0.20.0 and found none met, so
+    each was explicitly deferred in ledger (nc). Three MINOR releases later the gate reddens until
+    someone reviews again - an open item cannot become invisible by being carried forward.
+    """
+    latest = latest_release()
+    for entry in registry["residuals"]:
+        residual = entry["id"]
+        datetime.date.fromisoformat(entry["reviewed_on"])
+        reviewed = parse_release(entry["reviewed_release"])
+        due = parse_release(entry["review_due"])
+        assert due == (reviewed[0], reviewed[1] + REVIEW_INTERVAL, 0), (
+            f"{residual}: review_due must be three MINOR releases after reviewed_release"
+        )
+        assert reviewed <= latest < due, (
+            f"{residual}: reviewed at {entry['reviewed_release']}, due at {entry['review_due']}, "
+            f"but the latest shipped release is v{'.'.join(str(part) for part in latest)}"
         )
 
 

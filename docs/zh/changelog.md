@@ -17,6 +17,12 @@ status: new
 
 ### [Unreleased]
 
+#### 变更
+
+- **已知残留项现在带 owner 与每三个版本的复查期限** — `.ci/known-residuals.json` 的每一项记录
+  角色 owner（与 `QUALITY_MATRIX.md` 一致）和上一次核对退出条件的版本。v0.20.0 复查发现五项
+  均未达标，已在质量 ledger 中逐项写明理由并延期；下次复查在 v0.23.0，届时未复查则门禁变红。
+
 #### 修复
 
 - **`workflow_dispatch` 触发的 `Publish` 现在标注 `SKIP_PUBLISH`，且不再调度 Release job** —

@@ -15,6 +15,13 @@ status: new
 
 ### [Unreleased]
 
+#### 変更
+
+- **既知の残課題に所有者と3リリースごとの確認期限を追加** — `.ci/known-residuals.json` の各項目が
+  `QUALITY_MATRIX.md` と同じ役割の所有者と、最後に出口条件を確認したリリースを記録する。
+  v0.20.0 の確認では5項目すべてが未達で、理由を添えて品質 ledger に延期を記録した。
+  次の確認は v0.23.0 で、再確認するまでゲートが赤くなる。
+
 #### 修正
 
 - **`workflow_dispatch` で起動した `Publish` は `SKIP_PUBLISH` を表示し、Release job を起動しない**
