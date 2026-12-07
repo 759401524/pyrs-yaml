@@ -27,6 +27,9 @@ FIVE = "<!-- formats: YAML, TOML, JSON, JSONC, JSON5 -->"
 
 FAKE_MATRIX = textwrap.dedent(
     """\
+    # The suite supports 3.8, where `str | None` in an annotation is evaluated at class
+    # creation and raises TypeError. Keep the future import: without it every leg below 3.10
+    # fails on this stub before the gate under test is even reached.
     from __future__ import annotations
 
     from typing import NamedTuple
