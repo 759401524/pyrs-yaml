@@ -19,6 +19,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **Storefront descriptions now name every shipped format** — PyPI, the docs site, the crate
+  manifest, the Rust crate doc and the Python package docstring all listed only five formats
+  after CSV/TSV and XML shipped. The doc-freshness gate now derives the owned families from
+  `FORMAT_ROWS` and checks each storefront prose against it, so a new engine reddens the gate
+  until every reader-facing description is updated.
+
 - **The instruction gate now measures the CSV bridge** — cross-format writer detection is derived
   from `FORMAT_ROWS` instead of a hand-kept list, so a new writer family enters the blind-spot
   check automatically. Two scenarios price `to_csv`/`from_csv` and the enforcing-image baseline

@@ -1,6 +1,6 @@
 //! # pyrs-yaml
 //!
-//! High-performance Python library for YAML, TOML, JSON, JSONC and JSON5 with
+//! High-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML with
 //! perfect round-trip support.
 //! Built on top of pyrs-yaml-core, pyrs-json, and pyrs-toml.
 

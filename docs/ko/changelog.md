@@ -17,6 +17,11 @@ status: new
 
 #### 변경
 
+- **공개 설명이 모든 릴리스 형식을 나열합니다** — PyPI, 문서 사이트, crate 매니페스트,
+  Rust crate 문서, Python 패키지 docstring이 CSV/TSV와 XML 릴리스 후에도 다섯 형식만
+  나열했습니다. 문서 최신성 게이트가 이제 `FORMAT_ROWS`에서 소유 형식을 파생해 각 공개
+  설명과 대조하므로, 새 엔진은 모든 독자 대상 설명이 갱신될 때까지 게이트를 붉게 유지합니다.
+
 - **명령 수 게이트가 이제 CSV 브리지를 측정합니다** — 교차 형식 writer 감지를 수동 목록 대신
   `FORMAT_ROWS`에서 파생하도록 바꿔 새 writer family가 자동으로 사각지대 검사에 들어갑니다.
   `to_csv`/`from_csv`를 측정하는 두 시나리오를 추가했고 enforcing image 기준선에도 둘 다

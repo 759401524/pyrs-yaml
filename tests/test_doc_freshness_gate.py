@@ -25,6 +25,30 @@ MARKER = "<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->"
 RELEASED = "<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->"
 FIVE = "<!-- formats: YAML, TOML, JSON, JSONC, JSON5 -->"
 
+# One storefront text per file type, each naming every owned family. The generator below picks
+# the shape that the checker's FACE_DESCRIPTIONS regex can extract from that file type.
+FACE_PATHS = (
+    "pyproject.toml",
+    "zensical.toml",
+    "crates/pyrs-yaml/Cargo.toml",
+    "crates/pyrs-yaml/src/lib.rs",
+    "python/pyrs_yaml/__init__.py",
+)
+SEVEN_PROSE = "YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML with perfect round-trip support"
+
+
+def storefront_text(rel: str, prose: str = SEVEN_PROSE) -> str:
+    if rel.endswith("pyproject.toml"):
+        return f'[project]\nname = "pyrs-yaml"\ndescription = "{prose}"\n'
+    if rel.endswith("zensical.toml"):
+        return f'[project]\nsite_description = "{prose}"\n'
+    if rel.endswith("Cargo.toml"):
+        return f'[package]\nname = "pyrs-yaml"\ndescription = "{prose}"\n'
+    if rel.endswith("lib.rs"):
+        return f"//! # pyrs-yaml\n//!\n//! {prose}\n"
+    return f'"""\npyrs-yaml: {prose}.\n\nbody\n"""\n'
+
+
 FAKE_MATRIX = textwrap.dedent(
     """\
     # The suite supports 3.8, where `str | None` in an annotation is evaluated at class
@@ -84,6 +108,12 @@ def make_tree(
         f"# Roadmap\n\n## Planned\n\n{planned}\nNo scope is open for {scope}.\n\n## Review Notes\n\nold\n",
         encoding="utf-8",
     )
+    # Storefront prose: every one of these must name every owned family. A drift test can
+    # overwrite one with a five-format sentence to see the fourth rule redden.
+    for rel in FACE_PATHS:
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(storefront_text(rel), encoding="utf-8")
     return tmp_path
 
 
@@ -154,6 +184,40 @@ def test_no_scope_version_older_than_the_latest_release_is_caught(tmp_path):
     result = run(make_tree(tmp_path, scope="v0.20.0"))
     assert result.returncode == 1
     assert "already released" in result.stderr, result.stderr
+
+
+def test_a_five_format_storefront_description_is_caught(tmp_path):
+    """The storefront drift the markers could not see: PyPI still says five formats."""
+    root = make_tree(tmp_path)
+    (root / "pyproject.toml").write_text(
+        storefront_text("pyproject.toml", "YAML, TOML, JSON, JSONC and JSON5 with round-trip support"),
+        encoding="utf-8",
+    )
+    result = run(root)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "pyproject.toml description omits shipped formats: ['csv', 'xml']" in result.stderr, result.stderr
+
+
+def test_a_new_engine_without_a_storefront_update_is_caught(tmp_path):
+    """Adding an engine moves the truth source; a stale storefront must redden too."""
+    root = make_tree(tmp_path)
+    matrix = (root / "scripts" / "quality_matrix.py").read_text(encoding="utf-8")
+    matrix = matrix.replace(
+        'FormatRow("JSON Schema validation", None, None),',
+        'FormatRow("JSON Schema validation", None, None),\n        FormatRow("INI", "pyrs-ini", "ini"),',
+    )
+    (root / "scripts" / "quality_matrix.py").write_text(matrix, encoding="utf-8")
+    result = run(root)
+    assert result.returncode == 1
+    assert "description omits shipped formats: ['ini']" in result.stderr, result.stderr
+
+
+def test_a_missing_storefront_is_a_refusal_not_a_pass(tmp_path):
+    root = make_tree(tmp_path)
+    (root / "zensical.toml").unlink()
+    result = run(root)
+    assert result.returncode == 2
+    assert "cannot measure" in result.stderr
 
 
 def test_a_new_engine_without_a_readme_update_is_caught(gate, tmp_path):
