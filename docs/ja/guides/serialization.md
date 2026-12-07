@@ -126,7 +126,8 @@ api:
   <<: *db
 """
 
-doc = pyrs_yaml.parse(original)
+# parse() は既定でマージキーを解決する；この例では `<<: *db` をそのまま残す
+doc = pyrs_yaml.parse(original, resolve_merges=False)
 output = doc.to_yaml()
 
 # コメント、アンカー、マージキーが保持される
