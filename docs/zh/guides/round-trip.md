@@ -47,7 +47,7 @@ assert "&db" in output
 | 独立行注释 | :material-check: | 键和值之前 |
 | 行内注释 | :material-check: | 行尾 |
 | 锚点 (`&name`) | :material-check: | 完整的锚点语法 |
-| 别名 (`*name`) | :material-check: | 别名引用被解析 |
+| 别名 (`*name`) | :material-check: | YAML 中按原样保留 `*name`；仅在 Python dict 投影时解析 |
 | 合并键 (`<<`) | :material-alert: | 默认被解析；`resolve_merges=False` 时保留 |
 | 标签 (`!!str`, `!!int`) | :material-check: | 显式标签被保留 |
 | 标量样式 | :material-check: | Plain、引号、字面量、折叠 |
