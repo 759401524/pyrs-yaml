@@ -19,6 +19,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **The instruction gate now measures the CSV bridge** — cross-format writer detection is derived
+  from `FORMAT_ROWS` instead of a hand-kept list, so a new writer family enters the blind-spot
+  check automatically. Two scenarios price `to_csv`/`from_csv` and the enforcing-image baseline
+  carries both.
+
+- **Text-to-text conversions release the GIL** — the six `from_*` format converters and the
+  serialization half of `to_toml`/`to_csv` now run inside `py.detach`, so a large conversion no
+  longer blocks another Python thread for the whole call. Python-visible signatures are unchanged.
+
+- **Guide examples are checked against the shipped object** — a new gate executes the Python
+  blocks in all four locales' guides (486 blocks), skipping signature stubs, I/O and expected-error
+  samples, and refuses a stale or missing extension rather than reporting a green it cannot measure.
+
 - **The outward format story is now checked against the tree and the last release** — a new
   `check_doc_freshness.py` gate compares explicit format markers in both READMEs and the latest
   release block with the engines `FORMAT_ROWS` actually owns, and refuses a `ROADMAP.md` Planned
@@ -48,6 +61,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   until the entries are reviewed again.
 
 #### Fixed
+
+- **The XML scanner no longer scales quadratically** — line/column lookup now advances from a
+  forward sync point instead of rescanning the whole prefix for every token. A 20k-element
+  document drops from ~23 s to ~0.07 s with error positions byte-for-byte unchanged.
+
+- **Three P0 documentation inconsistencies** — the config tutorial's dotted `get()` calls now use
+  `find()` (get is a literal key lookup), the i18n guide no longer claims parse errors are
+  localized, and the roadmap's failed-tag section no longer contradicts the released v0.20.0.
 
 - **A dispatched `Publish` run announces `SKIP_PUBLISH` and never schedules the Release job** —
   a `workflow_dispatch` on a non-tag ref used to finish green while the three publishing steps
