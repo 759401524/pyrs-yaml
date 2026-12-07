@@ -1,0 +1,65 @@
+"""Pin, environment and exit-code consistency with the Ir gate (T04).
+
+Both gates trust the same rustc banner and the same MEASUREMENT_ENV; neither hardcodes a second
+copy. The workflows must resolve the pin through the same expression, or a refresh could measure
+with a compiler the enforcing leg will never use.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+GATE = REPO / "scripts" / "runtime_evidence_gate.py"
+IR_GATE = REPO / "scripts" / "ir_gate.py"
+IR_BASELINE = REPO / ".ci" / "ir-baseline.json"
+BASELINE = REPO / ".ci" / "runtime-evidence-baseline.json"
+SHADOW = REPO / ".github" / "workflows" / "runtime-evidence-shadow.yml"
+REFRESH = REPO / ".github" / "workflows" / "runtime-evidence-baseline.yml"
+CI = REPO / ".github" / "workflows" / "ci.yml"
+
+
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_pin_field_is_identical_to_the_ir_baseline():
+    ir = json.loads(IR_BASELINE.read_text(encoding="utf-8"))
+    runtime = json.loads(BASELINE.read_text(encoding="utf-8"))
+    assert runtime["toolchain"] == ir["toolchain"]
+
+
+def test_the_measurement_environment_has_one_source():
+    gate = load(GATE, "runtime_evidence_gate_pinning")
+    ir_gate = load(IR_GATE, "ir_gate_pinning")
+    assert gate.MEASUREMENT_ENV == ir_gate.MEASUREMENT_ENV
+    assert set(gate.MEASUREMENT_ENV) <= set(ir_gate.MEASUREMENT_ENV)
+    data = json.loads(BASELINE.read_text(encoding="utf-8"))
+    assert data["measurement_env"] == ir_gate.MEASUREMENT_ENV
+
+
+def test_exit_code_semantics_are_documented_in_both_scripts():
+    gate = load(GATE, "runtime_evidence_gate_exit")
+    ir_gate = load(IR_GATE, "ir_gate_exit")
+    assert (gate.PASS, gate.FAIL, gate.REFUSED) == (0, 1, 2)
+    assert callable(ir_gate.main)
+    for script in (GATE, IR_GATE):
+        text = script.read_text(encoding="utf-8")
+        assert "REFUSED" in text
+    assert "REFUSED" in gate.main.__doc__ or "REFUSED" in GATE.read_text(encoding="utf-8")
+
+
+def test_both_workflows_resolve_the_pin_from_the_same_expression():
+    expression = "json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1]"
+    for path in (SHADOW, REFRESH, CI):
+        assert expression in path.read_text(encoding="utf-8"), path.name
+    for path in (SHADOW, REFRESH):
+        assert "dtolnay/rust-toolchain@stable" not in path.read_text(encoding="utf-8")

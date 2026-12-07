@@ -1,0 +1,110 @@
+name: Runtime evidence baseline refresh
+
+# The only channel allowed to write `.ci/runtime-evidence-baseline.json`. Nothing here pushes:
+# a baseline is a claim about the code, so the artifact is printed, uploaded and committed by a
+# human as its own change. The seed committed with the shadow gate was generated on a Windows
+# host; dispatching this job on ubuntu-24.04 is what replaces it with enforcing-image rows.
+#
+# The compiler pin travels with the Ir baseline, read by the same expression ci.yml uses. Drift
+# past the recorded tolerance needs an explicit scenario name, and moving the holdout needs both
+# --rotate-holdout and --accept-holdout-change. All three inputs are off by default.
+
+on:
+  workflow_dispatch:
+    inputs:
+      accept_drift:
+        description: >-
+          Space- or newline-separated scenario names whose upward ratio movement is intended.
+          Empty means refuse to write any move past the recorded tolerance.
+        required: false
+        default: ""
+      rotate_holdout:
+        description: >-
+          Space- or newline-separated BENCHMARK_* names replacing the holdout set. Empty keeps
+          the committed partition; a value also requires accept_holdout_change below.
+        required: false
+        default: ""
+      accept_holdout_change:
+        description: "Explicit permission to rotate the holdout corpus. Default false."
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-evidence-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    name: measure on the enforcing image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "latest"
+
+      - name: Resolve the toolchain
+        id: toolchain
+        run: |
+          version=$(python3 -c "import json;print(json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "measuring with $version, read from .ci/ir-baseline.json"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.version }}
+
+      - name: Measurement environment
+        run: |
+          echo "nproc=$(nproc)"
+          rustc -vV
+          grep -m1 'model name' /proc/cpuinfo || true
+
+      - name: Build the extension
+        run: |
+          uv sync --group test --no-install-project
+          uv run maturin develop --release
+
+      - name: Measure and rewrite the baseline
+        env:
+          ACCEPT_DRIFT: ${{ inputs.accept_drift }}
+          ROTATE_HOLDOUT: ${{ inputs.rotate_holdout }}
+          ACCEPT_HOLDOUT_CHANGE: ${{ inputs.accept_holdout_change }}
+        run: |
+          set -euo pipefail
+          read -ra drift_names <<< "$(tr '\n' ' ' <<< "$ACCEPT_DRIFT")" || true
+          read -ra holdout_names <<< "$(tr '\n' ' ' <<< "$ROTATE_HOLDOUT")" || true
+          args=()
+          for name in "${drift_names[@]+"${drift_names[@]}"}"; do
+            args+=(--accept-drift "$name")
+          done
+          for name in "${holdout_names[@]+"${holdout_names[@]}"}"; do
+            args+=(--rotate-holdout "$name")
+          done
+          if [ "${ACCEPT_HOLDOUT_CHANGE}" = "true" ]; then
+            args+=(--accept-holdout-change)
+          fi
+          echo "accepting drift for ${#drift_names[@]} scenario(s); rotating ${#holdout_names[@]} holdout member(s)"
+          mkdir -p .runtime-evidence-artifacts
+          uv run python scripts/runtime_evidence_gate.py --update --artifact-dir .runtime-evidence-artifacts "${args[@]+"${args[@]}"}"
+
+      - name: What moved
+        run: |
+          echo "### .ci/runtime-evidence-baseline.json"
+          git --no-pager diff -- .ci/runtime-evidence-baseline.json
+          python3 -c "import json;d=json.load(open('.ci/runtime-evidence-baseline.json'));print(len(d['scenarios']),'scenarios,',d['toolchain'])"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime-evidence-baseline-${{ github.run_number }}
+          path: |
+            .ci/runtime-evidence-baseline.json
+            .runtime-evidence-artifacts/
+          if-no-files-found: error
