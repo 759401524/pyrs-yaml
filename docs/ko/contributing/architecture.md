@@ -1,196 +1,193 @@
 ---
 title: 아키텍처
-description: pyrs-yaml의 모듈화된 아키텍처 — 워크스페이스 구조, 모듈 설명, 데이터 흐름, 성능 특성
+description: pyrs-yaml의 10개 크레이트 워크스페이스, 4개 의존 계층, YAML 허브를 중심으로 한 5개 엔진, 그리고 설명의 노후화를 막는 게이트.
 tags:
   - docs
 status: new
 ---
 
-pyrs-yaml는 성능과 정확성을 위해 설계된 모듈화된 아키텍처를 사용합니다.
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli -->
 
-## 개요
+## 아키텍처
 
-```mermaid title="전체 아키텍처"
+pyrs-yaml는 PyO3 바인딩과 `pyq` CLI를 갖춘 순수 Rust 엔진 묶음입니다. YAML이 유일하게 편집
+가능한 허브이며, 다른 형식은 모두 텍스트를 허브로 투사했다가 다시 되돌리는 교환 스포크입니다.
+워크스페이스는 4개 계층에 속한 10개 크레이트로 이루어지고, 모든 의존성은 아래 방향만 가리킵니다.
+
+### 네 계층
+
+- **L0 — 어휘.** `pyrs-ast`가 노드 모델과 공용 오류를 소유하고, `pyrs-schema`가 엔진에
+  의존하지 않는 스칼라 규칙을 소유합니다.
+- **L1 — 이벤트.** `pyrs-event`가 생산자가 내보내고 빌더가 읽는 이벤트 어휘를 정의합니다.
+- **L2 — 엔진.** `pyrs-yaml-core`가 YAML 허브이고, `pyrs-json`, `pyrs-toml`, `pyrs-csv`,
+  `pyrs-xml`이 교환 스포크입니다.
+- **L3 — 가장자리.** `pyrs-yaml`이 Python 바인딩이고 `pyrs-yaml-cli`가 `pyq` 명령입니다.
+
+여기서 중요한 것은 방향뿐입니다. 한 계층은 바로 아래 계층을 사용할 수 있지만 그 반대는
+불가능하므로 의존성 그래프에는 순환이 없습니다. 개별 의존성 간선은
+`scripts/check_rust_python_decoupling.py`가 매니페스트에서 도출합니다. 아래 그림은 독자를
+위한 투영이며 게이트의 입력이 아닙니다.
+
+```mermaid title="네 계층, 한 방향"
 graph TB
-    subgraph Python["Python 레이어"]
-        PYMOD["pyrs_yaml 모듈<br/>parse() | safe_load() | dump_file() | ..."]
-    end
-    subgraph Rust["Rust 레이어"]
-        BIND["lib.rs<br/>PyO3 모듈 + 타입 변환"]
-        AST["ast.rs<br/>CustomNode AST"]
-        PARSER["parser/<br/>granit-parser 통합"]
-        SER["serializer.rs<br/>to_yaml() / to_yaml_*"]
-        BIND --> AST
-        BIND --> PARSER
-        BIND --> SER
-        AST <--> PARSER
-        AST <--> SER
-    end
-    PYMOD -- "PyO3 바인딩" --> BIND
+    L3["L3 · 가장자리 — pyrs-yaml, pyrs-yaml-cli"]
+    L2["L2 · 엔진 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
+    L1["L1 · 이벤트 — pyrs-event"]
+    L0["L0 · 어휘 — pyrs-ast, pyrs-schema"]
+    L3 --> L2
+    L2 --> L1
+    L1 --> L0
 ```
 
 ## 워크스페이스 구조
 
-코드베이스는 `crates/` 아래 두 개의 크레이트로 나뉩니다:
+루트 `Cargo.toml`이 선언한 10개 멤버를 계층별로 묶은 표입니다.
 
-```text
-crates/
-├── pyrs-yaml-core/ # 순수 Rust, PyO3 의존성 없음
-│ └── src/
-│   ├── lib.rs # 모든 코어 모듈 재내보내기
-│   ├── ast.rs # CustomNode AST
-│   ├── editing/ # 편집 프리미티브 (navigate, region, dirty, metadata)
-│   ├── i18n.rs # 국제화
-│   ├── parser/ # YAML 파서 (granit-parser 기반)
-│   ├── serializer.rs # YAML 직렬화기
-│   └── splice.rs # 스플라이스 기반 텍스트 조립
-└── pyrs-yaml/ # PyO3 바인딩 레이어
-    └── src/
-        ├── lib.rs # 코어 재내보내기 + #[pymodule] 정의
-        ├── py/ # PyO3 바인딩
-        │   ├── mod.rs # YamlDocument pyclass
-        │   ├── convert.rs # CustomNode ↔ Python 타입 변환
-        │   └── editing/ # Python용 편집 래퍼
-        └── fidelity.rs # 속성 기반 테스트
+| 크레이트 | 계층 | 역할 |
+|:--|:--|:--|
+| `pyrs-ast` | L0 | `CustomNode`, `NodeMap`과 공용 오류. AST는 여기 정의된다 |
+| `pyrs-schema` | L0 | 엔진에 의존하지 않는 스칼라 해석 규칙 |
+| `pyrs-event` | L1 | 이벤트 어휘. AST의 스칼라 스타일과 태그를 재사용한다 |
+| `pyrs-yaml-core` | L2 | YAML 허브: 파서, 왕복 직렬화기, 주석 보존 편집, 스플라이스 |
+| `pyrs-json` | L2 | JSON, JSONC, JSON5. 트리 없는 이벤트 생산자 포함 |
+| `pyrs-toml` | L2 | TOML. 트리 없는 이벤트 생산자 포함 |
+| `pyrs-csv` | L2 | 네이티브 CSV와 TSV |
+| `pyrs-xml` | L2 | 읽기 전용 XML |
+| `pyrs-yaml` | L3 | PyO3 바인딩. `cdylib`와 `lib` 둘 다로 빌드 |
+| `pyrs-yaml-cli` | L3 | `pyq` 명령. 엔진에 직접 연결 |
+
+위의 `workspace-crates:` 마커가 기계적으로 검증되는 선언입니다. 아키텍처 최신성 게이트는
+이 집합과 매니페스트를 비교하고, 모든 크레이트 이름이 이 페이지 본문에 나타나는 것을 요구합니다.
+표와 그림은 같은 집합의 독자용 투영입니다. 한쪽만 고치는 것이 바로 게이트가 거부하는
+드리프트입니다.
+
+## 공용 어휘
+
+AST는 `pyrs-ast`에 정의되어 있고 다른 곳에는 없습니다. `CustomNode`, `NodeMap`, 공용 오류
+타입이 모두 그 크레이트에 있으며 YAML 코어는 두 번째 AST를 갖지 않습니다.
+`crates/pyrs-yaml-core/src/lib.rs:37`에서는 `pub use pyrs_ast::{ast, error};`로 다시
+내보내기만 합니다. 따라서 노드 모델의 변경은 `pyrs-ast`에서 시작됩니다.
+
+`pyrs-schema`는 파서나 엔진을 끌어들이지 않고 스칼라 해석 규칙을 담으므로 단독으로 재사용할
+수 있습니다. `pyrs-event`는 이벤트 어휘를 정의하고 AST의 `ScalarStyle`과 `Tag`를 재사용합니다.
+그 덕분에 이벤트 생산자와 노드 빌더가 스칼라의 의미에 대해 같은 판단을 내릴 수 있습니다.
+
+## 다섯 엔진, 하나의 허브
+
+| 엔진 | 크레이트 | 형식 | 역할 |
+|:--|:--|:--|:--|
+| YAML | `pyrs-yaml-core` | YAML | 편집 가능한 허브. 완전한 왕복과 편집 |
+| JSON | `pyrs-json` | JSON, JSONC, JSON5 | 트리 없는 이벤트 생산자를 갖는 교환 스포크 |
+| TOML | `pyrs-toml` | TOML | 트리 없는 이벤트 생산자를 갖는 교환 스포크 |
+| CSV | `pyrs-csv` | CSV, TSV | 네이티브 교환 스포크 |
+| XML | `pyrs-xml` | XML | 읽기 전용 교환 스포크 |
+
+허브는 파서, 왕복 직렬화기, 주석 보존 편집 프리미티브, 스플라이스 기반 텍스트 조립을
+소유합니다. 메모리 매핑 읽기 경로는 기본값이 아닌 선택적 기능입니다. 국제화 메시지와
+런타임 스키마 경로는 `std`에서만 동작합니다. CSV와 TSV는 각 엔진에서 네이티브로 처리하고,
+XML에는 기록기가 없으며, JSON과 TOML 엔진은 트리를 만들지 않고 이벤트를 내보내는
+생산자도 제공합니다.
+
+```mermaid title="편집 가능한 허브 하나, 교환 스포크 넷"
+graph LR
+    JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML 허브"]
+    TOML["pyrs-toml<br/>TOML"] --> HUB
+    CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
+    XML["pyrs-xml<br/>XML, 읽기 전용"] --> HUB
+    HUB --> BIND["pyrs-yaml<br/>Python API"]
+    HUB --> CLI["pyrs-yaml-cli<br/>pyq"]
 ```
 
-## 모듈 아키텍처
+값은 항상 왕복합니다. 재현되지 않는 것은 특정 TOML 전용 서식일 뿐입니다. 세부 내용과
+고정된 테스트 이름은 이 페이지가 아니라 `docs/dev/boundaries.md`에 있습니다.
 
-### 1. `crates/pyrs-yaml-core/src/ast.rs` — 사용자 정의 AST
+## 의존 방향
 
-**CustomNode** 열거형은 pyrs-yaml의 핵심입니다:
+불변식은 L3 → L2 → L1 → L0이며 거꾸로 순환하지 않습니다. Rust와 Python의 분리는 주장이
+아니라 측정입니다. `scripts/check_rust_python_decoupling.py`가 매니페스트에서 Python 런타임
+크레이트를 도출하고, prek 훅과 CI가 그 결과를 강제합니다. `no_std` 소속 집합도 같은 방식으로
+도출됩니다. 크레이트는 자신의 크레이트 루트에서 `#![no_std]`를 선언하면 소속되며,
+`tests/test_no_std_gate.py`와 `AGENTS.md`가 검사합니다. 이 페이지에서는 `no_std` 크레이트
+목록을 일부러 손으로 적지 않습니다. 두 번째 목록은 두 번째로 노후화할 수 있는 것이기
+때문입니다.
 
-- **Scalar** — 스타일 (plain, 따옴표, 리터럴, 폴드), 주석, 앵커, 태그, 청핑 포함
-- **Mapping** — 키 순서 유지를 위한 `IndexMap`, flow_style 플래그
-- **Sequence** — 순서가 있는 리스트, flow_style 플래그
-- **Null** — 주석, 앵커, 태그 포함
-- **Alias** — 별칭 참조 (이름만)
+## 텍스트에서 객체로, 그리고 다시
 
-**사용자 정의 AST를 사용하는 이유:**
-
-- 표준 YAML 파서는 메타데이터 (주석, 포맷)를 폐기
-- 사용자 정의 AST는 순환 보존에 필요한 모든 것을 유지
-- 향후 기능 (사용자 정의 노드 타입, 메타데이터)을 위해 확장 가능
-
-#### 2. `crates/pyrs-yaml-core/src/parser/` — YAML 파서
-
-**granit-parser** (YAML 1.2 호환) 위에 구축:
-
-- **`mod.rs`** — `AstReceiver` 상태 머신, 이벤트 기반 파싱, 플로우 스타일 감지
-- **`stream.rs`** — 스트리밍 이벤트 파서 (라인별 YAML 이벤트)
-- **`yaml/comment.rs`** — 원시 텍스트에서 주석 및 앵커 추출
-- **`yaml/merge.rs`** — 병합 키 (`<<`) 해석
-- **`yaml/scalar.rs`** — 스칼라 스타일 감지, 언스케이핑, 청핑
-- **`yaml/schema.rs`** — YAML 스키마 해석 (core, JSON, failsafe, YAML 1.1)
-- **`yaml/types.rs`** — YAML 1.2 타입 해석 (null, bool, int, float)
-
-**핵심 설계 결정:**
-
-- 이벤트 기반 API (토큰 기반 아님) — 구조화된 출력에 더 적합
-- 2 패스 파싱: 먼저 주석/앵커를 추출하고, 이벤트를 파싱
-- 병합 키 해석은 파싱 후 발생 (구성 가능)
-
-#### 3. `crates/pyrs-yaml-core/src/serializer.rs` — YAML 직렬화기
-
-AST에서 YAML를 재구성하는 사용자 정의 직렬화기:
-
-- **`to_yaml()`** — 기본 옵션으로 직렬화
-- **`to_yaml_with_options()`** — 사용자 정의 들여쓰기, 마커, 정렬
-- **`write_anchor_tag()`** — 앵커/태그 출력 헬퍼
-- **`write_inline_comment()`** — 인라인 주석 출력 헬퍼
-
-**핵심 설계 결정:**
-
-- 서드파티 이미터 없음 — 출력 포맷을 완전히 제어
-- 중첩된 구조를 위한 들여쓰기 레벨 상태 관리
-- 블록 스칼라를 위한 청핑 표시자 처리
-
-#### 4. `crates/pyrs-yaml/src/py/` — PyO3 바인딩
-
-Python-facing 레이어로 Rust 기능을 Python에 노출합니다:
-
-- **`mod.rs`** — `YamlDocument` pyclass, `#[pymodule]` 진입점
-- **`convert.rs`** — Python ↔ CustomNode 변환 및 오류 포맷팅
-- **`python_types.rs`** — Python → CustomNode 타입 변환
-- **`ndarray.rs`** — NumPy ndarray 직렬화 (선택 사항, `numpy` 기능)
-- **`stream_events.rs`** — Python용 스트림 이벤트 타입
-- **`streaming.rs`** — 스트리밍 파싱 (일정 메모리)
-- **`writing.rs`** — 스트리밍 쓰기 (일정 메모리)
-- **`tag_registry.rs`** — Python 태그 핸들러 등록
-- **`editing/`** — Python용 편집 래퍼 (`segment_py.rs` + 코어 재내보내기)
-
-PyO3 바인딩에서 사용하는 순수 Rust 편집 프리미티브:
-
-- **`navigate.rs`** — AST 경로 탐색 (`navigate`, `navigate_mut`, `key_eq`, `mapping_key_index`, `normalize_index`, `parse_path_segments`)
-- **`region.rs`** — 편집 영역 계산 (`path_nodes`, `region_unit`, `precompute`, 라인 헬퍼, `extend_delete_over_comments`)
-- **`dirty.rs`** — 편집 연산 타입 (`DirtyKind`, `DirtyUnit`)
-- **`metadata.rs`** — 메타데이터 보존 (`with_metadata_from`)
-
-**내보내진 Python 함수 (총 18개):**
-`parse`, `safe_load`, `safe_loads`, `safe_dump`, `safe_dumps`, `parse_file`, `dump_file`, `parse_all_docs`, `parse_stream`, `read_markdown`, `from_dict`, `from_json`, `set_language`, `get_language`, `list_languages`, `detect_language`, `negotiate_language`, `YamlDocument`
-
-#### 5. `crates/pyrs-yaml-core/src/lib.rs` — 모듈 진입점
-
-- 모든 모듈 재내보내기
-- 오류 타입: `YamlParseError`, `YamlSerializeError`, `YamlTypeError`
-- `create_exception!` 매크로를 위한 사용자 정의 Python 예외
-- `rust-i18n` 초기화
-
-#### 6. `crates/pyrs-yaml-core/src/i18n.rs` — 국제화
-
-- `i18n.rs` — 설정 및 언어 협상
-- `i18n/` — 로케일 번들 (en, zh-CN, ja-JP, ko-KR)
-- 이중 언어 오류 메시지 (포맷 문자열 포함)
-
-#### 7. `crates/pyrs-yaml-core/src/integration/` — 통합 헬퍼
-
-- `yaml_suite.rs` — 검증을 위한 YAML Test Suite 러너
-- 벤치마크 및 규정 준수 검사를 위한 테스트 헬퍼
-
-## 데이터 흐름
-
-### 파싱 흐름
+왕복 경로는 문서 그래프를 유지합니다. 파싱은 `pyrs-ast::CustomNode`를 쓰고, 이벤트는
+`pyrs-event`가 이름을 붙이며, 스칼라 타입은 `pyrs-schema`가 결정합니다.
 
 ```mermaid title="파싱 흐름"
 graph TD
-    A["YAML 문자열"] --> B["1. 원시 텍스트에서 주석 추출"]
-    B --> C["2. 원시 텍스트에서 앵커 추출"]
-    C --> D["3. granit-parser → YAML 이벤트"]
-    D --> E["4. AstReceiver가 CustomNode 구축"]
-    E --> F["5. 스키마 타입 해석"]
-    F --> G["6. 병합 키 해석 (활성화된 경우)"]
-    G --> H["CustomNode (AST)"]
+    A["YAML 텍스트"] --> B["원시 텍스트에서 주석과 앵커 탐색"]
+    B --> C["granit-parser → 이벤트"]
+    C --> D["pyrs-event 이벤트 어휘"]
+    D --> E["pyrs-ast::CustomNode 구성"]
+    E --> F["pyrs-schema가 스칼라 타입 해석"]
+    F --> G["필요하면 병합 키 해석"]
+    G --> H["왕복 가능한 문서"]
 ```
 
-#### 직렬화 흐름
+직렬화는 같은 노드 모델을 따라갑니다.
 
 ```mermaid title="직렬화 흐름"
 graph TD
-    A["CustomNode (AST)"] --> B["1. 노드 타입 결정"]
-    B --> C["2. 시작 부분 기록 (앵커, 태그)"]
-    C --> D["3. 내용 기록 (key: value)"]
-    D --> E["4. 인라인 주석 기록"]
-    E --> F["5. 중첩된 노드 재귀 처리"]
-    F --> G["YAML 문자열"]
+    A["pyrs-ast::CustomNode"] --> B["앵커와 태그 기록"]
+    B --> C["키와 값 기록"]
+    C --> D["인라인 주석 기록"]
+    D --> E["자식 노드 재귀 처리"]
+    E --> F["YAML 텍스트"]
 ```
 
-## 성능 특성
+Python 객체 경로는 다릅니다. `safe_load`는 각 별칭을 일반 Python 객체로 펼치고, `safe_dump`는
+`CustomNode`가 아니라 Python 객체 그래프를 따라가므로 두 경로 모두 앵커, 별칭, 주석 슬롯을
+유지하지 않습니다. 왕복 경로(`parse(...).to_yaml()`)는 이를 유지합니다. 두 동작은 모두
+`docs/dev/boundaries.md`에 고정되어 있으며 어느 쪽을 바꾸기 전에 읽어야 할 곳입니다.
 
-| 작업 | 복잡도 | 설명 |
-|------|--------|------|
-| 파싱 | O(n) | YAML 이벤트의 단일 패스 |
-| 직렬화 | O(n) | AST의 단일 패스 |
-| 순환 보존 | O(n) | 파싱 + 직렬화 |
-| 병합 해석 | O(n × m) | n = 문서 수, m = 문서당 병합 수 |
-| 주석 추출 | O(n) | 원시 텍스트의 단일 패스 |
+## Python 바인딩과 CLI
 
-## 의존성
+`pyrs-yaml`이 바인딩 크레이트입니다. 휠용 `cdylib`와 다른 Rust 사용자를 위한 `lib`
+타깃을 가지며, PyO3 타입은 `INPUT_TYPE`/`OUTPUT_TYPE`을 구현하고 시그니처 타입은 큰따옴표로
+씁니다. 비용이 큰 순수 Rust 작업——파싱, 편집, AST 직렬화——은 `py.detach` 안에서 실행하고,
+Python 객체 순회가 지배적인 작업은 인라인으로 둡니다. `numpy` Cargo 피처가 게이트하는 것은
+ndarray *경로*이며 의존성이 아닙니다. 이 크레이트는 Rust 테스트 계층이 없고
+`[lib] test = false`를 선언합니다.
 
-| 크레이트 | 용도 |
-|---------|------|
-| **PyO3** | Python 바인딩 (`experimental-inspect`, `abi3-py38`, `abi3t` 포함) |
-| **granit-parser** | YAML 1.2 호환 파싱 |
-| **IndexMap** | 키 유지를 위한 순서가 있는 해시 맵 |
-| **serde_json** | JSON ↔ YAML 변환 |
-| **numpy** | NumPy ndarray 지원 (선택 사항, 기본 활성화) |
-| **rust-i18n** | 국제화 오류 메시지 |
+`pyrs-yaml-cli`가 `pyq`입니다. 바인딩이 아니라 엔진에 직접 의존하므로 CLI를 수정해도
+Python 확장을 다시 빌드할 필요가 없습니다.
+
+## 성능과 경계
+
+복잡도에 관한 주장은 측정값이 아니라 알고리즘의 성질입니다.
+
+| 연산 | 복잡도 | 비고 |
+|:--|:--|:--|
+| 파싱 | O(n) | YAML 이벤트를 한 번 순회 |
+| 직렬화 | O(n) | 노드 트리를 한 번 순회 |
+| 왕복 | O(n) | 파싱과 직렬화 |
+| 병합 해석 | O(n × m) | n개 문서, 문서당 m개 병합 |
+| 주석 추출 | O(n) | 원시 텍스트를 한 번 순회 |
+
+모든 수치에는 명령이 뒷받침되므로 여기서는 반복하지 않습니다. 의존성 폐쇄 집합 계수와
+증분 컴파일 탐색은 `docs/dev/boundaries.md`의 "What the split actually buys, counted"에 있고,
+테스트 계층 비교는 같은 파일의 "The Rust test tier against the Python runtime"에 있습니다.
+오래된 수치를 인용하지 말고 그 절의 `cargo tree`와 미리 데워 둔 `cargo check` 명령으로
+다시 측정하십시오. 명령 수 하한은 `docs/dev/perf.md`와 `.ci/ir-baseline.json`에 있으며,
+고정된 도구 체인에서 `python scripts/ir_gate.py`가 강제합니다.
+
+| 주장 | 진실의 근거 | 명령 |
+|:--|:--|:--|
+| 크레이트별 의존성 폐쇄 집합 | `docs/dev/boundaries.md`의 "What the split actually buys, counted" | `cargo tree -p <crate> -e normal --prefix none` |
+| 증분 재검사 비용 | 같은 절 | `cargo check --workspace`를 데운 뒤 주석 한 줄을 추가하고 `Checking` 단위를 센다 |
+| Rust 테스트와 Python 런타임 | `docs/dev/boundaries.md`의 "The Rust test tier against the Python runtime" | `cargo test --workspace --no-run` 후 PE 가져오기 표 확인 |
+| 명령 수 하한 | `docs/dev/perf.md`와 `.ci/ir-baseline.json` | 고정 도구 체인에서 `python scripts/ir_gate.py` |
+
+## 이러한 주장의 근거
+
+| 주장 | 진실의 근거 | 게이트 |
+|:--|:--|:--|
+| 10개 워크스페이스 크레이트 | 루트 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| `no_std` 소속 | 크레이트 루트의 `#![no_std]` 선언 | `tests/test_no_std_gate.py`와 `AGENTS.md` |
+| 형식 계열 | `scripts/quality_matrix.py`의 `FORMAT_ROWS` | `scripts/check_doc_freshness.py` |
+| Rust/Python 분리 | 각 크레이트의 `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |
+| 엔진 경계 | characterization 테스트 | `docs/dev/boundaries.md`와 pytest |
+| Ir 명령 수 하한 | `.ci/ir-baseline.json` | `scripts/ir_gate.py` |

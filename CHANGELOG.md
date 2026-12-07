@@ -9,6 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The architecture gate closes two declaration bypasses** — R2 now matches crate names as whole
+  tokens, so `pyrs-yaml` cannot be borrowed from `pyrs-yaml-core` or `pyrs-yaml-cli`, and a second
+  `workspace-crates:` marker on the same line is a refusal instead of being silently ignored.
+
+- **The four architecture pages now name all ten workspace crates** — every locale still drew a
+  two-crate tree after the workspace grew to ten. A new `check_architecture_freshness.py` gate
+  derives the crate set from the root `Cargo.toml`, requires a matching `workspace-crates:` marker
+  in each of the four pages, and refuses a marker whose crate names are absent from that page's
+  body; a prek hook covers both the declaration and the truth source.
+
 - **Storefront descriptions now name every shipped format** — PyPI, the docs site, the crate
   manifest, the Rust crate doc and the Python package docstring all listed only five formats
   after CSV/TSV and XML shipped. The doc-freshness gate now derives the owned families from

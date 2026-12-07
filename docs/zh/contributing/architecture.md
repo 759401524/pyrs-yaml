@@ -1,191 +1,185 @@
 ---
 title: 架构
-description: pyrs-yaml 的模块化架构说明，包括工作区结构、核心模块和数据流。
+description: pyrs-yaml 的十 crate 工作区、四个依赖层级、围绕 YAML 枢纽的五种格式引擎，以及保证描述不过时的门禁。
 tags:
   - docs
 status: new
 ---
 
-pyrs-yaml 使用为性能和正确性设计的模块化架构。
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli -->
 
-## 概述
+## 架构
 
-```mermaid title="总体架构"
+pyrs-yaml 是一组纯 Rust 引擎，配合 PyO3 绑定与 `pyq` 命令行工具。YAML 是唯一可编辑的枢纽；
+其它格式都是交换辐条，文本被投影进枢纽再投影回去。工作区包含十个 crate，分为四个层级，
+所有依赖都只向下指向。
+
+### 四个层级
+
+- **L0 — 词汇。** `pyrs-ast` 持有节点模型与共享错误；`pyrs-schema` 持有不依赖任何引擎的标量规则。
+- **L1 — 事件。** `pyrs-event` 定义事件词表，供事件生产者输出、供节点构建器读取。
+- **L2 — 引擎。** `pyrs-yaml-core` 是 YAML 枢纽；`pyrs-json`、`pyrs-toml`、`pyrs-csv` 与
+  `pyrs-xml` 是交换辐条。
+- **L3 — 边缘。** `pyrs-yaml` 是 Python 绑定，`pyrs-yaml-cli` 是 `pyq` 命令。
+
+这里重要的只有方向：一个层级可以使用它下面的层级，绝不能反向使用，因此依赖图无环。
+具体的依赖边由 `scripts/check_rust_python_decoupling.py` 从清单派生；本图是给读者看的投影，
+不是门禁的输入。
+
+```mermaid title="四个层级，单一方向"
 graph TB
-    subgraph Python["Python 层"]
-        PYMOD["pyrs_yaml 模块<br/>parse() | safe_load() | dump_file() | ..."]
-    end
-    subgraph Rust["Rust 层"]
-        BIND["lib.rs<br/>PyO3 模块 + 类型转换"]
-        AST["ast.rs<br/>CustomNode AST"]
-        PARSER["parser/<br/>granit-parser 集成"]
-        SER["serializer.rs<br/>to_yaml() / to_yaml_*"]
-        BIND --> AST
-        BIND --> PARSER
-        BIND --> SER
-        AST <--> PARSER
-        AST <--> SER
-    end
-    PYMOD -- "PyO3 绑定" --> BIND
+    L3["L3 · 边缘 — pyrs-yaml, pyrs-yaml-cli"]
+    L2["L2 · 引擎 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
+    L1["L1 · 事件 — pyrs-event"]
+    L0["L0 · 词汇 — pyrs-ast, pyrs-schema"]
+    L3 --> L2
+    L2 --> L1
+    L1 --> L0
 ```
 
 ## 工作区结构
 
-代码库分为 `crates/` 下的两个 crate：
+根 `Cargo.toml` 声明的十个成员，按层级分组：
 
-```text
-crates/
-├── pyrs-yaml-core/ # 纯 Rust，无 PyO3 依赖
-│ └── src/
-│   ├── lib.rs          # 重新导出所有核心模块
-│   ├── ast.rs          # CustomNode AST
-│   ├── editing/        # 编辑原语 (navigate, region, dirty, metadata)
-│   ├── i18n.rs         # 国际化
-│   ├── parser/         # YAML 解析器 (基于 granit)
-│   ├── serializer.rs   # YAML 序列化器
-│   └── splice.rs       # 基于分片拼接的文本组装
-└── pyrs-yaml/          # PyO3 绑定层
-    └── src/
-        ├── lib.rs      # 重新导出核心 + 定义 #[pymodule]
-        ├── py/         # PyO3 绑定
-        │   ├── mod.rs      # YamlDocument pyclass
-        │   ├── convert.rs  # CustomNode ↔ Python 类型转换
-        │   └── editing/    # Python 层面的编辑包装器
-        └── fidelity.rs # 基于属性的测试
+| Crate | 层级 | 职责 |
+|:--|:--|:--|
+| `pyrs-ast` | L0 | `CustomNode`、`NodeMap` 与共享错误；AST 定义在这里 |
+| `pyrs-schema` | L0 | 标量解析规则，不依赖任何引擎 |
+| `pyrs-event` | L1 | 事件词表，复用 AST 的标量样式与标签 |
+| `pyrs-yaml-core` | L2 | YAML 枢纽：解析器、往返序列化器、保留注释的编辑、splice 文本拼装 |
+| `pyrs-json` | L2 | JSON、JSONC 与 JSON5，带无树事件生产者 |
+| `pyrs-toml` | L2 | TOML，带无树事件生产者 |
+| `pyrs-csv` | L2 | 原生 CSV 与 TSV |
+| `pyrs-xml` | L2 | 只读 XML |
+| `pyrs-yaml` | L3 | PyO3 绑定，同时构建为 `cdylib` 与 `lib` |
+| `pyrs-yaml-cli` | L3 | `pyq` 命令，直接链接引擎 |
+
+上方的 `workspace-crates:` 标记是机器校验的声明。架构时效门禁会把它与清单中的成员集合比对，
+并要求每个 crate 名都出现在本页正文中。表格和下图是同一集合的读者投影：只改其中一边，
+正是门禁要拒绝的漂移。
+
+## 共享词汇
+
+AST 定义在 `pyrs-ast`，不在别处。`CustomNode`、`NodeMap` 与共享错误类型都在该 crate 中；
+YAML 核心并不拥有第二套 AST。在 `crates/pyrs-yaml-core/src/lib.rs:37` 处，它只是用
+`pub use pyrs_ast::{ast, error};` 重新导出。因此节点模型的修改总是从 `pyrs-ast` 开始。
+
+`pyrs-schema` 持有标量解析规则，不需要拉入解析器或引擎，所以解析器可以单独复用。
+`pyrs-event` 定义事件词表并复用 AST 的 `ScalarStyle` 与 `Tag`，这才让事件生产者与节点构建器
+对标量含义达成一致。
+
+## 五种引擎，一个枢纽
+
+| 引擎 | Crate | 格式 | 角色 |
+|:--|:--|:--|:--|
+| YAML | `pyrs-yaml-core` | YAML | 可编辑枢纽；完整往返与编辑 |
+| JSON | `pyrs-json` | JSON、JSONC、JSON5 | 交换辐条，带无树事件生产者 |
+| TOML | `pyrs-toml` | TOML | 交换辐条，带无树事件生产者 |
+| CSV | `pyrs-csv` | CSV、TSV | 原生交换辐条 |
+| XML | `pyrs-xml` | XML | 只读交换辐条 |
+
+枢纽拥有解析器、往返序列化器、保留注释的编辑原语以及基于 splice 的文本拼装。
+内存映射读取路径是可选特性，不是默认行为。国际化消息与运行时 schema 路径仅支持 `std`。
+CSV 与 TSV 由各自的引擎原生处理，XML 没有写入器，JSON 与 TOML 引擎还额外提供
+无需构建树的事件生产者。
+
+```mermaid title="一个可编辑枢纽，四条交换辐条"
+graph LR
+    JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML 枢纽"]
+    TOML["pyrs-toml<br/>TOML"] --> HUB
+    CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
+    XML["pyrs-xml<br/>XML，只读"] --> HUB
+    HUB --> BIND["pyrs-yaml<br/>Python API"]
+    HUB --> CLI["pyrs-yaml-cli<br/>pyq"]
 ```
 
-## 模块架构
+值总能往返；只有某些 TOML 专属的排版形式无法复现。细节与固定的测试名在
+`docs/dev/boundaries.md`，不在本页。
 
-### 1. `crates/pyrs-yaml-core/src/ast.rs` — 自定义 AST
+## 依赖方向
 
-**CustomNode** 枚举是 pyrs-yaml 的核心：
+不变式是 L3 → L2 → L1 → L0，且没有回环。Rust/Python 解耦是测量出来的，不是声称出来的：
+`scripts/check_rust_python_decoupling.py` 从各清单派生 Python 运行时 crate，
+prek 钩子与 CI 强制执行结果。`no_std` 成员集合以同样方式派生——某个 crate 在自己的 crate 根
+声明 `#![no_std]` 即加入——并由 `tests/test_no_std_gate.py` 与 `AGENTS.md` 检查。
+本页刻意不手抄 `no_std` crate 清单：第二份清单就是第二个会过时的东西。
 
-- **Scalar** — 带样式（plain、引号、字面量、折叠）、注释、锚点、标签、chomping
-- **Mapping** — 用于键顺序保留的 `IndexMap`、flow_style 标志
-- **Sequence** — 有序列表、flow_style 标志
-- **Null** — 带注释、锚点、标签
-- **Alias** — 别名引用（仅名称）
+## 从文本到对象再回到文本
 
-#### 为什么使用自定义 AST？
-
-- 标准 YAML 解析器会丢弃元数据（注释、格式）
-- 自定义 AST 保留往返所需的一切
-- 可扩展以支持未来功能（自定义节点类型、元数据）
-
-#### 2. `crates/pyrs-yaml-core/src/parser/` — YAML 解析器
-
-基于 **granit-parser**（YAML 1.2 兼容）构建：
-
-- **`mod.rs`** — `AstReceiver` 状态机、基于事件的解析
-- **`yaml/comment.rs`** — 从原始文本提取注释
-- **`yaml/merge.rs`** — 合并键 (`<<`) 解析
-- **`yaml/scalar.rs`** — 标量样式检测、反转义、chomping
-- **`yaml/types.rs`** — YAML 1.2 类型解析（null、bool、int、float）
-
-##### 关键设计决策
-
-- 基于事件的 API（非基于令牌）— 更适合结构化输出
-- 两遍解析：首先提取注释/锚点，然后解析事件
-- 合并键解析在解析后进行（可配置）
-
-#### 3. `crates/pyrs-yaml-core/src/serializer.rs` — YAML 序列化器
-
-从 AST 重建 YAML 的自定义序列化器：
-
-- **`to_yaml()`** — 使用默认选项序列化
-- **`to_yaml_with_options()`** — 自定义缩进、标记、排序
-- **`write_anchor_tag()`** — 锚点/标签输出辅助函数
-- **`write_inline_comment()`** — 行内注释输出辅助函数
-
-##### 关键设计决策
-
-- 不使用第三方 emitter — 完全控制输出格式
-- 嵌套结构的缩进级别状态管理
-- 块标量的 chomping 指示符处理
-
-#### 4. `crates/pyrs-yaml-core/src/editing/` — 编辑原语
-
-纯 Rust 编辑原语，供 Python 层面的编辑 API 使用：
-
-- **`navigate.rs`** — AST 路径导航（`navigate`、`navigate_mut`、`key_eq`、`mapping_key_index`、`normalize_index`、`parse_path_segments`）
-- **`region.rs`** — 编辑区域计算（`path_nodes`、`region_unit`、`precompute`、行辅助函数、`extend_delete_over_comments`）
-- **`dirty.rs`** — 编辑操作类型（`DirtyKind`、`DirtyUnit`）
-- **`metadata.rs`** — 元数据保留（`with_metadata_from`）
-
-#### 5. `crates/pyrs-yaml/src/py/` — PyO3 绑定
-
-Python 层面的模块定义和类型转换：
-
-- **`mod.rs`** — `YamlDocument` pyclass、`#[pymodule]` 入口
-- **`convert.rs`** — Python ↔ CustomNode 转换和错误格式化
-- **`python_types.rs`** — Python → CustomNode 类型转换
-- **`ndarray.rs`** — NumPy ndarray 序列化（可选，`numpy` 特性）
-- **`stream_events.rs`** — Python 的流事件类型
-- **`streaming.rs`** — 流式解析（常量内存）
-- **`writing.rs`** — 流式写入（常量内存）
-- **`tag_registry.rs`** — Python 标签处理器注册
-- **`editing/`** — Python 层面的编辑包装器（`segment_py.rs` + 从核心重新导出）
-
-#### 5. `crates/pyrs-yaml/src/lib.rs` — 模块入口
-
-- 重新导出所有模块
-- 错误类型：`YamlParseError`、`YamlSerializeError`、`YamlTypeError`
-- `create_exception!` 宏用于自定义 Python 异常
-- `rust-i18n` 初始化
-
-#### 6. `crates/pyrs-yaml-core/src/i18n.rs` — 国际化
-
-- 配置和语言协商
-- 语言包（en、zh-CN、ja-JP、ko-KR）
-- 带格式字符串的双语错误消息
-
-#### 7. `crates/pyrs-yaml-core/src/integration/` — 集成辅助
-
-- `yaml_suite.rs` — YAML Test Suite 运行器，用于验证
-- 基准测试和合规性检查的测试辅助函数
-
-## 数据流
-
-### 解析流
+往返路由保留文档图。解析写入 `pyrs-ast::CustomNode` 值，事件由 `pyrs-event` 命名，
+标量类型由 `pyrs-schema` 决定：
 
 ```mermaid title="解析流程"
 graph TD
-    A["YAML 字符串"] --> B["1. 从原始文本提取注释"]
-    B --> C["2. 从原始文本提取锚点"]
-    C --> D["3. granit-parser → YAML 事件"]
-    D --> E["4. AstReceiver 构建 CustomNode"]
-    E --> F["5. 解析合并键（如果启用）"]
-    F --> G["CustomNode (AST)"]
+    A["YAML 文本"] --> B["从原始文本扫描注释与锚点"]
+    B --> C["granit-parser → 事件"]
+    C --> D["pyrs-event 事件词表"]
+    D --> E["构建 pyrs-ast::CustomNode"]
+    E --> F["pyrs-schema 解析标量类型"]
+    F --> G["可选：合并键解析"]
+    G --> H["可往返文档"]
 ```
 
-#### 序列化流
+序列化遍历同一个节点模型：
 
 ```mermaid title="序列化流程"
 graph TD
-    A["CustomNode (AST)"] --> B["1. 确定节点类型"]
-    B --> C["2. 写入开头（锚点、标签）"]
-    C --> D["3. 写入内容（key: value）"]
-    D --> E["4. 写入行内注释"]
-    E --> F["5. 递归处理嵌套节点"]
-    F --> G["YAML 字符串"]
+    A["pyrs-ast::CustomNode"] --> B["写入锚点与标签"]
+    B --> C["写入键与值"]
+    C --> D["写入行内注释"]
+    D --> E["递归处理子节点"]
+    E --> F["YAML 文本"]
 ```
 
-## 性能特性
+Python 对象路由则不同。`safe_load` 把每个别名展开成普通 Python 对象，
+`safe_dump` 遍历的是 Python 对象图而非 `CustomNode`，所以两条路由都不保留锚点、别名或注释位。
+往返路由（`parse(...).to_yaml()`）保留它们。两种行为都已在 `docs/dev/boundaries.md` 中固定，
+改动任一条路由之前都应先读该文件。
+
+## Python 绑定与 CLI
+
+`pyrs-yaml` 是绑定 crate：为 wheel 构建 `cdylib`，为其它 Rust 使用者构建 `lib`；
+PyO3 类型实现 `INPUT_TYPE`/`OUTPUT_TYPE`，签名类型使用双引号。昂贵的纯 Rust 工作——
+解析、编辑、AST 序列化——运行于 `py.detach` 内；以遍历 Python 对象为主的工作保持内联。
+`numpy` Cargo 特性门控的是 ndarray *路由*，而非某个依赖。该 crate 不持有 Rust 测试层，
+并声明 `[lib] test = false`。
+
+`pyrs-yaml-cli` 是 `pyq`。它直接依赖引擎而不依赖绑定，因此修改 CLI 永远不会触发
+Python 扩展重建。
+
+## 性能与边界
+
+复杂度声明是算法性质，不是测量结果：
 
 | 操作 | 复杂度 | 说明 |
-|------|--------|------|
-| 解析 | O(n) | YAML 事件的单遍处理 |
-| 序列化 | O(n) | AST 的单遍处理 |
-| 往返 | O(n) | 解析 + 序列化 |
-| 合并解析 | O(n × m) | n = 文档数，m = 每文档合并数 |
-| 注释提取 | O(n) | 原始文本的单遍处理 |
+|:--|:--|:--|
+| 解析 | O(n) | 单遍处理 YAML 事件 |
+| 序列化 | O(n) | 单遍处理节点树 |
+| 往返 | O(n) | 解析加序列化 |
+| 合并解析 | O(n × m) | n 个文档，每个文档 m 处合并 |
+| 注释提取 | O(n) | 单遍处理原始文本 |
 
-## 依赖关系
+每个数字都是带命令的测量结果，所以本页不复述。`docs/dev/boundaries.md` 的
+"What the split actually buys, counted" 一节给出依赖闭包计数与增量编译探针；
+同一文件的 "The Rust test tier against the Python runtime" 一节给出测试层对比。
+请用该节的 `cargo tree` 与预热后的 `cargo check` 命令复测，而不是引用旧读数。
+指令数地板在 `docs/dev/perf.md` 与 `.ci/ir-baseline.json`，由 `python scripts/ir_gate.py`
+在固定工具链上执行。
 
-| Crate | 用途 |
-|-------|------|
-| **PyO3** | Python 绑定（带 `experimental-inspect`） |
-| **granit-parser** | YAML 1.2 兼容解析 |
-| **IndexMap** | 键顺序保留的有序哈希映射 |
-| **serde_json** | JSON ↔ YAML 转换 |
-| **rust-i18n** | 国际化错误消息 |
+| 声明 | 真相源 | 命令 |
+|:--|:--|:--|
+| 每个 crate 的依赖闭包 | `docs/dev/boundaries.md` 的 "What the split actually buys, counted" | `cargo tree -p <crate> -e normal --prefix none` |
+| 增量复检成本 | 同一节 | 预热 `cargo check --workspace`，加一行注释，统计 `Checking` 单元 |
+| Rust 测试与 Python 运行时 | `docs/dev/boundaries.md` 的 "The Rust test tier against the Python runtime" | `cargo test --workspace --no-run`，再读 PE 导入表 |
+| 指令数地板 | `docs/dev/perf.md` 与 `.ci/ir-baseline.json` | `python scripts/ir_gate.py`，使用固定工具链 |
+
+## 这些声明的锚点
+
+| 声明 | 真相源 | 门禁 |
+|:--|:--|:--|
+| 十个 workspace crate | 根 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| `no_std` 成员 | 各 crate 根的 `#![no_std]` 声明 | `tests/test_no_std_gate.py` 与 `AGENTS.md` |
+| 格式族 | `scripts/quality_matrix.py` 的 `FORMAT_ROWS` | `scripts/check_doc_freshness.py` |
+| Rust/Python 解耦 | 各 crate 的 `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |
+| 引擎边界 | characterization 测试 | `docs/dev/boundaries.md` 与 pytest |
+| Ir 指令数地板 | `.ci/ir-baseline.json` | `scripts/ir_gate.py` |

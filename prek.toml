@@ -157,6 +157,21 @@ files = "(^|/)Cargo\\.toml$|^crates/"
 pass_filenames = false
 priority = "checks"
 
+# The workspace grew from two crates to ten while all four architecture pages still drew a
+# two-crate tree, and no shape gate read the prose. This hook fires on either half of the
+# relation - the manifest that owns the crate set and the four locale pages that declare it -
+# so a new member reddens every stale page and a marker edit cannot outrun the diagram it
+# describes. `pass_filenames = false`: the checker reads all four pages from its own root, so a
+# partial locale edit still checks the other three.
+[[repos.hooks]]
+id = "architecture-crate-freshness"
+name = "architecture pages name every workspace crate"
+language = "system"
+entry = "python scripts/check_architecture_freshness.py"
+pass_filenames = false
+files = "^(Cargo\\.toml|docs/(en|zh|ja|ko)/contributing/architecture\\.md|scripts/check_architecture_freshness\\.py)$"
+priority = "checks"
+
 [[repos.hooks]]
 id = "changelog-mirror-sync"
 name = "changelog mirror sync"

@@ -1,210 +1,192 @@
 ---
 title: Architecture
-description: The modular architecture of pyrs-yaml, including the Rust core, PyO3 bindings, parser, serializer, and data flow.
+description: The ten-crate workspace, four dependency layers and five format engines around one YAML hub, with the gates that keep the description true.
 tags:
   - docs
 status: new
 ---
 
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli -->
+
 ## Architecture
 
-pyrs-yaml uses a modular architecture designed for performance and correctness.
+pyrs-yaml is a pure-Rust engine matrix with PyO3 bindings and a `pyq` CLI. YAML is the only
+editable hub; every other format is an exchange spoke whose text is projected into the hub and
+back. The workspace holds ten crates in four layers, and every dependency points downward.
 
-### Overview
+### The four layers
 
-```mermaid title="Overall architecture"
+- **L0 — vocabulary.** `pyrs-ast` owns the node model and the shared errors; `pyrs-schema` owns
+  scalar rules with no dependency on any engine.
+- **L1 — events.** `pyrs-event` names the event vocabulary that producers emit and builders read.
+- **L2 — engines.** `pyrs-yaml-core` is the YAML hub; `pyrs-json`, `pyrs-toml`, `pyrs-csv` and
+  `pyrs-xml` are the exchange spokes.
+- **L3 — edge.** `pyrs-yaml` is the Python binding and `pyrs-yaml-cli` is the `pyq` command.
+
+Only the direction matters here: a layer may use the one below it, never the reverse, so the graph
+is acyclic. The individual edges are derived from the manifests by
+`scripts/check_rust_python_decoupling.py`; this picture is the reader's projection, not the gate's
+input.
+
+```mermaid title="Four layers, one direction"
 graph TB
-    subgraph Python["Python Layer"]
-        PYMOD["pyrs_yaml module<br/>parse | safe_load | safe_dump | dump_file | ..."]
-    end
-    subgraph Rust["Rust Layer"]
-        BIND["src/py/<br/>PyO3 bindings + type conversion"]
-        AST["ast.rs<br/>CustomNode AST"]
-        PARSER["parser/<br/>granit-parser integration"]
-        SER["serializer.rs<br/>to_yaml() / to_yaml_*"]
-        BIND --> AST
-        BIND --> PARSER
-        BIND --> SER
-        AST <--> PARSER
-        AST <--> SER
-    end
-    PYMOD -- "PyO3 bindings" --> BIND
+    L3["L3 · edge — pyrs-yaml, pyrs-yaml-cli"]
+    L2["L2 · engines — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
+    L1["L1 · events — pyrs-event"]
+    L0["L0 · vocabulary — pyrs-ast, pyrs-schema"]
+    L3 --> L2
+    L2 --> L1
+    L1 --> L0
 ```
 
-## Workspace Structure
+## Workspace structure
 
-The codebase is split into two crates under `crates/`:
+The ten members declared by the root `Cargo.toml`, grouped by layer:
 
-```text
+| Crate | Layer | Responsibility |
+|:--|:--|:--|
+| `pyrs-ast` | L0 | `CustomNode`, `NodeMap` and shared errors; the AST is defined here |
+| `pyrs-schema` | L0 | scalar resolution rules with no dependency on an engine |
+| `pyrs-event` | L1 | event vocabulary, reusing AST scalar styles and tags |
+| `pyrs-yaml-core` | L2 | YAML hub: parser, round-trip serializer, comment-preserving editing, splice |
+| `pyrs-json` | L2 | JSON, JSONC and JSON5, with tree-free event producers |
+| `pyrs-toml` | L2 | TOML, with a tree-free event producer |
+| `pyrs-csv` | L2 | native CSV and TSV |
+| `pyrs-xml` | L2 | read-only XML |
+| `pyrs-yaml` | L3 | PyO3 binding, built as both `cdylib` and `lib` |
+| `pyrs-yaml-cli` | L3 | the `pyq` command, linked against the engines |
 
-crates/
-├── pyrs-yaml-core/ # Pure Rust, no PyO3 dependencies
-│ └── src/
-│ ├── lib.rs # Re-exports all core modules
-│ ├── ast.rs # CustomNode AST
-│ ├── editing/ # Edit primitives (navigate, region, dirty, metadata)
-│ ├── i18n.rs # Internationalization
-│ ├── parser/ # YAML parser (granit-based)
-│ ├── serializer.rs    # YAML serializer
-│ └── splice.rs        # Splice-based text assembly
-└── pyrs-yaml/ # PyO3 bindings layer
-    └── src/
-        ├── lib.rs # Re-exports core + defines #[pymodule]
-        ├── py/ # PyO3 bindings
-        │ ├── mod.rs # YamlDocument pyclass
-        │ ├── convert.rs # CustomNode ↔ Python type conversion
-        │ └── editing/ # Python-facing editing wrappers
-        └── fidelity.rs # Property-based tests
+The `workspace-crates:` marker above is the machine-checked declaration. The architecture freshness
+gate compares that set with the manifest and requires every name to appear in this page's body. The
+table and the diagrams are a reader's projection of the same set: editing one without the other is
+exactly the drift the gate refuses.
 
-```text
+## Shared vocabulary
+
+The AST is defined in `pyrs-ast`, nowhere else. `CustomNode`, `NodeMap` and the shared error types
+live in that crate; the YAML core does not own a second AST. At `crates/pyrs-yaml-core/src/lib.rs:37`
+it only re-exports them with `pub use pyrs_ast::{ast, error};`. A change to the node model therefore
+starts in `pyrs-ast`.
+
+`pyrs-schema` holds scalar resolution rules without pulling in a parser or an engine, so a resolver
+can be reused on its own. `pyrs-event` names the event vocabulary and reuses the AST's `ScalarStyle`
+and `Tag`, which is what lets an event producer and a node builder agree on what a scalar means.
+
+## Five engines, one hub
+
+| Engine | Crate | Format | Role |
+|:--|:--|:--|:--|
+| YAML | `pyrs-yaml-core` | YAML | the editable hub; full round-trip and editing |
+| JSON | `pyrs-json` | JSON, JSONC, JSON5 | exchange spoke with tree-free event producers |
+| TOML | `pyrs-toml` | TOML | exchange spoke with a tree-free event producer |
+| CSV | `pyrs-csv` | CSV, TSV | native exchange spoke |
+| XML | `pyrs-xml` | XML | read-only exchange spoke |
+
+The hub owns the parser, a round-trip serializer, comment-preserving editing primitives and
+splice-based text assembly. A memory-mapped read path is available as an opt-in feature, not a
+default. Internationalised messages and the runtime schema path are `std`-only. CSV and TSV are
+native to their engine, XML has no writer, and the JSON and TOML engines also expose producers that
+emit events without building a tree.
+
+```mermaid title="One editable hub, four exchange spokes"
+graph LR
+    JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML hub"]
+    TOML["pyrs-toml<br/>TOML"] --> HUB
+    CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
+    XML["pyrs-xml<br/>XML, read only"] --> HUB
+    HUB --> BIND["pyrs-yaml<br/>Python API"]
+    HUB --> CLI["pyrs-yaml-cli<br/>pyq"]
 ```
 
-### Module Architecture
+Values always round-trip across the hub. Only certain TOML-only stylistic forms are not
+reproducible; the details and the pinned test names are in `docs/dev/boundaries.md`, not here.
 
-#### 1. `crates/pyrs-yaml-core/src/ast.rs` — Custom AST
+## Dependency direction
 
-The **CustomNode** enum is the heart of pyrs-yaml:
+The invariant is L3 → L2 → L1 → L0, with no cycle back. Rust/Python decoupling is measured rather
+than asserted: `scripts/check_rust_python_decoupling.py` derives the Python-runtime crates from the
+manifests, and the hook set plus CI enforce the result. The `no_std` membership is derived the same
+way — a crate joins by declaring `#![no_std]` in its own crate root — and is checked by
+`tests/test_no_std_gate.py` together with `AGENTS.md`. This page deliberately does not hand-copy the
+`no_std` crate list: a second list is a second thing that can go stale.
 
-- **Scalar** — with style (plain, quoted, literal, folded), comment, anchor, tag, chomping
-- **Mapping** — `IndexMap` for key order preservation, flow_style flag
-- **Sequence** — ordered list, flow_style flag
-- **Null** — with comment, anchor, tag
-- **Alias** — alias reference (name only)
+## From text to objects and back
 
-**Why Custom AST?**
-
-- Standard YAML parsers discard metadata (comments, formatting)
-- Custom AST preserves everything needed for round-trip
-- Extensible for future features (custom node types, metadata)
-
-#### 2. `crates/pyrs-yaml-core/src/parser/` — YAML Parser
-
-Built on **granit-parser** (YAML 1.2 compliant):
-
-- **`mod.rs`** — `AstReceiver` state machine, event-based parsing, flow style detection
-- **`stream.rs`** — Streaming event parser (line-by-line YAML events)
-- **`yaml/comment.rs`** — Comment and anchor extraction from raw text
-- **`yaml/merge.rs`** — Merge key (`<<`) resolution
-- **`yaml/scalar.rs`** — Scalar style detection, unescaping, chomping
-- **`yaml/schema.rs`** — YAML schema resolution (core, JSON, failsafe, YAML 1.1)
-- **`yaml/types.rs`** — YAML 1.2 type resolution (null, bool, int, float)
-
-**Key Design Decisions:**
-
-- Event-based API (not token-based) — better for structured output
-- Two-pass parsing: first extract comments/anchors, then parse events
-- Merge key resolution happens after parsing (configurable)
-
-#### 3. `crates/pyrs-yaml-core/src/serializer.rs` — YAML Serializer
-
-Custom serializer that reconstructs YAML from the AST:
-
-- **`to_yaml()`** — Serialize with default options
-- **`to_yaml_with_options()`** — Custom indent, markers, sorting
-- **`write_anchor_tag()`** — Helper for anchor/tag output
-- **`write_inline_comment()`** — Helper for inline comment output
-
-**Key Design Decisions:**
-
-- No third-party emitter — full control over output format
-- Indent-level state management for nested structures
-- Chomping indicator handling for block scalars
-
-#### 4. `crates/pyrs-yaml/src/py/` — PyO3 Bindings
-
-The Python-facing layer that exposes Rust functionality to Python:
-
-- **`mod.rs`** — `YamlDocument` pyclass, `#[pymodule]` entry point
-- **`convert.rs`** — Python ↔ CustomNode conversion and error formatting
-- **`python_types.rs`** — Python → CustomNode type conversion
-- **`ndarray.rs`** — NumPy ndarray serialization (optional, `numpy` feature)
-- **`stream_events.rs`** — Stream event types for Python
-- **`streaming.rs`** — Streaming parse (constant memory)
-- **`writing.rs`** — Streaming write (constant memory)
-- **`tag_registry.rs`** — Python tag handler registration
-- **`editing/`** — Python-facing editing wrappers (`segment_py.rs` + re-exports from core)
-
-Pure Rust edit primitives used by the Python-facing editing API:
-
-- **`navigate.rs`** — AST path navigation (`navigate`, `navigate_mut`, `key_eq`, `mapping_key_index`, `normalize_index`, `parse_path_segments`)
-- **`region.rs`** — Edit region computation (`path_nodes`, `region_unit`, `precompute`, line helpers, `extend_delete_over_comments`)
-- **`dirty.rs`** — Edit operation types (`DirtyKind`, `DirtyUnit`)
-- **`metadata.rs`** — Metadata preservation (`with_metadata_from`)
-
-#### 5. `crates/pyrs-yaml/src/py/` — PyO3 Bindings
-
-Python-facing module definitions and type conversions:
-
-- **`mod.rs`** — Inline `#[pymodule(gil_used = false)]` with `YamlDocument` class, exception types, and all exported functions
-- **`python_types.rs`** — Converts Python objects (dict, list, scalars, ndarray) to `CustomNode`
-- **`ndarray.rs`** — NumPy ndarray conversion (optional, behind `numpy` feature)
-- **`stream_events.rs`** — Stream event types for `parse_stream()`
-
-**Exported Python functions (18 total):**
-`parse`, `safe_load`, `safe_loads`, `safe_dump`, `safe_dumps`, `parse_file`, `dump_file`, `parse_all_docs`, `parse_stream`, `read_markdown`, `from_dict`, `from_json`, `set_language`, `get_language`, `list_languages`, `detect_language`, `negotiate_language`, `YamlDocument`
-
-#### 6. `src/lib.rs` — Module Entry
-
-- Re-exports all modules
-- Error types: `YamlParseError`, `YamlSerializeError`, `YamlTypeError`
-- `create_exception!` macros for custom Python exceptions
-- `rust-i18n` initialization
-
-#### 7. `src/i18n/` — Internationalization
-
-- `src/i18n.rs` — Configuration and language negotiation
-- `src/i18n/` — Locale bundles (en, zh-CN, ja-JP, ko-KR)
-- Bilingual error messages with format strings
-
-#### 8. `src/integration/` — Integration Helpers
-
-- `yaml_suite.rs` — YAML Test Suite runner for validation
-- Test helpers for benchmarks and compliance checks
-
-### Data Flow
-
-#### Parse Flow
+The round-trip route keeps the document graph. Parsing writes `pyrs-ast::CustomNode` values, events
+are named by `pyrs-event`, and scalar types are decided by `pyrs-schema`:
 
 ```mermaid title="Parse flow"
 graph TD
-    A["YAML String"] --> B["1. Extract comments from raw text"]
-    B --> C["2. Extract anchors from raw text"]
-    C --> D["3. granit-parser → YAML events"]
-    D --> E["4. AstReceiver builds CustomNode"]
-    E --> F["5. Resolve schema types"]
-    F --> G["6. Resolve merge keys (if enabled)"]
-    G --> H["CustomNode (AST)"]
+    A["YAML text"] --> B["scan comments and anchors from raw text"]
+    B --> C["granit-parser → events"]
+    C --> D["pyrs-event event vocabulary"]
+    D --> E["build pyrs-ast::CustomNode"]
+    E --> F["pyrs-schema resolves scalar types"]
+    F --> G["optional merge resolution"]
+    G --> H["round-trip document"]
 ```
 
-#### Serialize Flow
+Serialization walks the same node model:
 
 ```mermaid title="Serialize flow"
 graph TD
-    A["CustomNode (AST)"] --> B["1. Determine node type"]
-    B --> C["2. Write opening (anchor, tag)"]
-    C --> D["3. Write content (key: value)"]
-    D --> E["4. Write inline comment"]
-    E --> F["5. Recurse for nested nodes"]
-    F --> G["YAML String"]
+    A["pyrs-ast::CustomNode"] --> B["write anchor and tag"]
+    B --> C["write key and value"]
+    C --> D["write inline comment"]
+    D --> E["recurse over children"]
+    E --> F["YAML text"]
 ```
 
-### Performance Characteristics
+The Python-object routes are different. `safe_load` expands each alias into an ordinary Python
+object and `safe_dump` walks a Python object graph instead of a `CustomNode`, so neither carries
+anchors, aliases or comment slots. The round-trip route (`parse(...).to_yaml()`) keeps them. Both
+behaviours are characterised in `docs/dev/boundaries.md`, which is the place to read before
+changing either.
 
-| Operation | Complexity | Notes |
-|-----------|-----------|-------|
-| Parse | O(n) | Single pass over YAML events |
-| Serialize | O(n) | Single pass over AST |
-| Round-trip | O(n) | Parse + Serialize |
-| Merge resolution | O(n × m) | Where n = docs, m = merges per doc |
-| Comment extraction | O(n) | Single pass over raw text |
+## Python binding and CLI
 
-### Dependencies
+`pyrs-yaml` is the binding crate: a `cdylib` for the wheel and a `lib` target for other Rust
+consumers, PyO3 types with `INPUT_TYPE`/`OUTPUT_TYPE` and double-quoted signature types. Expensive
+pure-Rust work — parse, edit, AST serialize — runs inside `py.detach`; work dominated by walking
+Python objects stays inline. The `numpy` Cargo feature gates the ndarray *route*, not a dependency.
+The crate holds no Rust test tier and declares `[lib] test = false`.
 
-| Crate | Purpose |
-|-------|---------|
-| **PyO3** | Python bindings (with `experimental-inspect`, `abi3-py38`, `abi3t`) |
-| **granit-parser** | YAML 1.2 compliant parsing |
-| **IndexMap** | Ordered hash map for key preservation |
-| **serde_json** | JSON ↔ YAML conversion |
-| **numpy** | NumPy ndarray support (optional, default enabled) |
-| **rust-i18n** | Internationalized error messages |
+`pyrs-yaml-cli` is `pyq`. It depends on the engines directly and not on the binding, so a CLI edit
+never forces a Python extension rebuild.
+
+## Performance and boundaries
+
+The complexity claims are properties of the algorithms, not measurements:
+
+| Operation | Complexity | Note |
+|:--|:--|:--|
+| Parse | O(n) | one pass over YAML events |
+| Serialize | O(n) | one pass over the node tree |
+| Round-trip | O(n) | parse plus serialize |
+| Merge resolution | O(n × m) | n documents, m merges per document |
+| Comment extraction | O(n) | one pass over raw text |
+
+Every number is a measurement with a command behind it, so none is repeated here. The dependency
+closure counts and the incremental compile probe are in `docs/dev/boundaries.md` under "What the
+split actually buys, counted"; the test-tier comparison is in the same file under "The Rust test
+tier against the Python runtime". Re-measure with that section's `cargo tree` and warm `cargo check`
+commands rather than quoting an old reading. Instruction-count floors live in `docs/dev/perf.md`
+and `.ci/ir-baseline.json`, enforced by `python scripts/ir_gate.py` on the pinned toolchain.
+
+| Claim | Truth source | Command |
+|:--|:--|:--|
+| dependency closure per crate | `docs/dev/boundaries.md`, "What the split actually buys, counted" | `cargo tree -p <crate> -e normal --prefix none` |
+| incremental re-check cost | the same section | warm `cargo check --workspace`, add one comment line, count `Checking` units |
+| Rust tests against the Python runtime | `docs/dev/boundaries.md`, "The Rust test tier against the Python runtime" | `cargo test --workspace --no-run`, then read PE import tables |
+| instruction floors | `docs/dev/perf.md` and `.ci/ir-baseline.json` | `python scripts/ir_gate.py` on the pinned toolchain |
+
+## Where these claims are anchored
+
+| Claim | Truth source | Gate |
+|:--|:--|:--|
+| the ten workspace crates | root `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| `no_std` membership | crate roots declaring `#![no_std]` | `tests/test_no_std_gate.py` and `AGENTS.md` |
+| format families | `FORMAT_ROWS` in `scripts/quality_matrix.py` | `scripts/check_doc_freshness.py` |
+| Rust/Python decoupling | each crate's `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |
+| engine boundaries | characterization tests | `docs/dev/boundaries.md` and pytest |
+| Ir instruction floor | `.ci/ir-baseline.json` | `scripts/ir_gate.py` |
