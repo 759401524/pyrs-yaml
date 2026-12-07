@@ -132,7 +132,8 @@ api:
   <<: *db
 """
 
-doc = pyrs_yaml.parse(original)
+# parse() resolves merges by default; keep the merge key verbatim here
+doc = pyrs_yaml.parse(original, resolve_merges=False)
 output = doc.to_yaml()
 
 # Comments, anchors, and merge keys preserved

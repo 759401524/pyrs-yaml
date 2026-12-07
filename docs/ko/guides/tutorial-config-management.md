@@ -65,7 +65,7 @@ threshold: 0x1F  # hex value (should be parsed as int)
 import pyrs_yaml
 
 doc = pyrs_yaml.parse_file("config.yaml")
-print(f"Parsed: {doc.get('app.name')} v{doc.get('app.version')}")
+print(f"Parsed: {doc.node().find('$.app.name').value} v{doc.node().find('$.app.version').value}")
 # Parsed: my-service v2.0
 ```
 
@@ -77,7 +77,7 @@ print(f"Parsed: {doc.get('app.name')} v{doc.get('app.version')}")
 
 ```python title="값 검사"
 # Path API — simple and direct
-db_host = doc.get("database.host")
+db_host = doc.find("$.database.host").value
 print(f"Database host: {db_host}")
 
 # Node API — access metadata and formatting

@@ -208,12 +208,26 @@ struct Scanner<'a> {
     text: &'a str,
     /// Current byte offset into `text`.
     pos: usize,
+    /// Byte offset through which `line`/`column` are current. The scanner only moves forward, so
+    /// updating position as it goes costs O(text length) for a document rather than O(offset) per
+    /// token — the old prefix rescan made a single-line document quadratic in its element count.
+    synced: usize,
+    /// 1-based line of `synced`.
+    line: usize,
+    /// 1-based character column of `synced`.
+    column: usize,
 }
 
 impl<'a> Scanner<'a> {
     fn new(text: &'a str) -> Self {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-        Self { text, pos: 0 }
+        Self {
+            text,
+            pos: 0,
+            synced: 0,
+            line: 1,
+            column: 1,
+        }
     }
 
     fn rest(&self) -> &'a str {
@@ -228,12 +242,28 @@ impl<'a> Scanner<'a> {
         self.text.as_bytes().get(self.pos).copied()
     }
 
-    fn at(&self, offset: usize) -> (usize, usize) {
-        position_of(self.text, offset)
+    fn at(&mut self, offset: usize) -> (usize, usize) {
+        let end = offset.min(self.text.len());
+        if end < self.synced {
+            // Positions before the current sync are not the scan's own path; keep the original
+            // calculation for any such caller rather than guessing from cached state.
+            return position_of(self.text, end);
+        }
+        for ch in self.text[self.synced..end].chars() {
+            if ch == '\n' {
+                self.line += 1;
+                self.column = 1;
+            } else {
+                self.column += 1;
+            }
+        }
+        self.synced = end;
+        (self.line, self.column)
     }
 
-    fn here(&self) -> (usize, usize) {
-        self.at(self.pos)
+    fn here(&mut self) -> (usize, usize) {
+        let pos = self.pos;
+        self.at(pos)
     }
 
     fn skip_whitespace(&mut self) {

@@ -128,7 +128,8 @@ api:
   <<: *db
 """
 
-doc = pyrs_yaml.parse(original)
+# parse() 默认会解析合并键；这里显式关闭，才能原样保留 `<<: *db`
+doc = pyrs_yaml.parse(original, resolve_merges=False)
 output = doc.to_yaml()
 
 # 注释、锚点和合并键被保留

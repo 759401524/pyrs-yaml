@@ -79,6 +79,10 @@ representation; the four others are exchange spokes. `pyq` exposes the same matr
 | v0.2.0 | 2026-07-26 | — |
 | v0.1.0 | 2026-07-25 | [CHANGELOG.md §\[0.1.0\]](CHANGELOG.md#010---2026-07-25) |
 
+The sections below record tag attempts whose Publish runs failed before a release was created.
+The PyPI state each describes is the state at the time of that attempt — the Released table
+above is the current list of installable versions.
+
 ### The v0.18.2 tag is not a release
 
 `v0.18.2` has a tag on this repository and no row above, and that is the accurate shape. The tag
@@ -90,28 +94,26 @@ installable package, which is why it is absent from the table a reader uses to f
 
 ### The v0.19.0 tag is not a release
 
-`v0.19.0` has no row above, and that is the accurate shape. Its tag (`f4f14478`, since
-removed) fired Publish, the run failed at the wheel legs' test layer before a wheel was
-uploaded — the freshly released PyYAML 6.0.4 changed its chained merge resolution under the
-parity tests, four legs reddened and the rest cancelled — so the Release job never ran, and PyPI
-has `0.18.3` and never had `0.19.0`. What that release was going to carry ships as `v0.19.1`,
-together with the pin that holds the wheel legs' parity reference to the PyYAML the suite was
-measured against. The Actions run and the commit behind it remain the record of the failure; the
-number describes no installable package, which is why it is absent from the table a reader uses
-to find one.
+`v0.19.0` has no row above, and that is the accurate shape. Its tag (`f4f14478`, since removed)
+fired Publish, the run failed at the wheel legs' test layer before a wheel was uploaded — the
+freshly released PyYAML 6.0.4 changed its chained merge resolution under the parity tests, four legs
+reddened and the rest cancelled — so the Release job never ran, and PyPI had `0.18.3` at the time
+and never had `0.19.0`. What that release was going to carry went into `v0.19.1`, together with the
+pin that holds the wheel legs' parity reference to the PyYAML the suite was measured against. The
+Actions run and the commit behind it remain the record of the failure; the number describes no
+installable package, which is why it is absent from the table a reader uses to find one.
 
-### The v0.20.0 tag is not a release
+### The first v0.20.0 tag attempt
 
-`v0.20.0` has no row above, and that is the accurate shape. Its tag (`4d5f7c2d`, since removed)
-fired Publish, and the run 45146831755 left only one leg red — the PyYAML 6.0.4
-parity failures of v0.19.0's run were already held off by the pin, and the two that remained were
-`tests/test_ir_baseline_workflow.py`'s bash-asserting tests, which the musllinux aarch64
-container cannot answer because its busybox `sh` ships no bash. The Release job never ran, and
-PyPI has `0.18.3` and never had `0.20.0`. What that release was going to carry ships as
-`v0.19.1`, together with the skip that hands those two tests to the CI ubuntu leg that owns
-them. The Actions run and the commit behind it remain the record of the failure; the number
-describes no installable package, which is why it is absent from the table a reader uses to
-find one.
+An earlier `v0.20.0` tag (`4d5f7c2d`, since removed) fired Publish, and run 45146831755 left
+only one leg red — the PyYAML 6.0.4 parity failures of v0.19.0's run were already held off by
+the pin, and the two that remained were `tests/test_ir_baseline_workflow.py`'s bash-asserting
+tests, which the musllinux aarch64 container cannot answer because its busybox `sh` ships no
+bash. The Release job never ran, so that attempt installed nothing; what it was going to carry
+went into `v0.19.1`, together with the skip that hands those two tests to the CI ubuntu leg
+that owns them. The Actions run and the commit behind it remain the record of the failure. The
+number was reused: `v0.20.0` is a real release (row above, commit `10056c42`, 2026-12-05), so this
+section records a failed earlier attempt, not a version that was never published.
 
 ### The v0.21.0 tag is not a release
 
@@ -121,8 +123,8 @@ the bash skip of the previous failures held, the other twenty-one legs were gree
 retired the `macos-14` runner image on November 2, 2026, and the `pyq (macos-aarch64)` job still
 asked for it: four rerun attempts were each cancelled before their first step with the annotation
 "The configuration 'macos-14-arm64-us-default' is not supported", so no runner was ever
-allocated and the Release job never ran. PyPI has `0.18.3` and never had `0.21.0`. What that
-release was going to carry ships as `v0.19.1`, together with the runner label moved to
+allocated and the Release job never ran. PyPI had `0.18.3` at the time and never had `0.21.0`.
+What that release was going to carry went into `v0.19.1`, together with the runner label moved to
 `macos-15`, the closest supported Apple Silicon replacement. The Actions run and the commit
 behind it remain the record of the failure; the number describes no installable package, which
 is why it is absent from the table a reader uses to find one.

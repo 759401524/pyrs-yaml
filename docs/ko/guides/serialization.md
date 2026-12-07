@@ -126,7 +126,8 @@ api:
   <<: *db
 """
 
-doc = pyrs_yaml.parse(original)
+# parse()는 기본적으로 병합 키를 해석한다; 이 예에서는 `<<: *db`를 그대로 유지한다
+doc = pyrs_yaml.parse(original, resolve_merges=False)
 output = doc.to_yaml()
 
 # 주석, 앵커, 병합 키가 보존됨

@@ -892,6 +892,7 @@ dependencies = [
  "memmap2",
  "proptest",
  "pyrs-ast",
+ "pyrs-csv",
  "pyrs-event",
  "pyrs-json",
  "pyrs-schema",

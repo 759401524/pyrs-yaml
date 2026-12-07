@@ -12,7 +12,8 @@
 //! implicit-document start changes indentation probing, so the instruction count
 //! is part of the fixture's identity. The two non-YAML literals below are pinned the
 //! same way, and `crates/pyrs-yaml-core/tests/ir_fixtures.rs` is what keeps them from
-//! rotting into documents the engines no longer emit.
+//! rotting into documents the engines no longer emit. [`MEDIUM_CSV`] is pinned to
+//! [`MEDIUM_TABLE_YAML`] the same way: it has to stay the exact bytes the CSV writer emits.
 #![doc(hidden)]
 
 use alloc::string::String;
@@ -294,6 +295,34 @@ auth = true
 cache = true
 rate_limit = false
 "#;
+
+/// A table the CSV writer can hold: a sequence of mappings, four scalar columns each, with no
+/// comments, anchors or nested containers. `MEDIUM_YAML` is a nested mapping and therefore not a
+/// table the CSV writer accepts, so the CSV bridge needs its own input. Every cell is short and
+/// plain, which keeps the scenario priced on the table walk rather than on quoting decisions.
+pub const MEDIUM_TABLE_YAML: &str = r#"- id: r1
+  host: web-01
+  port: 8080
+  active: true
+- id: r2
+  host: web-02
+  port: 8081
+  active: false
+- id: r3
+  host: db-01
+  port: 5432
+  active: true
+- id: r4
+  host: cache-01
+  port: 6379
+  active: false
+"#;
+
+/// [`MEDIUM_TABLE_YAML`] rendered as CSV, committed as bytes rather than rendered at run time,
+/// for the reason [`MEDIUM_JSON`] states. `to_csv_medium` numbers the writer; `from_csv_medium`
+/// numbers the reader over bytes the writer cannot quietly change. `tests/ir_fixtures.rs`
+/// requires these bytes to equal what `to_csv_text` emits today.
+pub const MEDIUM_CSV: &str = "id,host,port,active\nr1,web-01,8080,true\nr2,web-02,8081,false\nr3,db-01,5432,true\nr4,cache-01,6379,false\n";
 
 /// [`MEDIUM_TOML`] with seven comments, in the positions the TOML reader's note stack and the TOML
 /// writer's note slots each decide separately: one above the first header (the document-leading

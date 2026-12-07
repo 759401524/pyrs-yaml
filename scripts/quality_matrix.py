@@ -234,11 +234,19 @@ class FormatRow(NamedTuple):
     unit_scope: str | None = None
     prop_scope: str | None = None
     writer: bool = True
+    ir_bridge_dialects: tuple[str, ...] | None = None
 
 
 FORMAT_ROWS = (
     FormatRow("YAML", "pyrs-yaml-core", "yaml", "yaml", ("yaml",)),
-    FormatRow("JSON / JSONC / JSON5", "pyrs-json", "json", "json", ("json",)),
+    FormatRow(
+        "JSON / JSONC / JSON5",
+        "pyrs-json",
+        "json",
+        "json",
+        ("json",),
+        ir_bridge_dialects=("json", "jsonc", "json5"),
+    ),
     FormatRow("TOML", "pyrs-toml", "toml", "toml", ("toml",)),
     FormatRow("CSV", "pyrs-csv", "csv", "csv", ("csv",)),
     FormatRow("XML", "pyrs-xml", "xml", "xml", ("xml",), writer=False),
@@ -961,10 +969,23 @@ def ir_scenarios_in_baseline() -> list[str]:
     return sorted(json.loads(read(REPO / ".ci" / "ir-baseline.json"))["scenarios"])
 
 
-# Formats the hub AST is written *as* and read *back from*. `python` is deliberately absent:
-# `to_python_*` is the language binding, not a text format, and it has no reader twin - the
-# conversion runs once, in one direction, from bytes the YAML scenarios already measure.
-CROSS_FORMAT_WRITERS = ("json", "jsonc", "json5", "toml", "yaml")
+def _ir_bridge_dialects(row: FormatRow) -> tuple[str, ...]:
+    """The text dialects a format row writes and reads back through the hub AST.
+
+    A row without a writer or a cross-library stem has no bridge to measure: the XML row is
+    reader-only (`writer=False`), and the validation and schema-rule rows own no serializer at
+    all. A row that declares its dialects names them at dialect granularity - the JSON family's
+    `json`, `jsonc` and `json5` each have their own scenario pair - otherwise the cross-library
+    stem is the format's own name. `python` is deliberately absent everywhere: `to_python_*` is
+    the language binding, not a text format, and has no reader twin - the conversion runs once,
+    in one direction, from bytes the YAML scenarios already measure.
+    """
+    if not row.writer or not row.crosslib_stem:
+        return ()
+    return row.ir_bridge_dialects or (row.crosslib_stem,)
+
+
+CROSS_FORMAT_WRITERS = tuple(dialect for row in FORMAT_ROWS for dialect in _ir_bridge_dialects(row))
 
 
 def ir_bridge_pairs(channels: dict) -> list[str]:

@@ -207,6 +207,12 @@ jobs:
           command: develop
           args: --release
 
+      # The guide pages hold executable Python examples, so this needs the extension built above.
+      # Deliberately not a prek hook: the hooks job does not build the extension and would be red
+      # for that reason alone.
+      - name: Guide examples match the shipped object
+        run: uv run python scripts/check_doc_smoke.py
+
       # `--strict` is inside `scripts/build-docs.py`, so a warning is a failure here, and the width rule is
       # checked through the same hook the commit uses rather than a hand-written file list that can fall
       # behind the governed set.
