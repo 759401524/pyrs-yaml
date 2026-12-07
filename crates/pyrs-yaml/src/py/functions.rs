@@ -655,14 +655,16 @@ fn yaml_of_node(node: &crate::ast::CustomNode) -> PyResult<String> {
 #[pyfunction]
 #[pyo3(signature = (json_str: "str") -> "str")]
 /// Convert a JSON string to a YAML string.
-pub(crate) fn from_json(_py: Python, json_str: &str) -> PyResult<String> {
-    let node = pyrs_json::from_json(json_str).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "json-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
-    yaml_of_node(&node)
+pub(crate) fn from_json(py: Python, json_str: &str) -> PyResult<String> {
+    py.detach(|| {
+        let node = pyrs_json::from_json(json_str).map_err(|e| {
+            YamlParseError::new_err(format_i18n_error(
+                "json-parse-error",
+                &[("detail", &e.to_string())],
+            ))
+        })?;
+        yaml_of_node(&node)
+    })
 }
 
 #[pyfunction]
@@ -674,14 +676,16 @@ pub(crate) fn from_json(_py: Python, json_str: &str) -> PyResult<String> {
 /// as `#` notes, which keeps the conversion lossless. Strictly a
 /// `//`-to-`#` change of syntax, not a change of language: everything else
 /// matches `from_json` semantics exactly.
-pub(crate) fn from_jsonc(_py: Python, json_str: &str) -> PyResult<String> {
-    let node = pyrs_json::from_jsonc(json_str).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "json-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
-    yaml_of_node(&node)
+pub(crate) fn from_jsonc(py: Python, json_str: &str) -> PyResult<String> {
+    py.detach(|| {
+        let node = pyrs_json::from_jsonc(json_str).map_err(|e| {
+            YamlParseError::new_err(format_i18n_error(
+                "json-parse-error",
+                &[("detail", &e.to_string())],
+            ))
+        })?;
+        yaml_of_node(&node)
+    })
 }
 
 #[pyfunction]
@@ -756,14 +760,16 @@ pub(crate) fn load_jsonc(py: Python, json_str: &str) -> PyResult<Py<PyAny>> {
 /// trailing commas, single-quoted strings, unquoted identifier keys and
 /// the `0x…` / `.5` / `Infinity` / `NaN` numeric forms; like `from_jsonc`,
 /// comments survive the projection as YAML notes rather than being dropped.
-pub(crate) fn from_json5(_py: Python, json_str: &str) -> PyResult<String> {
-    let node = pyrs_json::from_json5(json_str).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "json-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
-    yaml_of_node(&node)
+pub(crate) fn from_json5(py: Python, json_str: &str) -> PyResult<String> {
+    py.detach(|| {
+        let node = pyrs_json::from_json5(json_str).map_err(|e| {
+            YamlParseError::new_err(format_i18n_error(
+                "json-parse-error",
+                &[("detail", &e.to_string())],
+            ))
+        })?;
+        yaml_of_node(&node)
+    })
 }
 
 #[pyfunction]
@@ -802,14 +808,16 @@ pub(crate) fn load_json5(py: Python, json_str: &str) -> PyResult<Py<PyAny>> {
 /// Convert a TOML string to a YAML string (hub-and-spoke exchange).
 /// TOML strings keep quoting so values never re-resolve; datetimes gain
 /// the `!timestamp` tag consumed by the built-in plugin.
-pub(crate) fn from_toml(toml_str: &str) -> PyResult<String> {
-    let node = pyrs_toml::from_toml(toml_str).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "toml-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
-    yaml_of_node(&node)
+pub(crate) fn from_toml(py: Python, toml_str: &str) -> PyResult<String> {
+    py.detach(|| {
+        let node = pyrs_toml::from_toml(toml_str).map_err(|e| {
+            YamlParseError::new_err(format_i18n_error(
+                "toml-parse-error",
+                &[("detail", &e.to_string())],
+            ))
+        })?;
+        yaml_of_node(&node)
+    })
 }
 
 #[pyfunction]
@@ -820,15 +828,16 @@ pub(crate) fn from_toml(toml_str: &str) -> PyResult<String> {
 pub(crate) fn to_toml(py: Python, yaml: &str, schema: &str) -> PyResult<String> {
     let schema_enum = parse_schema(schema)?;
     let schema_clone = schema_enum.clone();
-    let node = py.detach(|| {
-        crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
-            .map_err(|e| parse_error_to_py_err(e, yaml, 1000))
-    })?;
-    pyrs_toml::to_toml(&node).map_err(|e| {
-        YamlSerializeError::new_err(format_i18n_error(
-            "toml-serialize-error",
-            &[("detail", &e.to_string())],
-        ))
+    py.detach(|| {
+        let node =
+            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
+                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        pyrs_toml::to_toml(&node).map_err(|e| {
+            YamlSerializeError::new_err(format_i18n_error(
+                "toml-serialize-error",
+                &[("detail", &e.to_string())],
+            ))
+        })
     })
 }
 
@@ -890,24 +899,29 @@ fn csv_delimiter(delimiter: &str) -> PyResult<pyrs_csv::Delimiter> {
 /// `infer=False` every cell stays a string; with `header=False` every record
 /// becomes a sequence of cells instead.
 pub(crate) fn from_csv(
+    py: Python,
     csv_str: &str,
     delimiter: &str,
     header: bool,
     infer: bool,
 ) -> PyResult<String> {
+    // The delimiter check can build a PyValueError, so it stays under the GIL; only the pure-Rust
+    // parse and AST serialize detach.
     let options = pyrs_csv::CsvOptions {
         delimiter: csv_delimiter(delimiter)?,
         header,
         infer_types: infer,
         ..pyrs_csv::CsvOptions::default()
     };
-    let node = pyrs_csv::from_csv_with_options(csv_str, &options).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "csv-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
-    yaml_of_node(&node)
+    py.detach(|| {
+        let node = pyrs_csv::from_csv_with_options(csv_str, &options).map_err(|e| {
+            YamlParseError::new_err(format_i18n_error(
+                "csv-parse-error",
+                &[("detail", &e.to_string())],
+            ))
+        })?;
+        yaml_of_node(&node)
+    })
 }
 
 #[pyfunction]
@@ -917,19 +931,21 @@ pub(crate) fn from_csv(
 /// Element, attribute, comment, PI and character-data structure is kept under
 /// the `+` key convention. DTDs and entity declarations are refused with the
 /// localized `xml-parse-error` carrying the engine's stable code.
-pub(crate) fn from_xml(xml_str: &str, comments: bool, pi: bool) -> PyResult<String> {
+pub(crate) fn from_xml(py: Python, xml_str: &str, comments: bool, pi: bool) -> PyResult<String> {
     let options = pyrs_xml::XmlOptions {
         comments,
         processing_instructions: pi,
         ..pyrs_xml::XmlOptions::default()
     };
-    let node = pyrs_xml::from_xml_with_options(xml_str, &options).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "xml-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
-    yaml_of_node(&node)
+    py.detach(|| {
+        let node = pyrs_xml::from_xml_with_options(xml_str, &options).map_err(|e| {
+            YamlParseError::new_err(format_i18n_error(
+                "xml-parse-error",
+                &[("detail", &e.to_string())],
+            ))
+        })?;
+        yaml_of_node(&node)
+    })
 }
 
 #[pyfunction]
@@ -942,19 +958,22 @@ pub(crate) fn from_xml(xml_str: &str, comments: bool, pi: bool) -> PyResult<Stri
 pub(crate) fn to_csv(py: Python, yaml: &str, delimiter: &str) -> PyResult<String> {
     let schema_enum = parse_schema("core")?;
     let schema_clone = schema_enum.clone();
-    let node = py.detach(|| {
-        crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
-            .map_err(|e| parse_error_to_py_err(e, yaml, 1000))
-    })?;
+    // The delimiter check can build a PyValueError, so it stays under the GIL; parse and the
+    // pure-Rust CSV writer share one detach.
     let options = pyrs_csv::CsvOptions {
         delimiter: csv_delimiter(delimiter)?,
         ..pyrs_csv::CsvOptions::default()
     };
-    pyrs_csv::to_csv_text_with_options(&node, &options).map_err(|e| {
-        YamlSerializeError::new_err(format_i18n_error(
-            "csv-serialize-error",
-            &[("detail", &e.to_string())],
-        ))
+    py.detach(|| {
+        let node =
+            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
+                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        pyrs_csv::to_csv_text_with_options(&node, &options).map_err(|e| {
+            YamlSerializeError::new_err(format_i18n_error(
+                "csv-serialize-error",
+                &[("detail", &e.to_string())],
+            ))
+        })
     })
 }
 
