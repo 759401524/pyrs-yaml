@@ -19,6 +19,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **The outward format story is now checked against the tree and the last release** — a new
+  `check_doc_freshness.py` gate compares explicit format markers in both READMEs and the latest
+  release block with the engines `FORMAT_ROWS` actually owns, and refuses a `ROADMAP.md` Planned
+  table that still marks a shipped format pending or a "No scope" version older than the release.
+  This is the class v0.20.0 shipped in: CSV/XML were released while the READMEs still said five
+  formats and the roadmap still carried them as in progress.
+
 - **Ir baseline refreshes can re-point quoted floors in one pass** — the check script's `--fix`
   rewrites every `ir-floor:`-marked reading from `.ci/ir-baseline.json`, using the named `@image`
   row where the scenario is keyed and the flat column otherwise. It leaves the marker itself

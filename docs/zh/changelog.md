@@ -19,6 +19,11 @@ status: new
 
 #### 变更
 
+- **对外格式表述现已与代码树和最近发布相互核对** — 新增 `check_doc_freshness.py` 门禁，将两份
+  README 与最近发布段的显式格式标记，同 `FORMAT_ROWS` 实际拥有的引擎进行比对；若 `ROADMAP.md`
+  的 Planned 表仍把已发布格式标为进行中，或「No scope」版本早于最新发布，则拒绝通过。v0.20.0
+  正是踩过这一类问题：CSV/XML 已发布，README 却还写着五种格式，路线图仍把它们列为进行中。
+
 - **Ir baseline 刷新可一次重指所有引用地板** — 检查脚本的 `--fix` 从 `.ci/ir-baseline.json`
   重写每个带 `ir-floor:` 标记的数值；按键控镜像的场景取指定 `@image` 行，其余取平铺列。标记本身
   不变，无法解析的行会被拒绝，并以 LF 写回以免触发换行门禁。

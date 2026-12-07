@@ -12,6 +12,7 @@
 [![GitHub forks](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub watchers](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub issues](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
 
 A high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML with perfect round-trip support, built with Rust and PyO3.
+<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
 
 ## Features
 

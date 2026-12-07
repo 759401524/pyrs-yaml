@@ -327,6 +327,21 @@ pass_filenames = false
 files = "^(QUALITY_MATRIX\\.md|\\.ci/ir-baseline\\.json)$"
 priority = "checks"
 
+# The outward format story used to rot without any gate noticing: v0.20.0 shipped pyrs-csv and
+# pyrs-xml while both READMEs still said "Five formats" and the ROADMAP Planned table carried the
+# two spokes as pending under a "No scope is open for v0.20.0" line. Shape gates measured wrapping
+# and metadata; mirror sync measured version headers; none compared a claim with the format engines
+# the tree owns or the release that shipped them. This hook fires on both sides of each relation -
+# the declarers and the truth source - so either half moving alone reddens it.
+[[repos.hooks]]
+id = "doc-freshness"
+name = "README, latest release and roadmap agree with shipped formats"
+language = "system"
+entry = "python scripts/check_doc_freshness.py"
+pass_filenames = false
+files = "^(README\\.md|README\\.zh-CN\\.md|CHANGELOG\\.md|ROADMAP\\.md|scripts/check_doc_freshness\\.py|scripts/quality_matrix\\.py)$"
+priority = "checks"
+
 # A `python_version` cap on a counterparty library is a claim about what PyPI publishes, and five of
 # the nine sat a whole band below their wheels while the ≥3.14 legs silently ran 236 fewer
 # cross-library assertions (2026-10-28, measured from PR #665's per-leg summaries). The checker reads
