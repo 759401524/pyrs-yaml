@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Assert that the outward-facing format story is still true of the tree and of the last release.
+
+The failure this closes is a docs-only drift that every existing gate let through. v0.20.0 shipped
+`pyrs-csv` and `pyrs-xml`, but `README.md` and `README.zh-CN.md` still said "Five formats" and the
+`ROADMAP.md` Planned table still carried CSV/TSV as `In progress` and XML as `Shipped in slice 2`
+under a "No scope is open for v0.20.0" line. `check_doc_wrapping` and `check_doc_metadata` measure a
+page's *shape*, and `check_changelog_mirrors` compares version headers between the five mirrors;
+nothing compared what a page *claims* about the format set with what the code owns or what the
+changelog released. This checker does, with explicit markers so it parses declarations rather than
+prose:
+
+    <!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->        (both READMEs)
+    <!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->  (latest release block)
+
+Three rules, each a relation between a declaration and a derived truth:
+
+1. The format families named in both READMEs equal the families the code owns. The truth source is
+   `scripts/quality_matrix.py:FORMAT_ROWS`, filtered to real format engines (a crate and a
+   cross-library reader; the two capability rows are excluded) and expanded to the dialect names
+   the docs use. A new engine that lands without a README update reddens the gate.
+2. The families in the latest release block explain every family the README advertises. A README
+   may never claim a format no release shipped, and every released engine must be named once.
+3. `ROADMAP.md` does not carry a shipped format as pending scope. The `## Planned` section may keep
+   a historical "Shipped in vX.Y.Z" record, but a row whose text marks a released family as
+   `In progress` / `In progress` / a not-yet state is stale. The `No scope is open for vX.Y.Z` line
+   must name a version at least as new as the latest released version.
+
+Exit codes follow the house convention: 0 = every declaration matches its truth source; 1 = a
+stale declaration; 2 = the checker could not measure (a marker is missing, a source is unreadable,
+or a version cannot be parsed), which is never allowed to read as a pass.
+
+Usage:
+    python scripts/check_doc_freshness.py                 # the governed pages in this tree
+    python scripts/check_doc_freshness.py --root DIR      # an alternate tree, for tests
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import pathlib
+import re
+import sys
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+
+FORMATS_MARKER = re.compile(r"<!--\s*formats:\s*(?P<list>[^>]*?)\s*-->")
+RELEASED_MARKER = re.compile(r"<!--\s*released-formats:\s*(?P<list>[^>]*?)\s*-->")
+RELEASE_HEADING = re.compile(r"^##\s*\[v(?P<version>\d+\.\d+\.\d+)\]", re.M)
+NO_SCOPE = re.compile(r"No scope is open for v(?P<version>\d+\.\d+\.\d+)")
+PLANNED = re.compile(r"^##\s+Planned\s*$")
+
+# The dialect spellings the outward docs use, mapped to the family FORMAT_ROWS owns. Keeping the
+# expansion here means the checker compares families, not strings: `JSON / JSONC / JSON5` in the
+# matrix is three names in a README but one engine, and `CSV/TSV` is one crate with two spellings.
+FAMILY_ALIASES = {
+    "yaml": "yaml",
+    "toml": "toml",
+    "json": "json",
+    "jsonc": "json",
+    "json5": "json",
+    "csv": "csv",
+    "tsv": "csv",
+    "csv/tsv": "csv",
+    "xml": "xml",
+}
+# A row is a format engine when it owns a crate and a cross-library reader. The two capability rows
+# (JSON Schema validation, schema rule language) have no crosslib_stem and are not outward formats.
+PENDING_WORDS = re.compile(r"\b(?:in progress|not started|planned|upcoming|slice\s*\d+|todo)\b", re.I)
+
+
+def load_matrix_module(root: pathlib.Path):
+    """Load `quality_matrix.py` from the tree under test without importing the package."""
+    script = root / "scripts" / "quality_matrix.py"
+    if not script.is_file():
+        raise RuntimeError(f"{script} is missing, so the format truth source cannot be read")
+    spec = importlib.util.spec_from_file_location("quality_matrix_for_freshness", script)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {script}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def owned_families(root: pathlib.Path) -> set[str]:
+    """The format families the code owns, derived from FORMAT_ROWS rather than a hand list."""
+    matrix = load_matrix_module(root)
+    rows = getattr(matrix, "FORMAT_ROWS", None)
+    if not rows:
+        raise RuntimeError("quality_matrix.py exposes no FORMAT_ROWS")
+    families: set[str] = set()
+    for row in rows:
+        if not row.crate or not row.crosslib_stem:
+            continue
+        stem = row.crosslib_stem
+        # An engine whose reader is not a known alias is still a family: fall back to its own
+        # name, so a new engine moves the truth source without a code edit to this checker.
+        families.add(FAMILY_ALIASES.get(stem, stem))
+    if not families:
+        raise RuntimeError("FORMAT_ROWS yielded no format families")
+    return families
+
+
+def parse_marker(text: str, pattern: re.Pattern[str]) -> set[str] | None:
+    """The normalised family set of the first marker, or None when the page has no such marker."""
+    match = pattern.search(text)
+    if match is None:
+        return None
+    families: set[str] = set()
+    for token in match.group("list").split(","):
+        token = token.strip().lower()
+        if not token:
+            continue
+        # Keep an unseen name rather than refusing it: a marker that names a format the code does
+        # not own is a finding ("claims formats the code does not own"), not a measurement refusal.
+        families.add(FAMILY_ALIASES.get(token, token))
+    return families
+
+
+def version_tuple(version: str) -> tuple[int, int, int]:
+    return tuple(int(part) for part in version.split("."))  # type: ignore[return-value]
+
+
+def latest_release(text: str) -> tuple[str, str]:
+    """`(version, body)` of the newest dated release block in a changelog."""
+    matches = list(RELEASE_HEADING.finditer(text))
+    if not matches:
+        raise RuntimeError("no dated release block in CHANGELOG.md")
+    first = matches[0]
+    end = matches[1].start() if len(matches) > 1 else len(text)
+    return first.group("version"), text[first.start() : end]
+
+
+def planned_section(text: str) -> str:
+    """The body of the `## Planned` section up to the next same-or-higher heading."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if PLANNED.match(line)), None)
+    if start is None:
+        raise RuntimeError("ROADMAP.md has no `## Planned` section")
+    end = next(
+        (i for i in range(start + 1, len(lines)) if re.match(r"^##\s+", lines[i])),
+        len(lines),
+    )
+    return "\n".join(lines[start + 1 : end])
+
+
+def scan(root: pathlib.Path) -> list[str]:
+    """Every stale declaration in the tree, as one-line messages; [] means the story is current."""
+    findings: list[str] = []
+    readme_paths = (root / "README.md", root / "README.zh-CN.md")
+    readmes: dict[str, set[str]] = {}
+    for path in readme_paths:
+        if not path.is_file():
+            raise RuntimeError(f"{path} is missing")
+        families = parse_marker(path.read_text(encoding="utf-8"), FORMATS_MARKER)
+        if families is None:
+            raise RuntimeError(f"{path.name} has no `<!-- formats: ... -->` marker")
+        readmes[path.name] = families
+
+    changelog = root / "CHANGELOG.md"
+    if not changelog.is_file():
+        raise RuntimeError(f"{changelog} is missing")
+    version, block = latest_release(changelog.read_text(encoding="utf-8"))
+    released = parse_marker(block, RELEASED_MARKER)
+    if released is None:
+        raise RuntimeError(f"the v{version} block has no `<!-- released-formats: ... -->` marker")
+
+    owned = owned_families(root)
+    for name, families in readmes.items():
+        missing = sorted(owned - families)
+        extra = sorted(families - owned)
+        if missing or extra:
+            findings.append(
+                f"{name} formats disagree with FORMAT_ROWS (missing {missing or 'none'}, extra {extra or 'none'})"
+            )
+    if readmes["README.md"] != readmes["README.zh-CN.md"]:
+        findings.append("the two README format markers disagree")
+
+    unshipped = sorted(set().union(*readmes.values()) - released)
+    unreleased_here = sorted(released - owned)
+    if unshipped:
+        findings.append(f"README advertises formats no release shipped: {unshipped}")
+    if unreleased_here:
+        findings.append(f"v{version} claims formats the code does not own: {unreleased_here}")
+
+    roadmap = root / "ROADMAP.md"
+    if not roadmap.is_file():
+        raise RuntimeError(f"{roadmap} is missing")
+    roadmap_text = roadmap.read_text(encoding="utf-8")
+    section = planned_section(roadmap_text)
+    for line in section.splitlines():
+        if PENDING_WORDS.search(line) and any(family in line.lower() for family in readmes["README.md"]):
+            findings.append(f"ROADMAP Planned still marks a shipped format pending: {line.strip()[:90]}")
+    scope = NO_SCOPE.search(roadmap_text)
+    if scope is None:
+        raise RuntimeError("ROADMAP.md has no `No scope is open for vX.Y.Z` line")
+    if version_tuple(scope.group("version")) <= version_tuple(version):
+        findings.append(
+            f"ROADMAP says 'No scope is open for v{scope.group('version')}' but v{version} is already released"
+        )
+    return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=pathlib.Path, default=REPO, help="tree to inspect (tests pass a temp dir)")
+    args = parser.parse_args(argv)
+    try:
+        findings = scan(args.root)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"cannot measure: {exc}", file=sys.stderr)
+        return 2
+    if findings:
+        print(f"{len(findings)} stale documentation declaration(s):", file=sys.stderr)
+        for finding in findings:
+            print(f"  - {finding}", file=sys.stderr)
+        print(
+            "Remedy: update the README/released-formats markers from FORMAT_ROWS and the latest\n"
+            "release, and move any shipped format out of the ROADMAP Planned table.",
+            file=sys.stderr,
+        )
+        return 1
+    print("OK: README, latest release and ROADMAP agree with the format engines in the tree")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

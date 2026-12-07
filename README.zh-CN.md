@@ -11,6 +11,7 @@
 [![GitHub 分支](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 关注](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 问题](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
 
 高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
+<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
 
 ## 特性
 
