@@ -36,16 +36,18 @@
 //!
 //! Run through `scripts/ir_gate.py`, which does the subtraction, compares against
 //! `.ci/ir-baseline.json` and prints the table CI gates on.
+use pyrs_csv::{from_csv, to_csv_text};
 use pyrs_json::{
     from_json, from_json5, from_jsonc, parse_documents, to_json_text, to_json5_text, to_jsonc_text,
 };
 use pyrs_toml::{from_toml, to_toml};
 use pyrs_yaml_core::ast::CustomNode;
 use pyrs_yaml_core::bench_inputs::{
-    ANCHOR_YAML, BLOCK_SCALAR_YAML, BLOCK_STYLE_YAML, DIALECT_NOTES_YAML, MEDIUM_JSON,
-    MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TOML, MEDIUM_YAML, MERGE_INLINE_YAML, METADATA_EDIT_YAML,
-    NOTE_FLOW_YAML, NOTES_JSON, NOTES_TOML, SMALL_YAML, long_string_json, long_string_json5,
-    long_string_jsonc, long_string_ndjson, long_string_toml, long_string_yaml, short_string_ndjson,
+    ANCHOR_YAML, BLOCK_SCALAR_YAML, BLOCK_STYLE_YAML, DIALECT_NOTES_YAML, MEDIUM_CSV, MEDIUM_JSON,
+    MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TABLE_YAML, MEDIUM_TOML, MEDIUM_YAML, MERGE_INLINE_YAML,
+    METADATA_EDIT_YAML, NOTE_FLOW_YAML, NOTES_JSON, NOTES_TOML, SMALL_YAML, long_string_json,
+    long_string_json5, long_string_jsonc, long_string_ndjson, long_string_toml, long_string_yaml,
+    short_string_ndjson,
 };
 use pyrs_yaml_core::editing::navigate::Segment;
 use pyrs_yaml_core::editing::plan::{delete_path, insert_path, set_path};
@@ -77,6 +79,9 @@ enum Work {
     ToJson,
     /// The hub AST rendered as TOML, same reasoning.
     ToToml,
+    /// The hub AST rendered as CSV: the table half of the bridge that had no instruction
+    /// count at all, because the writer set the pairing rule used to exclude CSV.
+    ToCsv,
     /// TOML text read into the hub AST: the path `load_toml()` takes. The two writers
     /// above measure the outbound half of each bridge only. The inbound half is where a
     /// key's *style* is decided - a TOML or JSON key is a string by its own grammar, and
@@ -85,6 +90,9 @@ enum Work {
     FromToml,
     /// JSON text read into the hub AST, same reasoning as [`Work::FromToml`].
     FromJson,
+    /// CSV text read into the hub AST: the inbound half of the table bridge. Without it a
+    /// regression in per-cell key resolution would move no floor, as with the other bridges.
+    FromCsv,
     /// The two JSON dialects the hub also exposes - `load_jsonc`/`from_jsonc` and their JSON5
     /// siblings. Their reading half skips comments and, for JSON5, accepts a key grammar strict JSON
     /// rejects, none of which any existing scenario entered: the gate had no instruction number for
@@ -183,6 +191,9 @@ fn scenarios() -> Vec<(&'static str, &'static str, Work)> {
         // null and no alias - so neither scenario measures a failure path.
         ("to_json_medium", MEDIUM_YAML, Work::ToJson),
         ("to_toml_medium", MEDIUM_YAML, Work::ToToml),
+        // CSV needs a table-shaped input: the nested `MEDIUM_YAML` would be refused as a shape
+        // rather than priced. The fixture is a four-column, four-record table of plain scalars.
+        ("to_csv_medium", MEDIUM_TABLE_YAML, Work::ToCsv),
         // The same two bridges read back, from committed bytes rather than bytes
         // rendered here. `tests/ir_fixtures.rs` requires the literals to equal what the
         // writers emit today, so a change in how the writers *spell* output re-derives
@@ -198,6 +209,8 @@ fn scenarios() -> Vec<(&'static str, &'static str, Work)> {
         // that moves a number for a reason the library did not do has to say so.
         ("from_json_medium", MEDIUM_JSON, Work::FromJson),
         ("from_toml_medium", MEDIUM_TOML, Work::FromToml),
+        // The CSV reader's twin, over the writer's committed bytes as the strict bridges do.
+        ("from_csv_medium", MEDIUM_CSV, Work::FromCsv),
         // The dialects, both halves. The reader fixtures are authored bytes rather than writer
         // output on purpose - a fixture derived from `to_jsonc_text` of a comment-free AST would
         // contain no comments, and the comment scanner is the path being measured. `tests/ir_fixtures.rs`
@@ -342,7 +355,12 @@ fn main() {
     };
 
     let measured = match work {
-        Work::Serialize | Work::ToJson | Work::ToToml | Work::ToJsonc | Work::ToJson5 => {
+        Work::Serialize
+        | Work::ToJson
+        | Work::ToToml
+        | Work::ToCsv
+        | Work::ToJsonc
+        | Work::ToJson5 => {
             // Setup is outside the loop on both modes, so it cancels exactly.
             let ast = parse(src, Schema::Core).expect("setup parse");
             if setup_only {
@@ -359,6 +377,10 @@ fn main() {
                         }
                         Work::ToToml => std::hint::black_box(to_toml(std::hint::black_box(&ast)))
                             .expect("toml writes the hub AST"),
+                        Work::ToCsv => {
+                            std::hint::black_box(to_csv_text(std::hint::black_box(&ast)))
+                                .expect("csv writes the hub AST")
+                        }
                         Work::ToJsonc => {
                             std::hint::black_box(to_jsonc_text(std::hint::black_box(&ast)))
                                 .expect("jsonc writes the hub AST")
@@ -370,6 +392,27 @@ fn main() {
                         _ => unreachable!("handled by the other arms"),
                     };
                     acc += std::hint::black_box(text).len();
+                }
+                acc
+            }
+        }
+        Work::FromCsv => {
+            // CSV's reader reports `CsvError`, not the `ParseError` the other bridges share,
+            // so its loop lives here rather than changing the measured code of their arms.
+            if setup_only {
+                std::hint::black_box(src);
+                0
+            } else {
+                let mut acc = 0usize;
+                for index in 0..ITERATIONS {
+                    let node = from_csv(std::hint::black_box(src)).unwrap_or_else(|error| {
+                        eprintln!(
+                            "{name} iteration {index}: {error} - the fixture no longer reaches \
+                             the path being measured"
+                        );
+                        std::process::exit(3);
+                    });
+                    acc += usize::from(std::hint::black_box(&node).comment().is_some());
                 }
                 acc
             }

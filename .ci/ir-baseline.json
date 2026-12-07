@@ -1,10 +1,10 @@
 {
   "binaries": {
-    "pyrs-yaml-core/ir_gate": "59f978c3ef8e51a5",
-    "pyrs-yaml/ir_gate": "edf07801c5f513d7"
+    "pyrs-yaml-core/ir_gate": "b5040cbf144ea952",
+    "pyrs-yaml/ir_gate": "852a62080560d93c"
   },
   "generated_by": {
-    "environment": "github-runner ubuntu24, image 20261129.29.1",
+    "environment": "Linux 6.18.58.1-microsoft-standard-WSL2 (x86_64)",
     "note": "Written by `scripts/ir_gate.py --update`; no value in this file is transcribed. The reasoning behind the tolerance, and the measurements that sized it, are in QUALITY_MATRIX.md section 2.",
     "repeats": 3,
     "rustc": "1.97.1",
@@ -117,6 +117,7 @@
     "edit_insert_sequence": 30485730,
     "edit_set_metadata": 39950211,
     "edit_set_nested": 36325599,
+    "from_csv_medium": 86141325,
     "from_json5_long_strings": 101422528,
     "from_json5_medium": 88689350,
     "from_json5_notes": 50906074,
@@ -151,6 +152,7 @@
     "stream_long_strings": 277261584,
     "stream_medium": 256115570,
     "stream_notes": 578865536,
+    "to_csv_medium": 51473440,
     "to_json5_long_strings": 23551118,
     "to_json5_medium": 20165538,
     "to_json5_notes": 13619667,

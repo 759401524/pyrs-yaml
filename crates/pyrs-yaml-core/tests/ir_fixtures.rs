@@ -15,6 +15,7 @@
 //! a harness edit is not a neutral act for the numbers the same harness already produces, so a
 //! re-baseline after one separates method from code by being written down, not by being
 //! ignored. `serialize_*` and `parse_*` in that same binary stayed inside 0.042%.
+use pyrs_csv::{from_csv, to_csv_text};
 use pyrs_json::{
     StreamEventType, from_json, from_json5, from_jsonc, parse_documents, to_json_text,
     to_json5_text, to_jsonc_text,
@@ -22,10 +23,11 @@ use pyrs_json::{
 use pyrs_toml::{from_toml, to_toml};
 use pyrs_yaml_core::ast::CustomNode;
 use pyrs_yaml_core::bench_inputs::{
-    ANCHOR_YAML, BLOCK_STYLE_YAML, DIALECT_NOTES_YAML, LONG_RECORDS, LONG_VALUE, MEDIUM_JSON,
-    MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TOML, MEDIUM_YAML, MERGE_INLINE_YAML, METADATA_EDIT_YAML,
-    NOTE_FLOW_YAML, NOTES_JSON, NOTES_TOML, SMALL_YAML, long_string_json, long_string_json5,
-    long_string_jsonc, long_string_ndjson, long_string_toml, long_string_yaml, short_string_ndjson,
+    ANCHOR_YAML, BLOCK_STYLE_YAML, DIALECT_NOTES_YAML, LONG_RECORDS, LONG_VALUE, MEDIUM_CSV,
+    MEDIUM_JSON, MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TABLE_YAML, MEDIUM_TOML, MEDIUM_YAML,
+    MERGE_INLINE_YAML, METADATA_EDIT_YAML, NOTE_FLOW_YAML, NOTES_JSON, NOTES_TOML, SMALL_YAML,
+    long_string_json, long_string_json5, long_string_jsonc, long_string_ndjson, long_string_toml,
+    long_string_yaml, short_string_ndjson,
 };
 use pyrs_yaml_core::editing::navigate::Segment;
 use pyrs_yaml_core::editing::plan::{delete_path, insert_path, set_path};
@@ -43,6 +45,17 @@ fn the_json_reader_fixture_is_what_the_writer_emits() {
         "MEDIUM_JSON no longer matches `to_json_text`"
     );
     from_json(MEDIUM_JSON).expect("the JSON reader fixture parses");
+}
+
+#[test]
+fn the_csv_reader_fixture_is_what_the_writer_emits() {
+    let ast = parse(MEDIUM_TABLE_YAML, Schema::Core).expect("the YAML table fixture parses");
+    let emitted = to_csv_text(&ast).expect("csv writes the hub AST");
+    assert_eq!(
+        emitted, MEDIUM_CSV,
+        "MEDIUM_CSV no longer matches `to_csv_text`"
+    );
+    from_csv(MEDIUM_CSV).expect("the CSV reader fixture parses");
 }
 
 #[test]
@@ -859,6 +872,8 @@ fn no_benchmark_fixture_compiles_to_a_carriage_return() {
         ("MEDIUM_JSONC", MEDIUM_JSONC),
         ("MEDIUM_JSON5", MEDIUM_JSON5),
         ("MEDIUM_TOML", MEDIUM_TOML),
+        ("MEDIUM_TABLE_YAML", MEDIUM_TABLE_YAML),
+        ("MEDIUM_CSV", MEDIUM_CSV),
         ("long_string_yaml", long_string_yaml().as_str()),
         ("long_string_toml", long_string_toml().as_str()),
         ("long_string_json", long_string_json().as_str()),

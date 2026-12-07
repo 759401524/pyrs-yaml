@@ -313,6 +313,9 @@ def test_the_gate_measures_both_halves_of_every_bridge(matrix, measured):
         "to_json5_medium",
         "from_json5_medium",
     } <= bench, bench
+    # The tabular bridge was absent from both the writer set and the gate: CSV is derived from
+    # FORMAT_ROWS now, and the two halves have to stay paired or `ir_bridge_pairs` goes red.
+    assert {"to_csv_medium", "from_csv_medium"} <= bench, bench
     # `to_python_*` is the language binding, not a text format, and has no reader twin; a probe that
     # invented a `from_python_*` requirement would open its first hole on itself.
     assert "to_python_medium" in bench and "from_python_medium" not in bench, bench
