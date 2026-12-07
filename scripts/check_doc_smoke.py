@@ -48,6 +48,10 @@ SIDE_EFFECT = re.compile(
 # `# pyrs_yaml.YamlEditError: missing path` and `# YamlParseError: ...` are expected outcomes,
 # not failures. The dotted form is why this is not simply `# *Error:`.
 EXPECTED_ERROR = re.compile(r"#.*\b[A-Za-z_][A-Za-z_0-9.]*Error\b\s*:")
+# Import roots of extras declared in pyproject.toml with a `python_version` marker, hence absent
+# from some legs of the interpreter matrix. Derived by name from the `settings` extra; keep in
+# sync when a new version-gated extra gains a guide example. Do not add core imports here.
+OPTIONAL_DEPS = frozenset({"pydantic_settings"})
 _SECTION = re.compile(r"^\[([^\]]+)\]$")
 _PATH_DEP = re.compile(r'^[A-Za-z0-9_-]+\s*=\s*\{[^{}]*path\s*=\s*"([^"]+)"')
 _MOD_DECL = re.compile(r"^(?:pub\s+)?mod\s+(\w+)\s*;$")
@@ -108,6 +112,7 @@ def check(root: Path, package: ModuleType) -> tuple[list[str], dict[str, int]]:
         "skip_side_effect": 0,
         "skip_expected": 0,
         "skip_dependency": 0,
+        "skip_optional_dep": 0,
     }
     for locale in LOCALES:
         stats[f"locale_{locale}"] = 0
@@ -134,6 +139,17 @@ def check(root: Path, package: ModuleType) -> tuple[list[str], dict[str, int]]:
                 exec(compile(code, f"{rel}:{line}", "exec"), namespace)
             except NameError:
                 stats["skip_dependency"] += 1
+                continue
+            except ModuleNotFoundError as exc:
+                # Integration docs for optional extras cannot run on every interpreter leg:
+                # pyproject.toml declares pydantic-settings only for Python >= 3.10, so on 3.8/3.9
+                # `from pydantic_settings import ...` raises here while the same block executes on
+                # every newer leg. Only declared optional modules are skipped — a typo'd import is
+                # still a finding. The reason is counted and printed, never a silent pass.
+                if exc.name and exc.name.split(".")[0] in OPTIONAL_DEPS:
+                    stats["skip_optional_dep"] += 1
+                    continue
+                findings.append(f"{rel}:{line}: ModuleNotFoundError: {exc}")
                 continue
             except Exception as exc:  # a block that fails is the drift this gate exists to find
                 findings.append(f"{rel}:{line}: {type(exc).__name__}: {exc}")
@@ -271,7 +287,8 @@ def main(argv: list[str] | None = None) -> int:
         f"doc smoke: {stats['blocks']} blocks across {len(LOCALES)} locales ({per_locale}); "
         f"{stats['executed']} executed, {stats['skip_pseudo']} pseudo-code skips, "
         f"{stats['skip_side_effect']} side-effect skips, {stats['skip_expected']} expected-error skips, "
-        f"{stats['skip_dependency']} dependency skips; {len(findings)} finding(s)"
+        f"{stats['skip_dependency']} dependency skips, {stats['skip_optional_dep']} optional-dep skips; "
+        f"{len(findings)} finding(s)"
     )
     for finding in findings:
         print(f"FAIL {finding}", file=sys.stderr)
