@@ -19,6 +19,11 @@ status: new
 
 #### 变更
 
+- **对外描述现已列出所有已发布格式** —— PyPI、文档站点、crate 清单、Rust crate 文档与
+  Python 包 docstring 在 CSV/TSV 与 XML 发布后仍只列五种格式。文档时效门禁现在从
+  `FORMAT_ROWS` 派生已拥有格式，并逐一核对每处对外描述；新增引擎会让门禁变红，直到
+  所有读者可见的描述都更新。
+
 - **指令门禁现在覆盖 CSV 桥接** —— 跨格式 writer 检测改为从 `FORMAT_ROWS` 派生，而非手写清单，
   新的 writer family 会自动进入盲区检测。新增两个场景计量 `to_csv`/`from_csv`，enforcing image
   基线已包含两者。

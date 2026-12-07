@@ -13,7 +13,7 @@ prose:
     <!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->        (both READMEs)
     <!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->  (latest release block)
 
-Three rules, each a relation between a declaration and a derived truth:
+Four rules, each a relation between a declaration and a derived truth:
 
 1. The format families named in both READMEs equal the families the code owns. The truth source is
    `scripts/quality_matrix.py:FORMAT_ROWS`, filtered to real format engines (a crate and a
@@ -25,6 +25,12 @@ Three rules, each a relation between a declaration and a derived truth:
    a historical "Shipped in vX.Y.Z" record, but a row whose text marks a released family as
    `In progress` / `In progress` / a not-yet state is stale. The `No scope is open for vX.Y.Z` line
    must name a version at least as new as the latest released version.
+4. The storefront descriptions — PyPI (`pyproject.toml`), the docs site (`zensical.toml`), the
+   crate (`crates/pyrs-yaml/Cargo.toml`), the Rust crate doc and the Python package docstring —
+   name every family the code owns. These are prose, not markers, so the checker extracts each
+   description and requires the canonical spelling of every owned family to appear in it. The
+   family set is still derived from `FORMAT_ROWS`; only the files that carry a storefront are
+   enumerated, and a missing or unreadable one is a refusal, not a pass.
 
 Exit codes follow the house convention: 0 = every declaration matches its truth source; 1 = a
 stale declaration; 2 = the checker could not measure (a marker is missing, a source is unreadable,
@@ -68,6 +74,29 @@ FAMILY_ALIASES = {
 # A row is a format engine when it owns a crate and a cross-library reader. The two capability rows
 # (JSON Schema validation, schema rule language) have no crosslib_stem and are not outward formats.
 PENDING_WORDS = re.compile(r"\b(?:in progress|not started|planned|upcoming|slice\s*\d+|todo)\b", re.I)
+
+# Storefront prose that tells a reader what the library parses. Each entry names the file and a
+# regex whose first group is the description text to inspect. Marker-based rules above compare
+# declarations; these are the human-facing sentences a marker cannot police. A new storefront is
+# one entry here, not a new checker.
+FACE_DESCRIPTIONS = (
+    ("pyproject.toml", re.compile(r'^description\s*=\s*"([^"]+)"', re.M), False),
+    ("zensical.toml", re.compile(r'^site_description\s*=\s*"([^"]+)"', re.M), False),
+    ("crates/pyrs-yaml/Cargo.toml", re.compile(r'^description\s*=\s*"([^"]+)"', re.M), False),
+    # A Rust crate doc is many `//!` lines; join them so the format list spread across lines
+    # is still one description to inspect.
+    ("crates/pyrs-yaml/src/lib.rs", re.compile(r"^//!\s?(.*)$", re.M), True),
+    ("python/pyrs_yaml/__init__.py", re.compile(r'^"""\s*\n?\s*pyrs-yaml:\s*(.+?)\n', re.M), False),
+)
+# Canonical outward spellings per family, the inverse of FAMILY_ALIASES. A storefront must name
+# at least one spelling of every family; `CSV/TSV` therefore satisfies both csv and tsv readers.
+FACE_PATHS = tuple(rel for rel, _, _ in FACE_DESCRIPTIONS)
+
+FAMILY_SPELLINGS: dict[str, tuple[str, ...]] = {}
+for _spelling, _family in FAMILY_ALIASES.items():
+    FAMILY_SPELLINGS.setdefault(_family, (_family,))
+    if _spelling not in FAMILY_SPELLINGS[_family]:
+        FAMILY_SPELLINGS[_family] = (*FAMILY_SPELLINGS[_family], _spelling)
 
 
 def load_matrix_module(root: pathlib.Path):
@@ -200,6 +229,31 @@ def scan(root: pathlib.Path) -> list[str]:
         findings.append(
             f"ROADMAP says 'No scope is open for v{scope.group('version')}' but v{version} is already released"
         )
+
+    for rel, pattern, join_all in FACE_DESCRIPTIONS:
+        path = root / rel
+        if not path.is_file():
+            raise RuntimeError(f"{rel} is missing")
+        text = path.read_text(encoding="utf-8")
+        if join_all:
+            parts = pattern.findall(text)
+            if not parts:
+                raise RuntimeError(f"{rel} has no extractable storefront description")
+            description = " ".join(parts).lower()
+        else:
+            match = pattern.search(text)
+            if match is None:
+                raise RuntimeError(f"{rel} has no extractable storefront description")
+            description = match.group(1).lower()
+        missing = sorted(
+            family
+            for family in owned
+            # A brand-new engine has no alias entry yet; its own stem is the spelling to look
+            # for, so adding a format reddens both the marker and the storefront rules.
+            if not any(spelling in description for spelling in FAMILY_SPELLINGS.get(family, (family,)))
+        )
+        if missing:
+            findings.append(f"{rel} description omits shipped formats: {missing}")
     return findings
 
 
@@ -217,12 +271,13 @@ def main(argv: list[str] | None = None) -> int:
         for finding in findings:
             print(f"  - {finding}", file=sys.stderr)
         print(
-            "Remedy: update the README/released-formats markers from FORMAT_ROWS and the latest\n"
-            "release, and move any shipped format out of the ROADMAP Planned table.",
+            "Remedy: update the README/released-formats markers and the storefront descriptions\n"
+            "from FORMAT_ROWS and the latest release, and move any shipped format out of the\n"
+            "ROADMAP Planned table.",
             file=sys.stderr,
         )
         return 1
-    print("OK: README, latest release and ROADMAP agree with the format engines in the tree")
+    print("OK: README, release, ROADMAP and storefront descriptions agree with the format engines in the tree")
     return 0
 
 

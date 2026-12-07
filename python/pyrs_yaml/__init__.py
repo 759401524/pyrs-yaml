@@ -1,8 +1,8 @@
 """
-pyrs-yaml: High-performance Python library for YAML, TOML, JSON, JSONC and JSON5
+pyrs-yaml: High-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML
 with perfect round-trip support, built with Rust and PyO3.
 
-This module provides Rust-backed parsers and serializers for all five formats,
+This module provides Rust-backed parsers and serializers for all supported formats,
 preserving comments, anchors, tags, and source formatting across round-trip
 conversions.
 
