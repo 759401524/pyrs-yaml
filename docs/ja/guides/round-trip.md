@@ -47,7 +47,7 @@ assert "&db" in output
 | 独立行コメント | :material-check: | キーと値の前 |
 | 行末コメント | :material-check: | 行の末尾 |
 | アンカー (`&name`) | :material-check: | 完全なアンカーシンタックス |
-| エイリアス (`*name`) | :material-check: | エイリアス参照が解決される |
+| エイリアス (`*name`) | :material-check: | YAML では `*name` をそのまま保持；Python dict 投影時のみ解決 |
 | マージキー (`<<`) | :material-alert: | デフォルトで解決される；`resolve_merges=False` で保持 |
 | タグ (`!!str`, `!!int`) | :material-check: | 明示的なタグが保持される |
 | スカラースタイル | :material-check: | Plain, 引用符付き, リテラル, フォールド |

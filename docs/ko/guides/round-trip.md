@@ -47,7 +47,7 @@ assert "&db" in output
 | 독립형 주석 | :material-check: | 키와 값 앞 |
 | 인라인 주석 | :material-check: | 줄 끝 |
 | 앵커 (`&name`) | :material-check: | 완전한 앵커 구문 |
-| 별칭 (`*name`) | :material-check: | 별칭 참조 해석됨 |
+| 별칭 (`*name`) | :material-check: | YAML에서는 `*name`을 그대로 유지; Python dict 투영에서만 해석 |
 | 병합 키 (`<<`) | :material-alert: | 기본적으로 해석됨; `resolve_merges=False`로 유지 |
 | 태그 (`!!str`, `!!int`) | :material-check: | 명시적 태그 보존됨 |
 | 스칼라 스타일 | :material-check: | Plain, 따옴표, 리터럴, 폴드 |

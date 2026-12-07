@@ -49,7 +49,7 @@ assert "&db" in output
 | Standalone comments | :material-check: | Before keys and values |
 | Inline comments | :material-check: | At end of lines |
 | Anchors (`&name`) | :material-check: | Full anchor syntax |
-| Aliases (`*name`) | :material-check: | Alias references resolved |
+| Aliases (`*name`) | :material-check: | Kept verbatim as `*name`; resolved only in Python dict projection |
 | Merge keys (`<<`) | :material-alert: | Resolved by default; preserved with `resolve_merges=False` |
 | Tags (`!!str`, `!!int`) | :material-check: | Explicit tags preserved |
 | Scalar styles | :material-check: | Plain, quoted, literal, folded |
