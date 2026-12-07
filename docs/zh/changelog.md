@@ -19,6 +19,15 @@ status: new
 
 #### 变更
 
+- **架构门禁堵住两处声明绕过** —— R2 现在按完整词匹配 crate 名，`pyrs-yaml` 不再能从
+  `pyrs-yaml-core` 或 `pyrs-yaml-cli` 借名通过；同一行出现第二个 `workspace-crates:` 标记时
+  直接拒绝测量，不再静默忽略。
+
+- **四语架构页现在列出全部十个 workspace crate** —— 工作区从两个 crate 增长到十个之后，四语
+  页面仍画着两 crate 的结构树。新增 `check_architecture_freshness.py` 门禁从根 `Cargo.toml`
+  派生 crate 集合，要求四语页面各有匹配的 `workspace-crates:` 标记，并拒绝标记中的 crate 名
+  未出现在该页正文的情况；prek 钩子同时覆盖声明与真相源两侧。
+
 - **对外描述现已列出所有已发布格式** —— PyPI、文档站点、crate 清单、Rust crate 文档与
   Python 包 docstring 在 CSV/TSV 与 XML 发布后仍只列五种格式。文档时效门禁现在从
   `FORMAT_ROWS` 派生已拥有格式，并逐一核对每处对外描述；新增引擎会让门禁变红，直到
