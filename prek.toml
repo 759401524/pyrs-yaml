@@ -342,6 +342,18 @@ pass_filenames = false
 files = "^(QUALITY_MATRIX\\.md|\\.ci/ir-baseline\\.json)$"
 priority = "checks"
 
+# The runtime-evidence gate's own samples are its evidence; a hook that re-measured on a
+# developer host would mix machines with the pinned runner that produced the baseline. This
+# checker only recomputes ratios, checks the corpus hashes and refuses a half-switched gate.
+[[repos.hooks]]
+id = "runtime-evidence-integrity"
+name = "runtime evidence samples recompute"
+language = "system"
+entry = "python scripts/check_runtime_evidence.py"
+pass_filenames = false
+files = "^(\\.ci/runtime-evidence-baseline\\.json|scripts/runtime_evidence_gate\\.py|scripts/check_runtime_evidence\\.py|tests/data/runtime_corpora\\.py)$"
+priority = "checks"
+
 # The outward format story used to rot without any gate noticing: v0.20.0 shipped pyrs-csv and
 # pyrs-xml while both READMEs still said "Five formats" and the ROADMAP Planned table carried the
 # two spokes as pending under a "No scope is open for v0.20.0" line. Shape gates measured wrapping

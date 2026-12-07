@@ -19,6 +19,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **A shadow runtime-evidence gate now records wall-clock cost on held-out inputs** — a new
+  standalone workflow reports per-process samples, a pace-probe-normalised cost ratio and full
+  provenance as artifacts without joining the required fan-in. Tuning and holdout corpora are
+  disjoint and hashed, a no-timing recomputation hook checks every committed ratio, and an
+  explicit switch guards the later move to enforcement.
+
 - **The architecture gate closes two declaration bypasses** — R2 now matches crate names as whole
   tokens, so `pyrs-yaml` cannot be borrowed from `pyrs-yaml-core` or `pyrs-yaml-cli`, and a second
   `workspace-crates:` marker on the same line is a refusal instead of being silently ignored.
