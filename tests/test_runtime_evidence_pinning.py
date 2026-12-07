@@ -14,6 +14,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 GATE = REPO / "scripts" / "runtime_evidence_gate.py"
+HOOK = REPO / "scripts" / "check_runtime_evidence.py"
 IR_GATE = REPO / "scripts" / "ir_gate.py"
 IR_BASELINE = REPO / ".ci" / "ir-baseline.json"
 BASELINE = REPO / ".ci" / "runtime-evidence-baseline.json"
@@ -55,6 +56,41 @@ def test_exit_code_semantics_are_documented_in_both_scripts():
         text = script.read_text(encoding="utf-8")
         assert "REFUSED" in text
     assert "REFUSED" in gate.main.__doc__ or "REFUSED" in GATE.read_text(encoding="utf-8")
+
+
+def test_the_integrity_hook_uses_the_same_exit_codes_as_recheck(tmp_path, capsys):
+    """A recomputation mismatch is exit 1; only an unmeasurable baseline is exit 2.
+
+    The hook classifies the gate's findings by their content, because every recomputation finding
+    carries a scenario-name prefix. A previous version matched only findings starting with
+    `round ` and called the prefixed form structural, so the two checkers disagreed on exit codes.
+    """
+    hook = load(HOOK, "check_runtime_evidence_hook")
+    (tmp_path / ".ci").mkdir()
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "ci.yml").write_bytes(CI.read_bytes())
+    (workflows / "runtime-evidence-shadow.yml").write_bytes(SHADOW.read_bytes())
+    target = tmp_path / ".ci" / "runtime-evidence-baseline.json"
+    original = json.loads(BASELINE.read_text(encoding="utf-8"))
+
+    def invoke(data):
+        target.write_text(json.dumps(data), encoding="utf-8")
+        hook.REPO = tmp_path
+        hook.BASELINE = target
+        code = hook.main([])
+        return code, capsys.readouterr().out
+
+    code, output = invoke(json.loads(json.dumps(original)))
+    assert code == 0 and "OK:" in output, output
+    tampered = json.loads(json.dumps(original))
+    tampered["samples"]["parse_holdout_large"][0]["scenario_ns"][0] *= 1.5
+    code, output = invoke(tampered)
+    assert code == 1 and "MISMATCH" in output, output
+    deleted = json.loads(json.dumps(original))
+    deleted["samples"]["parse_holdout_anchors"].pop()
+    code, output = invoke(deleted)
+    assert code == 2 and "REFUSED" in output, output
 
 
 def test_both_workflows_resolve_the_pin_from_the_same_expression():

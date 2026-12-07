@@ -43,11 +43,10 @@ def main(argv: list | None = None) -> int:
     if not problems:
         print(f"OK: {len(baseline.scenario_names())} scenarios recomputed, no timing, switch wired")
         return 0
-    structural = [
-        problem
-        for problem in problems
-        if not (problem.startswith("round ") or ("ratios" in problem and "recomputed" in problem))
-    ]
+    # The gate prefixes every recomputation finding with its scenario name ("<name>: round 1:
+    # recorded ..., recomputed ..."), so classification must read the finding's content, not
+    # where it starts. Keep the same rule as `runtime_evidence_gate.py --recheck`.
+    structural = [problem for problem in problems if "recorded" not in problem and "recomputed" not in problem]
     if structural:
         print(f"REFUSED: {len(structural)} structural problem(s):")
         for item in structural:

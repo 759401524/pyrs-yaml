@@ -794,17 +794,20 @@ def main(argv: list | None = None) -> int:
         if not selected:
             print(f"REFUSED: --only matches no scenario: {', '.join(args.only)}")
             return REFUSED
-    for key, value in (
-        ("rounds", args.rounds),
-        ("samples_per_round", args.samples_per_round),
-        ("batch_target_seconds", args.batch_target_seconds),
-        ("warmup_seconds", args.warmup_seconds),
-    ):
+    overrides = {
+        "rounds": args.rounds,
+        "samples_per_round": args.samples_per_round,
+        "batch_target_seconds": args.batch_target_seconds,
+        "warmup_seconds": args.warmup_seconds,
+    }
+    if any(value is not None for value in overrides.values()) and not args.update:
+        # A diagnostic run that silently changed the sample budget would mix "current" ratios
+        # from a shorter run with the committed rounds in the same report.
+        print("REFUSED: measurement overrides are only valid with --update")
+        return REFUSED
+    for key, value in overrides.items():
         if value is not None:
             data["measurement"][key] = value
-            if key == "warmup_seconds" and not args.update:
-                print("REFUSED: measurement overrides are only valid with --update")
-                return REFUSED
     baseline = RuntimeEvidenceBaseline(data)
 
     origin = data["generated_by"]["environment"]

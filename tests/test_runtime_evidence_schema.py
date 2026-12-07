@@ -67,6 +67,25 @@ def test_the_gate_imports_on_the_supported_floor():
     assert 'if __name__ == "__main__":' in text
 
 
+def test_measurement_overrides_require_update():
+    """A diagnostic run cannot quietly change the sample budget it reports against."""
+    overrides = (
+        ["--rounds", "1"],
+        ["--samples-per-round", "1"],
+        ["--batch-target-seconds", "0.001"],
+        ["--warmup-seconds", "0"],
+    )
+    for flag in overrides:
+        result = subprocess.run(
+            [sys.executable, str(GATE), "--only", "parse_holdout_json", *flag],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 2, (flag, result.stdout, result.stderr)
+        assert "measurement overrides are only valid with --update" in result.stdout
+
+
 def test_help_lists_every_user_facing_flag():
     result = subprocess.run([sys.executable, str(GATE), "--help"], capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
