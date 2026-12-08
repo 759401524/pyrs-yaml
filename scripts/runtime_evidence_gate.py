@@ -231,6 +231,13 @@ class RuntimeEvidenceBaseline:
                     f"{name}: ratios has {len(row_ratios) if isinstance(row_ratios, list) else '?'} rounds, expected {rounds}"
                 )
                 continue
+            if any(not isinstance(value, (int, float)) for value in row_ratios):
+                # RecomputeChecker.compare coerces every recorded ratio with float(), which
+                # would raise TypeError on None or a structured value; the entry-level check
+                # keeps the refusal here, at the boundary.
+                problems.append(f"{name}: ratios contain a non-numeric entry")
+                continue
+            row_problems = len(problems)
             for number, sample in enumerate(row_samples, start=1):
                 if not isinstance(sample, dict) or sample.get("round") != number:
                     problems.append(f"{name}: round {number} is missing or out of order")
@@ -243,6 +250,12 @@ class RuntimeEvidenceBaseline:
                         )
                     elif any(not isinstance(v, (int, float)) or v <= 0 for v in values):
                         problems.append(f"{name}: round {number} {field} has a non-positive sample")
+            if len(problems) != row_problems:
+                # The raw rows are structurally broken, so recomputation would index or
+                # aggregate the very defects just reported (a missing scenario_ns key, an
+                # empty sample list); the structural findings above are the verdict, and
+                # recompute stays a pure function over verified input.
+                continue
             recomputed = checker.recompute(row_samples)
             if len(recomputed) != rounds:
                 continue
@@ -794,6 +807,24 @@ def main(argv: list | None = None) -> int:
         if not selected:
             print(f"REFUSED: --only matches no scenario: {', '.join(args.only)}")
             return REFUSED
+    if args.update:
+        # Fail-fast before the sample budget is spent: an --update rewrites the baseline for
+        # every scenario, so a bootstrap shell (or any baseline with empty ratio lists)
+        # combined with --only would commit ratios for the selected subset and leave the
+        # rest empty — and the median over rounds would then crash on an empty list instead
+        # of refusing. Refusing here costs nothing; refusing after the measurement would
+        # waste the whole run.
+        unmeasured = [
+            name for name in SCENARIO_NAMES if name not in selected and not (data.get("ratios") or {}).get(name)
+        ]
+        if unmeasured:
+            print(
+                "REFUSED: --update would commit an incomplete baseline; these scenarios have "
+                "no committed ratios and are not selected by --only:"
+            )
+            for name in unmeasured:
+                print(f"  - {name}")
+            return REFUSED
     overrides = {
         "rounds": args.rounds,
         "samples_per_round": args.samples_per_round,
@@ -831,9 +862,13 @@ def main(argv: list | None = None) -> int:
     current_ratios = {}
     verdict = []
     for name in selected:
+        # Invariant: measure() produced at least one round for every selected scenario, and
+        # validate() (or the bootstrap constructor) guaranteed a numeric, positive
+        # baseline_ratio, so neither the aggregation nor the delta arithmetic below can fail.
         ratios = checker.recompute(raw[name])
         current_ratios[name] = calculator.median_of_rounds(ratios)
         before = next(row["baseline_ratio"] for row in data["scenarios"] if row["name"] == name)
+        assert isinstance(before, (int, float)) and before > 0
         delta = (current_ratios[name] - before) / before
         message = (
             f"{name}: current {current_ratios[name]:.6f} vs baseline {before:.6f} ({delta:+.2%}); "
@@ -854,6 +889,11 @@ def main(argv: list | None = None) -> int:
         merged_samples.update(raw)
         for name, rounds in raw.items():
             merged_ratios[name] = checker.recompute(rounds)
+        # Invariant: the pre-flight completeness check refused any scenario whose committed
+        # ratios are empty and that --only did not select, and every selected scenario was
+        # just measured into `raw`, so no merged ratio list can be empty here and
+        # median_of_rounds can never see zero rounds.
+        assert all(values for values in merged_ratios.values())
         final_ratios = {name: calculator.median_of_rounds(values) for name, values in merged_ratios.items()}
         before = {row["name"]: row["baseline_ratio"] for row in data["scenarios"]}
         tolerance = data.get("tolerance_hint") or 0.0
