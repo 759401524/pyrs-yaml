@@ -19,6 +19,13 @@ status: new
 
 #### 变更
 
+- **运行时证据门禁转为带标定容忍度的必需合并检查** —— 基于同一 commit 的 5 次 pinned-runner
+  影子运行，容忍度标定为各场景最终成本比跨 run 最大向上偏差的 `1.5 ×`（`0.7329`）；最大偏差
+  由 `parse_holdout_ndjson`（成本比约 0.26，进程启动抖动是最大噪声源）主导。作业从独立影子
+  workflow 移入 `ci.yml` 并加入 `matrix-verdict` fan-in，影子 workflow 删除；基线中记录了标定
+  方法、逐场景偏差明细与 runner 运行来源供审计。超线的性能回归现在会使 `Test matrix (all legs)`
+  转红，而不再只是被报告。
+
 - **jq/yq 兼容外壳的原生命令清单现在由测试钉在 clap 命令树上** —— `compat.rs` 的
   `NATIVE_COMMANDS` 判定 argv 首词是 pyq 自身语法还是 jq/yq 表达式，但此前没有任何测试把它
   与 clap `Command` 枚举绑定：只往 `lib.rs` 加新 verb 时，壳会把它当表达式无声翻译，而所有

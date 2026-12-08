@@ -9,6 +9,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The runtime-evidence gate is now a required merge check with a calibrated tolerance** —
+  after five pinned-runner shadow runs of one commit, the tolerance is calibrated as `1.5 ×`
+  the worst per-scenario upward spread of the final cost ratio across runs (`0.7329`,
+  dominated by `parse_holdout_ndjson`, whose ~0.26 cost ratio makes process-startup jitter the
+  largest noise source). The job moves from its standalone shadow workflow into `ci.yml`, joins
+  the `matrix-verdict` fan-in, and the shadow workflow is deleted; the baseline records the
+  calibration method, the per-scenario spreads and the runner-run provenance for audit. A
+  regression beyond the line now fails `Test matrix (all legs)` instead of only being reported.
+
 - **The jq/yq compatibility shell's native-command list is now pinned to the clap command
   tree by a test** — `compat.rs`'s `NATIVE_COMMANDS` decides whether an argv's first word is
   pyq's own grammar or a jq/yq expression, but nothing bound it to the clap `Command` enum,

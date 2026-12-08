@@ -33,8 +33,8 @@ def test_the_baseline_is_the_exact_shape_the_script_writes():
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
     assert set(data) == gate.BASELINE_KEYS, sorted(set(data) ^ gate.BASELINE_KEYS)
     assert data["schema_version"] == 1
-    assert data["enforcement"] == "shadow"
-    assert data["tolerance_hint"] is None
+    assert data["enforcement"] == "enforce"
+    assert isinstance(data["tolerance_hint"], (int, float)) and data["tolerance_hint"] > 0
     assert data["control_scenario"] == gate.CONTROL
     assert data["measurement"] == {
         "rounds": 7,
@@ -43,7 +43,9 @@ def test_the_baseline_is_the_exact_shape_the_script_writes():
         "warmup_seconds": 1.5,
     }
     assert data["calibration"]["method_version"] == 1
-    assert data["calibration"]["runner_runs"] == 0
+    assert data["calibration"]["runner_runs"] == 5
+    assert data["calibration"]["commit"]
+    assert data["calibration"]["collected_at"]
 
 
 def test_the_pin_is_the_ir_baseline_verbatim():

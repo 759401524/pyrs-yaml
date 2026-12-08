@@ -897,7 +897,7 @@ jobs:
   matrix-verdict:
     name: Test matrix (all legs)
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [changes, matrix-plan, docs-gates, hooks, rust-lint, property-tier, msrv-check, no-std-check, build, release-wheels, test, wheel-smoke, test-freethreaded, compliance-report, i18n-check, ir]
+    needs: [changes, matrix-plan, docs-gates, hooks, rust-lint, property-tier, msrv-check, no-std-check, build, release-wheels, test, wheel-smoke, test-freethreaded, compliance-report, i18n-check, ir, runtime-evidence]
     runs-on: ubuntu-latest
     steps:
       # No checkout of the tree is needed for the verdict itself, but the checker lives in
@@ -1032,3 +1032,59 @@ jobs:
           echo "code. Measured 2026-10-11, the two jobs agreed to 21 instructions on";
           echo "\`serialize_block_scalars\` while their digests matched."
 
+
+  # Wall-clock evidence on the held-out corpora, moved here from the standalone shadow workflow
+  # once the tolerance was calibrated from five pinned-runner runs of one commit (see
+  # `.ci/runtime-evidence-baseline.json` and docs/dev/perf-runtime-evidence.md). Unlike the
+  # shadow phase, this job IS in the `matrix-verdict` fan-in: a current ratio beyond
+  # `tolerance_hint` now fails `Test matrix (all legs)`. The pin, the measurement environment and
+  # the exit-code semantics stay single-sourced with the Ir job above, exactly as in shadow.
+  runtime-evidence:
+    name: Runtime evidence
+    needs: [changes]
+    if: ${{ github.event_name != 'push' && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "latest"
+
+      # The pin has exactly one source: the same expression the Ir job reads in ci.yml.
+      - name: Resolve the toolchain
+        id: toolchain
+        run: |
+          version=$(python3 -c "import json;print(json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pinning rustc $version (from .ci/ir-baseline.json)"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.version }}
+
+      - name: Measurement environment
+        run: |
+          echo "nproc=$(nproc)"
+          rustc -vV
+          grep -m1 'model name' /proc/cpuinfo || true
+
+      - name: Build the extension
+        run: |
+          uv sync --group test --no-install-project
+          uv run maturin develop --release
+
+      - name: Measure and judge
+        run: |
+          mkdir -p .runtime-evidence-artifacts
+          uv run python scripts/runtime_evidence_gate.py --artifact-dir .runtime-evidence-artifacts
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: runtime-evidence-${{ github.run_number }}
+          path: .runtime-evidence-artifacts/
+          if-no-files-found: warn

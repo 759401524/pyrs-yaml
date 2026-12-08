@@ -3,11 +3,113 @@
     "pyrs_yaml.extension": "bf6e1c757403b380"
   },
   "calibration": {
-    "collected_at": null,
-    "commit": null,
+    "collected_at": "2026-12-08",
+    "commit": "2daedee686724231872b8d8dec6246b6aef82573",
+    "k": 1.5,
     "method": "max over scenarios of k * p95(relative spread of final ratio across N pinned-runner runs at one commit)",
     "method_version": 1,
-    "runner_runs": 0
+    "note": "Five pinned-runner shadow runs of one commit (attempts 1-5, all success), parsed from the per-scenario `current_ratio` lines of each run log. Attempt 5 ran on a different runner allocation and is the maximum-deviation run on every scenario (systematically 14-27% above the attempt 1-4 median). It is retained, not discarded as an outlier: real pull requests meet the same runner population again, and the max-based p95 below already covers it. The calibrated line is dominated by parse_holdout_ndjson, whose ~0.26 cost ratio makes process-startup jitter the largest noise source. tolerance_hint = round(k * max over scenarios of p95(upward deviation), 4).",
+    "p95_rule": "nearest-rank over the five per-run deviations; with n=5 the 95th percentile is the maximum",
+    "per_scenario": {
+      "parse_holdout_anchors": {
+        "final_ratios": [
+          6.283298456691293,
+          5.968547519579579,
+          6.27815092385408,
+          6.4521881486276085,
+          7.714267203726629
+        ],
+        "max_upward_deviation": 0.22774164825983234,
+        "median": 6.283298456691293,
+        "relative_range": 0.27783491364921153
+      },
+      "parse_holdout_block_style": {
+        "final_ratios": [
+          3.634913076914925,
+          3.4990396582597127,
+          3.647790635923281,
+          3.743051769334944,
+          4.4288099362441
+        ],
+        "max_upward_deviation": 0.21410749088211806,
+        "median": 3.647790635923281,
+        "relative_range": 0.25488586675672964
+      },
+      "parse_holdout_comments": {
+        "final_ratios": [
+          45.511586120945346,
+          47.14060581791098,
+          45.40947741284645,
+          47.38467600147009,
+          57.790566559132905
+        ],
+        "max_upward_deviation": 0.22591904699653845,
+        "median": 47.14060581791098,
+        "relative_range": 0.2626417062629748
+      },
+      "parse_holdout_json": {
+        "final_ratios": [
+          0.5141486629343228,
+          0.467574491863759,
+          0.5173475888307045,
+          0.5551698956443493,
+          0.6188890665935727
+        ],
+        "max_upward_deviation": 0.19627322124448196,
+        "median": 0.5173475888307045,
+        "relative_range": 0.2924814534688582
+      },
+      "parse_holdout_json5": {
+        "final_ratios": [
+          1.1715119396576221,
+          1.1601568242014386,
+          1.1710273737365218,
+          1.2371018043886806,
+          1.4559395711475838
+        ],
+        "max_upward_deviation": 0.24278679701129335,
+        "median": 1.1715119396576221,
+        "relative_range": 0.25247949844419726
+      },
+      "parse_holdout_large": {
+        "final_ratios": [
+          44.79778266033758,
+          44.2852994303838,
+          44.811227894510566,
+          46.12154642865575,
+          56.74144869664706
+        ],
+        "max_upward_deviation": 0.26623284749574927,
+        "median": 44.811227894510566,
+        "relative_range": 0.27796938070043725
+      },
+      "parse_holdout_ndjson": {
+        "final_ratios": [
+          0.26019579501632134,
+          0.2877198346593267,
+          0.2610336915491059,
+          0.23542223660215322,
+          0.3885805183054161
+        ],
+        "max_upward_deviation": 0.4886220855223051,
+        "median": 0.2610336915491059,
+        "relative_range": 0.5867376000176231
+      },
+      "parse_holdout_toml": {
+        "final_ratios": [
+          23.543340618057275,
+          22.138606296512428,
+          23.503623083162584,
+          24.675513095133017,
+          26.80322597849913
+        ],
+        "max_upward_deviation": 0.13846316091360397,
+        "median": 23.543340618057275,
+        "relative_range": 0.19812904878966195
+      }
+    },
+    "runner_runs": 5,
+    "spread_definition": "for run i, the final ratio's signed upward relative deviation from the median of the five runs: (r_i - median) / median; the gate only fails upward (slower), so the p95 is taken over the upward deviations. relative_range = (max - min) / median is recorded per scenario for audit."
   },
   "commit": "99b3b31ceb79b086a6b46ef5a99a732f4f82b3d1",
   "control_scenario": "pace_sha256",
@@ -40,7 +142,7 @@
       "sha256": "d3f7281e2d294465ba929df472553546f0012b9824d4f146418364cff37d8168"
     }
   },
-  "enforcement": "shadow",
+  "enforcement": "enforce",
   "generated_by": {
     "environment": "Windows 11 (AMD64)",
     "note": "Written by `scripts/runtime_evidence_gate.py --update`; no value in this file is transcribed. The ratio definition, the sample budget and the calibration method are in docs/dev/perf-runtime-evidence.md.",
@@ -1189,6 +1291,6 @@
     }
   ],
   "schema_version": 1,
-  "tolerance_hint": null,
+  "tolerance_hint": 0.7329,
   "toolchain": "rustc 1.97.1 (8bab26f4f 2026-07-14)"
 }
