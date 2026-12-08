@@ -29,7 +29,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unshared graphs are identical in both modes. A cycle is refused with `YamlMaxDepthError` in both
   modes, at the depth guard by default and at the exact re-entry point under the flag; the load side
   is untouched, so re-reading an anchored document still yields fresh objects. The `.pyi` was
-  regenerated for the new parameter.
+  regenerated for the new parameter. safe_dump_small's Ir floor is re-pinned to the enforced-image
+  measurement (+0.55%) with maintainer approval, as the opt-in parameter's inherent API cost.
 
 - **Alias nodes now carry metadata, including the byte span of their `*name` token** —
   `CustomNode::Alias` was the only variant without `NodeMeta`, so an alias had no
