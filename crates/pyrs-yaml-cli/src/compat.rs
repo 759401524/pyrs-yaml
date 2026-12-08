@@ -774,6 +774,42 @@ mod tests {
     }
 
     #[test]
+    fn native_commands_matches_the_clap_command_tree_exactly() {
+        // NATIVE_COMMANDS decides, from the argv's first word, whether control
+        // goes to clap or to the jq/yq translator. The clap command tree is what
+        // clap actually accepts, so the two must name the same set: a verb added
+        // to `Command` but missed here would be handed to the translator as an
+        // expression - a silent drift every other gate stays green through.
+        // Derived from clap's runtime API, never a fourth hand-copied list.
+        let cmd = <crate::Cli as clap::CommandFactory>::command();
+        let derived: Vec<&str> = cmd
+            .get_subcommands()
+            .map(|sub| sub.get_name())
+            .filter(|name| *name != "help" && *name != "version")
+            .collect();
+        let listed: Vec<&str> = NATIVE_COMMANDS.to_vec();
+        let untranslated: Vec<&str> = derived
+            .iter()
+            .filter(|name| !listed.contains(name))
+            .copied()
+            .collect();
+        let unreachable: Vec<&str> = listed
+            .iter()
+            .filter(|name| !derived.contains(name))
+            .copied()
+            .collect();
+        assert!(
+            untranslated.is_empty() && unreachable.is_empty(),
+            "NATIVE_COMMANDS in crates/pyrs-yaml-cli/src/compat.rs has drifted from \
+             the clap command tree (crates/pyrs-yaml-cli/src/lib.rs `pub enum Command`):\n\
+             accepted by clap but absent from NATIVE_COMMANDS - the jq/yq shell would \
+             translate it as an expression; add it to compat.rs: {untranslated:?}\n\
+             listed in NATIVE_COMMANDS but no clap subcommand answers it - drop the \
+             entry or add the verb in lib.rs: {unreachable:?}"
+        );
+    }
+
+    #[test]
     fn help_and_version_reach_clap_unchanged() {
         for arg in ["--help", "-h", "--version", "-V"] {
             let argv = os(&["pyq", arg]);

@@ -17,6 +17,14 @@ status: new
 
 #### 변경
 
+- **jq/yq 호환 셸의 네이티브 명령 목록을 clap 명령 트리에 테스트로 고정** —— `compat.rs`의
+  `NATIVE_COMMANDS`는 argv의 첫 단어가 pyq 자체 문법인지 jq/yq 표현식인지 판단하지만, 이를 clap
+  `Command` enum과 묶는 테스트가 없었습니다. `lib.rs`에만 새 동사를 추가하면 셸이 그것을 표현식으로
+  조용히 번역하고 모든 게이트는 계속 초록색으로 남습니다. 새 crate 테스트는 clap의 런타임 API에서
+  서브커맨드 집합을 도출하고(네 번째 손으로 복사한 목록은 절대 만들지 않음) 전체 동치를 단언하며,
+  실패 메시지에서 어긋난 쪽의 이름을 밝힙니다. cli-parity prek 훅의 대상 파일에도 `compat.rs`를
+  추가했습니다.
+
 - **CLI parity 게이트가 두 명령면을 하나로 묶고, 발견한 두 건의 문서 어긋남을 수정** —
   `scripts/check_cli_parity.py`는 Python CLI의 동사를 `app.py`에서 측정하고(cli extra가
   설치되어 있으면 등록된 cyclopts `App`과도 교차 검증), pyq의 동사를 `lib.rs`의 clap

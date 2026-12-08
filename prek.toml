@@ -183,14 +183,16 @@ priority = "checks"
 # binary run - and holds them to three declared sets: SHARED (both must register),
 # PYTHON_ONLY and RUST_ONLY (each checked in both directions, so a whitelist lie is a
 # finding too). A side it cannot measure is exit 2, never a pass. The hook fires on both
-# CLI sources plus the gate itself, so either surface moving alone reddens it.
+# CLI sources, the jq/yq shell's NATIVE_COMMANDS list (`compat.rs` - its parity with the
+# clap tree is pinned by a crate test, though this gate itself does not parse it) plus
+# the gate itself, so any verb-surface file moving alone reddens it.
 [[repos.hooks]]
 id = "cli-parity"
 name = "shared CLI verbs stay aligned across pyrs-yaml and pyq"
 language = "system"
 entry = "python scripts/check_cli_parity.py"
 pass_filenames = false
-files = "^(python/pyrs_yaml/cli/app\\.py|crates/pyrs-yaml-cli/src/lib\\.rs|pyproject\\.toml|scripts/check_cli_parity\\.py|prek\\.toml)$"
+files = "^(python/pyrs_yaml/cli/app\\.py|crates/pyrs-yaml-cli/src/lib\\.rs|crates/pyrs-yaml-cli/src/compat\\.rs|pyproject\\.toml|scripts/check_cli_parity\\.py|prek\\.toml)$"
 priority = "checks"
 
 [[repos.hooks]]
