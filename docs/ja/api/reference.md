@@ -152,10 +152,14 @@ safe_loads(yaml: str, schema: str | dict = "core", max_depth: int = 1000, allow_
 Python オブジェクトを YAML にシリアライズします。
 
 ```python
-safe_dump(data: dict[str, Any] | list[Any] | ndarray) -> str
+safe_dump(data: dict[str, Any] | list[Any] | ndarray, share_aliases: bool = False) -> str
 ```
 
 **以下と同等:** PyYAML の `yaml.safe_dump()`
+**`share_aliases`：** `True` のとき、オブジェクトグラフから複数回到達される dict/list/tuple は
+最初の書き出しで `&id001` を、以降の参照で `*id001` を受けます。既定（`False`）は部分木を二度
+綴り、追加の代償はありません。両モードとも環を `YamlMaxDepthError` で拒否します。完全な意味論は
+シリアライゼーションガイドを参照してください。
 
 **サポートされる入力型:** `dict`, `list`, `str`, `int`, `float`, `bool`, `None`, および **`numpy.ndarray`** (すべての次元と数値 dtype: `int8/16/32/64`, `uint8/16/32/64`, `float32/64`, `complex64/128`, `bool`)
 
@@ -174,7 +178,7 @@ safe_dumps(data: dict[str, Any] | list[Any] | ndarray) -> str
 Python dict を YAML 文字列に変換します。dict の値として `numpy.ndarray` も受け付けます。
 
 ```python
-from_dict(data: dict[str, Any]) -> str
+from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
 ### `from_json()`
@@ -190,7 +194,7 @@ from_json(json_str: str) -> str
 Python オブジェクトを YAML にシリアライズしてファイルに書き込みます。`dict`, `list`, または `numpy.ndarray` を受け付けます。
 
 ```python
-dump_file(data: Any, path: str) -> None
+dump_file(data: Any, path: str, share_aliases: bool = False) -> None
 ```
 
 ## :material-pillar: Pydantic 統合

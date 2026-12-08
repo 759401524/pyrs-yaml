@@ -147,10 +147,14 @@ safe_loads(yaml: str, schema: str | dict = "core", max_depth: int = 1000, allow_
 Serialize a Python object to YAML.
 
 ```python
-safe_dump(data: dict[str, Any] | list[Any] | ndarray) -> str
+safe_dump(data: dict[str, Any] | list[Any] | ndarray, share_aliases: bool = False) -> str
 ```
 
 **Equivalent to:** `yaml.safe_dump()` in PyYAML
+**`share_aliases`:** with `True`, a dict/list/tuple the object graph reaches more than once is
+emitted as `&id001` at its first appearance and `*id001` afterwards; the default (`False`) spells
+the duplicated subtree and costs nothing extra. Both modes refuse a cycle with `YamlMaxDepthError`.
+See the serialization guide for the full semantics.
 
 **Supported input types:** `dict`, `list`, `str`, `int`, `float`, `bool`, `None`, and **`numpy.ndarray`** (all dimensions and numeric dtypes: `int8/16/32/64`, `uint8/16/32/64`, `float32/64`, `complex64/128`, `bool`)
 
@@ -163,7 +167,7 @@ Alias: `safe_dumps()` — identical to `safe_dump()`.
 Convert a Python dict to YAML string. Also accepts `numpy.ndarray` as a value inside the dict.
 
 ```python
-from_dict(data: dict[str, Any]) -> str
+from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
 #### `from_json()`
@@ -179,7 +183,7 @@ from_json(json_str: str) -> str
 Serialize a Python object to YAML and write to file. Accepts `dict`, `list`, or `numpy.ndarray`.
 
 ```python
-dump_file(data: Any, path: str) -> None
+dump_file(data: Any, path: str, share_aliases: bool = False) -> None
 ```
 
 ### :material-pillar: Pydantic Integration

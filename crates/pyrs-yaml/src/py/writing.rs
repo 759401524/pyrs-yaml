@@ -138,8 +138,17 @@ pub(crate) fn dump_iterable(
                 // Each document gets a fresh direct writer, so the anchor
                 // identity table is per-document by construction: a YAML
                 // anchor names a node inside one document, and ids re-scan
-                // from id001 in every document of the stream.
-                crate::py::direct_dump::direct_dump_into(py, &item, options.sort_keys, &mut buf)?;
+                // from id001 in every document of the stream. The stream
+                // surface does not expose `share_aliases` yet, so shared
+                // containers are spelled twice here; `safe_dump`'s opt-in is
+                // the only route that anchors them.
+                crate::py::direct_dump::direct_dump_into(
+                    py,
+                    &item,
+                    options.sort_keys,
+                    false,
+                    &mut buf,
+                )?;
             }
             Ok(())
         })();

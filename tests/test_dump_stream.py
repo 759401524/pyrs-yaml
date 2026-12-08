@@ -15,22 +15,21 @@ def test_dump_stream_single_matches_safe_dump():
     assert buf.getvalue() == pyrs_yaml.safe_dump({"a": 1})
 
 
-def test_dump_stream_anchors_do_not_cross_documents():
-    # A YAML anchor names a node inside one document: each document of a
-    # stream re-scans its own graph and numbers its anchors from id001.
+def test_dump_stream_spells_shared_containers_twice():
+    # The identity table is a `safe_dump` opt-in and the stream surface does
+    # not expose it: shared containers keep the duplicated spelling here, and
+    # the stream stays byte-identical to its historical output.
     shared = {"k": 1}
     graph = {"a": shared, "c": shared}
     buf = io.StringIO()
     pyrs_yaml.YAML().dump_stream(buf, [graph, graph])
-    assert buf.getvalue() == ("a: &id001\n  k: 1\nc: *id001\n---\na: &id001\n  k: 1\nc: *id001\n")
+    assert buf.getvalue() == ("a:\n  k: 1\nc:\n  k: 1\n---\na:\n  k: 1\nc:\n  k: 1\n")
 
 
-def test_dump_stream_matches_safe_dump_for_shared_graphs():
-    # The mirror pair stays a mirror pair now that shared containers carry
-    # anchors; a shape only one of them had would show up as a route
-    # disagreement in the parity file.
-    shared = [1, 2]
-    graph = {"a": shared, "c": shared}
+def test_dump_stream_matches_safe_dump_for_unshared_graphs():
+    # The mirror pair stays a mirror pair on every graph the parity table
+    # covers (no shared containers): both routes spell the same bytes.
+    graph = {"a": [1, 2], "c": [1, 2]}
     buf = io.StringIO()
     pyrs_yaml.YAML().dump_stream(buf, [graph])
     assert buf.getvalue() == pyrs_yaml.safe_dump(graph)

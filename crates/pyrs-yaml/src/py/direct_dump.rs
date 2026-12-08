@@ -15,18 +15,24 @@
 //! (`write_plain_scalar`, `write_mapping_pair`, `write_sequence_item`,
 //! `write_double_quoted_scalar`) restricted to nodes reachable from Python
 //! objects (plain scalars, nulls, block mappings/sequences; no comments, tags
-//! or flow style). What the node model spells from the tree and this writer
-//! spells from Python objects now agree on **shared containers** too: a
-//! dict/list/tuple the graph reaches more than once is emitted as `&id001` at
-//! its first appearance and `*id001` afterwards, the shape PyYAML and ruamel
-//! produce for the same graph (ruling D4). Scalars never enter the identity
-//! table — Python interns small ints and short strings, whose `id()` equality
-//! is not the user's sharing — and an acyclic, unshared graph therefore emits
-//! byte-for-byte what this writer emitted before. A cycle (a container
-//! reachable from itself) is refused at the point of re-entry with the same
-//! `YamlMaxDepthError` the depth guard raises (ruling D5): the load side
-//! projects aliases to fresh objects, so a recursive alias would re-read as a
-//! `None` placeholder — data distortion.
+//! or flow style). Shared containers are opt-in (ruling D4-b): with
+//! `share_aliases = true`, a dict/list/tuple the graph reaches more than once
+//! is emitted as `&id001` at its first appearance and `*id001` afterwards —
+//! the shape PyYAML and ruamel produce for the same graph. The default path
+//! emits the duplicated subtree, byte-for-byte what this writer always
+//! emitted, and costs nothing for it: the identity pre-scan does not run, the
+//! table fields stay `None`, and every identity question is one `is_none`
+//! branch (the Ir defence that the enforcing image priced and accepted).
+//! Scalars never enter the identity table — Python interns small ints and
+//! short strings, whose `id()` equality is not the user's sharing.
+//!
+//! Both modes refuse a cycle (ruling D5), at different points, with the same
+//! `YamlMaxDepthError`: the default mode walks to the depth guard as it
+//! always did; the opt-in mode detects the re-entry in the identity table's
+//! in-progress set at the exact point the shared container is reached again —
+//! because there, a recursive alias would be *emitted* and the load side
+//! would read it back as a `None` placeholder (data distortion). The load
+//! side is untouched in both modes: each expansion is a fresh object.
 //!
 //! A complex `? ` key is the one shape this writer
 //! does not spell at all: the loader projects a YAML sequence key to a Python
@@ -192,21 +198,18 @@ fn key_is_complex(obj: &Bound<'_, PyAny>) -> bool {
     obj.cast::<PyDict>().is_ok() || obj.cast::<PyList>().is_ok() || obj.cast::<PyTuple>().is_ok()
 }
 
-/// Serialize a Python object to a YAML string (one document, no `---`).
-pub(crate) fn direct_dump(py: Python, obj: &Py<PyAny>) -> PyResult<String> {
-    direct_dump_with_options(py, obj, false)
-}
-
-/// Serialize a Python object to a YAML string, optionally sorting mapping keys.
+/// Serialize a Python object to a YAML string, optionally sorting mapping keys
+/// and optionally keeping the identity of genuinely shared containers.
 /// Key sorting mirrors the core serializer's block-mapping sort (byte order on
 /// the raw scalar value); compact `- key: value` items are never sorted.
 pub(crate) fn direct_dump_with_options(
     py: Python,
     obj: &Py<PyAny>,
     sort_keys: bool,
+    share_aliases: bool,
 ) -> PyResult<String> {
     let mut output = String::new();
-    direct_dump_into(py, obj.bind(py), sort_keys, &mut output)?;
+    direct_dump_into(py, obj.bind(py), sort_keys, share_aliases, &mut output)?;
     Ok(output)
 }
 
@@ -217,15 +220,21 @@ pub(crate) fn direct_dump_into(
     py: Python,
     obj: &Bound<'_, PyAny>,
     sort_keys: bool,
+    share_aliases: bool,
     output: &mut String,
 ) -> PyResult<()> {
     // One identity table per document, not per stream: a YAML anchor names a
     // node inside one document, and `dump_iterable` calls this once per
     // document, so each document scans and numbers its own graph from id001.
-    // The scan itself allocates nothing for the common shape: `None` here is
-    // "no sharing found", and every identity question downstream is one
+    // The scan runs only when the caller asked for shared-object fidelity;
+    // the default path never allocates for identity at all — `None` here is
+    // "sharing not requested", and every identity question downstream is one
     // `Option::is_none` branch (the Ir defence).
-    let shared = scan_shared_containers(obj);
+    let shared = if share_aliases {
+        scan_shared_containers(obj)
+    } else {
+        None
+    };
     let mut w = DirectWriter {
         output: std::mem::take(output),
         indent_cache: vec![String::new()],

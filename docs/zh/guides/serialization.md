@@ -55,6 +55,34 @@ yaml_str = pyrs_yaml.safe_dump({"database": {"host": "localhost", "port": 5432}}
 yaml_str = pyrs_yaml.safe_dumps({"key": "value"})
 ```
 
+#### 共享容器：`share_aliases`
+
+```python title="保留共享对象的身份"
+shared = {"host": "localhost", "port": 5432}
+config = {"primary": shared, "fallback": shared}
+
+# 默认：共享子树被写两遍（历史字节形态）。
+text = pyrs_yaml.safe_dump(config)
+
+# opt-in：首次写出携带 &id001，之后的引用写作 *id001 ——
+# 与 PyYAML、ruamel 对同一对象图的输出形态一致。
+text = pyrs_yaml.safe_dump(config, share_aliases=True)
+# primary: &id001
+#   host: localhost
+#   port: 5432
+# fallback: *id001
+```
+
+`share_aliases` 默认为 `False`，保持 `safe_dump` 一贯的逐字节输出且不付出额外代价：不含
+共享容器的文档完全不运行身份扫描。两种模式下标量都不携带锚——Python 会驻留小整数与短
+字符串，它们的同一性不是用户的共享。
+
+两种模式都以 `YamlMaxDepthError` 拒绝环引用（容器从自身可达），但触发点不同：默认模式
+走满深度守卫；opt-in 模式在精确的重入点拒绝，因为发射出的递归别名会被读回为 `None`
+占位。两种模式下 load 侧都不变——每次展开都是全新对象，相等但不相同——因此 dump 侧的
+保真不产生 load 侧义务。当对象图真正共享容器且希望读方看到该形状时开启此标志；当与
+旧版本的字节稳定性更重要时保持关闭。
+
 ### 将 Python 对象转换为 YAML
 
 #### from_dict()

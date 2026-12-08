@@ -53,6 +53,37 @@ yaml_str = pyrs_yaml.safe_dump({"database": {"host": "localhost", "port": 5432}}
 yaml_str = pyrs_yaml.safe_dumps({"key": "value"})
 ```
 
+#### 공유 컨테이너: `share_aliases`
+
+```python title="공유 객체의 정체성 유지"
+shared = {"host": "localhost", "port": 5432}
+config = {"primary": shared, "fallback": shared}
+
+# 기본값: 공유된 하위 트리가 두 번 기록됩니다(역사적 바이트 형태).
+text = pyrs_yaml.safe_dump(config)
+
+# 옵트인: 첫 출력이 &id001을 가지며, 이후 참조는 *id001 —
+# PyYAML과 ruamel이 같은 그래프에 대해 출력하는 형태와 일치합니다.
+text = pyrs_yaml.safe_dump(config, share_aliases=True)
+# primary: &id001
+#   host: localhost
+#   port: 5432
+# fallback: *id001
+```
+
+`share_aliases`의 기본값은 `False`이며, `safe_dump`의 기존 출력을 바이트 단위로 유지하고
+추가 대가도 없습니다: 공유 컨테이너가 없는 문서는 동일성 스캔을 전혀 실행하지 않습니다.
+두 모드 모두에서 스칼라는 앵커를 갖지 않습니다 — Python은 작은 정수와 짧은 문자열을 인턴하므로
+그 동일성은 사용자의 공유가 아닙니다.
+
+두 모드 모두 순환(자기 자신으로부터 도달 가능한 컨테이너)을 `YamlMaxDepthError`로 거부하지만,
+발화 지점이 다릅니다: 기본 모드는 깊이 가드까지 진행하고, 옵트인 모드는 정확한 재진입 지점에서
+거부합니다 — 출력된 재귀 별칭은 `None` 플레이스홀더로 읽혀지기 때문입니다. 두 모드에서 load 측은
+변하지 않습니다 — 각 확장은 새 객체이며, 같지만 동일하지 않습니다 — 따라서 dump 측의 충실성이
+load 측의 의무를 만들지 않습니다. 객체 그래프가 실제로 컨테이너를 공유하고 그 형태를 읽는
+사람에게 보여주길 원할 때 플래그를 켜십시오. 이전 릴리스와의 바이트 단위 안정성이 더 중요하면
+끄신 채로 두십시오.
+
 ## Python 객체를 YAML로 변환
 
 ### `from_dict()`

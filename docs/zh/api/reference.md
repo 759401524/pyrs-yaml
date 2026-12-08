@@ -157,10 +157,13 @@ safe_loads(yaml: str, schema: str | dict = "core", max_depth: int = 1000, allow_
 将 Python 对象序列化为 YAML。
 
 ```python
-safe_dump(data: dict[str, Any] | list[Any] | ndarray) -> str
+safe_dump(data: dict[str, Any] | list[Any] | ndarray, share_aliases: bool = False) -> str
 ```
 
 **等价于:** PyYAML 的 `yaml.safe_dump()`
+**`share_aliases`：** 取 `True` 时，对象图多次到达的 dict/list/tuple 在首次写出时携带
+`&id001`，之后的引用写作 `*id001`；默认（`False`）拼写重复子树且无额外代价。两种模式都以
+`YamlMaxDepthError` 拒绝环引用。完整语义见序列化指南。
 
 **支持的输入类型:** `dict`, `list`, `str`, `int`, `float`, `bool`, `None`，以及 **`numpy.ndarray`**（所有维度和数值 dtype：`int8/16/32/64`, `uint8/16/32/64`, `float32/64`, `complex64/128`, `bool`）
 
@@ -179,7 +182,7 @@ safe_dumps(data: dict[str, Any] | list[Any] | ndarray) -> str
 将 Python dict 转换为 YAML 字符串。dict 的值中可以包含 `numpy.ndarray`。
 
 ```python
-from_dict(data: dict[str, Any]) -> str
+from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
 ### `from_json()`
@@ -195,7 +198,7 @@ from_json(json_str: str) -> str
 将 Python 对象序列化为 YAML 并写入文件。接受 `dict`、`list` 或 `numpy.ndarray`。
 
 ```python
-dump_file(data: Any, path: str) -> None
+dump_file(data: Any, path: str, share_aliases: bool = False) -> None
 ```
 
 ## :material-pillar: Pydantic 集成

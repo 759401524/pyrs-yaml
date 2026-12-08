@@ -110,11 +110,12 @@ STYLE_PRESERVATION = [
     # settles on, not what the author typed, because this table's first run caught the
     # guess and the data is identical either way.
     ("folded block survives", "a: >\n  f1 f2\n", {"a": "f1 f2\n"}),
-    # The direct writer anchors a *genuinely shared* container (`&id001`/`*id001`), but this
-    # row's object holds two separate equal ints — nothing shares an id, so no anchor exists
-    # and the duplicated sequence stands. A genuinely shared graph is pinned by
-    # `test_the_direct_writer_anchors_a_shared_container_and_the_node_route_settles_on_it`
-    # below, which also records why that graph cannot join `PARITY_TABLE`.
+    # The direct writer keeps the identity of a *genuinely shared* container only behind
+    # `safe_dump`'s `share_aliases=True` opt-in, and this row's object holds two separate
+    # equal ints — nothing shares an id, so no anchor exists and the duplicated sequence
+    # stands in every mode. The shared graph is pinned by
+    # `test_the_direct_writer_anchors_a_shared_container_when_asked_...` below, which also
+    # records why that graph cannot join `PARITY_TABLE`.
     ("anchor and alias survive", "- &x 1\n- *x\n", [1, 1]),
     ("tag survives", "a: !custom 1\n", {"a": 1}),
     ("tilde null keeps its spelling", "a: ~\n", {"a": None}),
@@ -171,18 +172,19 @@ def test_style_preservation_diverges_on_purpose(text, obj):
     assert pyrs_yaml.safe_load(pyrs_yaml.safe_dump(obj)) == obj
 
 
-def test_the_direct_writer_anchors_a_shared_container_and_the_node_route_settles_on_it():
-    """Shared-object fidelity: the one graph that cannot sit in `PARITY_TABLE`.
+def test_the_direct_writer_anchors_a_shared_container_when_asked_and_the_node_route_settles_on_it():
+    """Shared-object fidelity is opt-in; the node route settles on its output.
 
-    A shared Python graph emits `&id001`/`*id001` — the shape PyYAML and ruamel emit for the
-    same graph — and the node route re-emits that text byte-for-byte. The row cannot join
-    `PARITY_TABLE` because its fourth test (`test_dumping_through_the_other_route_is_a_fixed_point`)
-    reads the document back, and the load side is a decided design that hands back fresh
-    objects (`tests/test_direct_load.py`): a shared graph's fixed point is therefore the
-    duplicated spelling, asserted here instead of being passed over in silence.
+    `safe_dump(graph, share_aliases=True)` emits `&id001`/`*id001` — the shape PyYAML and
+    ruamel emit for the same graph — and the node route re-emits that text byte-for-byte.
+    The default emits the duplicated subtree (pinned in `test_safe_dump.py`), so this is the
+    one graph whose two modes differ, and the reason it cannot join `PARITY_TABLE`: the
+    fixed-point test reads the document back, and the load side is a decided design that
+    hands back fresh objects (`tests/test_direct_load.py`) — the shared graph's fixed point
+    is the duplicated spelling, asserted here instead of being passed over in silence.
     """
     shared = {"b": 1}
-    text = pyrs_yaml.safe_dump({"a": shared, "c": shared})
+    text = pyrs_yaml.safe_dump({"a": shared, "c": shared}, share_aliases=True)
     assert text == "a: &id001\n  b: 1\nc: *id001\n"
     assert pyrs_yaml.parse(text).to_yaml() == text
     # The load-side fixed point: fresh objects, so the duplicated spelling.
