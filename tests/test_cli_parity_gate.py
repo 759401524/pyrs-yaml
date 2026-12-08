@@ -176,6 +176,73 @@ def test_a_bare_app_command_decorator_is_derived():
     assert MODULE.python_verbs_from_source(source) == frozenset({"sort-keys"})
 
 
+# ── the static-vs-live cross-check ────────────────────────────────────────────────
+
+
+class _FakeApp:
+    """A stand-in cyclopts App: only the `_commands` table matters to the derivation."""
+
+    def __init__(self, names):
+        self._commands = {name: object() for name in names}
+
+
+class _FakeModule:
+    """The `pyrs_yaml.cli` module as the derivation sees it: a package attribute `app`."""
+
+    def __init__(self, app):
+        self.app = app
+
+
+def _install_fake_live_channel(monkeypatch, names):
+    """Route the live derivation to a fake App, so the branch is testable without cyclopts.
+
+    The real channel is exercised every time the live gate runs in the dev venv; here the
+    fake keeps the falsification runnable on matrix legs that do not install the cli extra
+    (the same reason `tests/test_cli_binding_parity.py` skips its fixture).
+    """
+    fake_app = _FakeApp(names)
+    monkeypatch.setattr(MODULE.importlib.util, "find_spec", lambda _name: object())
+    monkeypatch.setattr(MODULE.importlib, "import_module", lambda _name: _FakeModule(fake_app))
+    return fake_app
+
+
+def _static_repo_verbs():
+    source = (REPO_ROOT / "python" / "pyrs_yaml" / "cli" / "app.py").read_text(encoding="utf-8")
+    return MODULE.python_verbs_from_source(source)
+
+
+def test_the_registered_app_disagreeing_with_app_py_is_caught(monkeypatch):
+    """QA's construction: a `@app.command` line in app.py that cyclopts never registered.
+
+    The cross-check runs only on the default root - a synthetic `--root` tree is not the
+    tree the installed package was built from - so this drives `main()` over the real
+    repository with the live channel faked to a registry holding one ghost verb plus the
+    pseudo-commands the real App carries and the derivation must filter out.
+    """
+    static = _static_repo_verbs()
+    assert static, "this test's premise changed: the real app.py no longer parses"
+    _install_fake_live_channel(monkeypatch, sorted(static | {"ghost", "--help"}))
+    recorded = io.StringIO()
+    with contextlib.redirect_stderr(recorded):
+        code = MODULE.main([])
+    assert code == 1, recorded.getvalue()
+    message = recorded.getvalue()
+    assert "app.py decorators and the registered cyclopts App disagree" in message, message
+    assert "ghost" in message, message
+    assert "--help" not in message.split("live=")[1], "pseudo-commands must be filtered out"
+
+
+def test_the_registered_app_agreeing_with_app_py_passes(monkeypatch):
+    """The positive half of the branch: static and live agreeing reads as a pass."""
+    static = _static_repo_verbs()
+    _install_fake_live_channel(monkeypatch, sorted(static))
+    recorded = io.StringIO()
+    with contextlib.redirect_stdout(recorded):
+        code = MODULE.main([])
+    assert code == 0, recorded.getvalue()
+    assert "OK: 13 shared verbs aligned" in recorded.getvalue(), recorded.getvalue()
+
+
 # ── the shapes that are refusals, never passes ────────────────────────────────────
 
 

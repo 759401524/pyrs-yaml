@@ -31,7 +31,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `pyrs-yaml validate --schema`), and its Scope table credited the Python CLI with `append`
   and `insert`, which only pyq implements; both READMEs were missing six conversion verbs and
   `completion` from their command lists. Both guides gained a "Differences from the other
-  CLI" section covering argument order, one-sided flags and path syntax.
+  CLI" section covering argument order, one-sided flags and path syntax. The gate's
+  static-versus-live cross-check - app.py's decorators against the registered cyclopts App -
+  now carries its own falsification tests.
 
 - **The runtime-evidence gate refuses incomplete bootstrap subsets instead of crashing** —
   `--bootstrap --update --only <scenario>` used to die with a traceback (`ValueError: median of

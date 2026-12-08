@@ -29,8 +29,9 @@ status: new
   있었으며(JSON Schema 검증은 `pyrs-yaml validate --schema`), 지원 범위 표에서는
   pyq만 구현하는 `append`와 `insert`를 Python CLI 열에 표기했습니다. 두 README의
   명령 목록에는 변환 동사 6개와 `completion`이 빠져 있었습니다. 두 가이드에는
-  "다른 CLI와의 차이" 절을 추가해 인수 순서, 한쪽에만 있는 플래그, 경로 구문을
-  설명합니다.
+  "다른 CLI와의 차이" 절을 추가해 인수 순서, 한쪽에만 있는 플래그, 경로 구문을 설명합니다.
+  게이트의 정적-라이브 교차 검증(app.py 데코레이터와 등록된 cyclopts App 대조)에도 이제 전용
+  반증 테스트가 있습니다.
 
 - **런타임 증거 게이트가 불완전한 bootstrap 부분 집합을 충돌 대신 거부하도록 변경** —
   `--bootstrap --update --only <시나리오>`는 `--only`로 선택되지 않은 시나리오가 bootstrap

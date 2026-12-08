@@ -29,7 +29,8 @@ status: new
   `pyq validate --schema`（JSON Schema 校验是 `pyrs-yaml validate --schema`），
   其能力范围表把只有 pyq 实现的 `append` 与 `insert` 记在了 Python CLI 名下；
   两份 README 的命令清单漏了 6 个转换动词与 `completion`。两份指南各新增
-  “与另一个 CLI 的差异”小节，覆盖参数顺序、单侧旗标与路径语法。
+  “与另一个 CLI 的差异”小节，覆盖参数顺序、单侧旗标与路径语法。门禁的静态与 live 交叉核对——
+  app.py 装饰器对已注册的 cyclopts `App`——现在也有了自己的反证测试。
 
 - **运行时证据门禁对不完整的 bootstrap 子集改为拒绝，而非崩溃** ——
   `--bootstrap --update --only <场景>` 此前会在测量之后因未选中场景在空壳基线里留下的空
