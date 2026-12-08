@@ -24,7 +24,12 @@ class TestAliasParity:
     def test_map_anchor_referenced_twice_gets_independent_copies(self):
         d = pyrs_yaml.safe_load("base: &b {k: 1}\none: *b\ntwo: *b\n")
         assert d == {"base": {"k": 1}, "one": {"k": 1}, "two": {"k": 1}}
-        # Each expansion is a fresh object, never a shared reference.
+        # Each expansion is a fresh object, never a shared reference. This is
+        # the load half of a decided asymmetry: `safe_dump(..., share_aliases=True)`
+        # anchors a genuinely shared Python graph as `&id001`/`*id001`
+        # (tests/test_safe_dump.py), but dump-side fidelity creates no
+        # load-side obligation — re-reading an anchored document still yields
+        # fresh objects, equal but not identical.
         assert d["base"] is not d["one"]
         assert d["one"] is not d["two"]
 

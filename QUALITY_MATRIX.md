@@ -22,7 +22,7 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,124 Rust `#[test]`, 2,340 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| unit / integration | 1,124 Rust `#[test]`, 2,354 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
 | fuzz | 9 targets, 356 seeds of which 233 are `former-crash-*`, thinnest 7 (`parse_json`) / fullest 177 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
@@ -821,6 +821,23 @@ readers exit rather than reporting a number if the fixture stops parsing, and th
 proved live rather than assumed: with one arm fed a deliberately unparseable document the
 binary printed `from_json_medium iteration 0: YAML parse error: expected a JSON value at line 1
 column 4 - the fixture no longer reaches the path being measured` and exited 3.
+
+**A floor re-pinned by ruling, with the convergence rounds that earned it on the record.**
+`safe_dump` gained an opt-in shared-object fidelity flag (`share_aliases`, ruling D4-b), and the
+first enforcing-image reading of it moved `safe_dump_small` +29.28% and `safe_dump_medium`
++20.07% — the identity pre-scan was a second graph walk the default path did not need. Two
+measured rounds walked the default path down instead of widening the line: the table went lazy
+(+18.40% / +13.45%), the split went runtime-optional (+1.39% / +0.65%), and a const-generic
+split compiled the identity code out of the default instance entirely (+0.58% / +0.15%), with
+one bounded inlining round confirming the residual is code shape, not instructions (+0.55% /
++0.13%). The ruling then fixed the residual as the opt-in parameter's inherent API cost rather
+than waste inflation, and `safe_dump_small` re-pins to the enforcing-image measurement
+13,440,406<!-- ir-floor: safe_dump_small @ 20261129.29.1 --> (run 48089568216, three repeats agreeing to
+0.000%); `safe_dump_medium` held inside tolerance through all four rounds and its floor is
+untouched. The file's own rule — `generated_by` keys are exactly what `--update` writes, pinned
+by `test_ir_baseline_workflow.py` — is why the ruling's prose lives here and in the changelog
+instead of in the JSON; the first merge after this commit runs one `accept_drift`-less dispatch
+to prove the re-pinned floor matches the code it governs.
 
 ### 3. Root-cause depth
 

@@ -10,7 +10,7 @@ use crate::parser::EventSink;
 use crate::py::convert::{
     directive_to_emit, format_i18n_error, negotiate_schema, node_to_pyobject_simple, parse_schema,
 };
-use crate::py::direct_dump::direct_dump;
+use crate::py::direct_dump::direct_dump_with_options;
 use crate::py::document::{YamlDocument, parse_document, resolve_tags};
 use crate::py::parse_error_to_py_err;
 use crate::py::stream_events::stream_event_to_py_dict;
@@ -293,7 +293,7 @@ pub fn bench_to_python_value(
 #[doc(hidden)]
 pub fn bench_dump(value: &pyo3::Py<pyo3::PyAny>) -> Result<usize, pyo3::PyErr> {
     pyo3::Python::attach(|py| {
-        let text = direct_dump(py, value)?;
+        let text = direct_dump_with_options(py, value, false, false)?;
         // The whole buffer moved through `black_box` before its length is read, so the writes into it
         // are not observable only to the destructor that drops it.
         Ok(std::hint::black_box(text).len().min(1))
@@ -612,22 +612,29 @@ pub(crate) fn parse_stream(
 }
 
 #[pyfunction]
-#[pyo3(signature = (data: "dict[str, Any] | list[Any]") -> "str")]
+#[pyo3(signature = (data: "dict[str, Any] | list[Any]", share_aliases: "bool" = false) -> "str")]
 /// Serialize a Python dict/list to a YAML string.
 ///
 /// A tuple is read as a sequence, which is the shape the loader hands back for a YAML sequence
 /// key: `safe_dump(safe_load(text))` has to accept what `safe_load` produced.
-pub(crate) fn safe_dump(py: Python, data: Py<PyAny>) -> PyResult<String> {
-    direct_dump(py, &data)
+///
+/// With `share_aliases = true`, a dict/list/tuple the object graph reaches more than once is
+/// emitted as `&id001` at its first appearance and `*id001` afterwards — the shape PyYAML and
+/// ruamel emit for the same graph. The default (`False`) emits the duplicated subtree, exactly
+/// the historical bytes, at no extra cost. Both modes refuse a cycle with `YamlMaxDepthError`:
+/// the default at the depth guard, `share_aliases` at the exact re-entry point, because an
+/// emitted recursive alias would read back as a `None` placeholder.
+pub(crate) fn safe_dump(py: Python, data: Py<PyAny>, share_aliases: bool) -> PyResult<String> {
+    direct_dump_with_options(py, &data, false, share_aliases)
 }
 
 #[pyfunction]
-#[pyo3(signature = (data: "dict[str, Any] | list[Any]") -> "str")]
+#[pyo3(signature = (data: "dict[str, Any] | list[Any]", share_aliases: "bool" = false) -> "str")]
 /// Convert a Python dict/list to a YAML string (auto-selects block/flow style).
 ///
-/// A tuple is read as a sequence; see [`safe_dump`].
-pub(crate) fn from_dict(py: Python, data: Py<PyAny>) -> PyResult<String> {
-    direct_dump(py, &data)
+/// A tuple is read as a sequence; see [`safe_dump`] for `share_aliases`.
+pub(crate) fn from_dict(py: Python, data: Py<PyAny>, share_aliases: bool) -> PyResult<String> {
+    direct_dump_with_options(py, &data, false, share_aliases)
 }
 
 /// The YAML text form of a node, with the writer's refusal surfaced as the typed error the rest of
@@ -1031,10 +1038,18 @@ pub(crate) fn load_xml(py: Python, xml_str: &str, comments: bool, pi: bool) -> P
 }
 
 #[pyfunction]
-#[pyo3(signature = (data: "Any", path: "str") -> "None")]
+#[pyo3(signature = (data: "Any", path: "str", share_aliases: "bool" = false) -> "None")]
 /// Serialize a Python object to YAML and write to a file.
-pub(crate) fn dump_file(py: Python, data: Py<PyAny>, path: &str) -> PyResult<()> {
-    let yaml = direct_dump(py, &data)?;
+///
+/// `share_aliases` keeps the identity of genuinely shared containers; see
+/// [`safe_dump`].
+pub(crate) fn dump_file(
+    py: Python,
+    data: Py<PyAny>,
+    path: &str,
+    share_aliases: bool,
+) -> PyResult<()> {
+    let yaml = direct_dump_with_options(py, &data, false, share_aliases)?;
     std::fs::write(path, yaml).map_err(|e| {
         pyo3::exceptions::PyIOError::new_err(format_i18n_error(
             "file-write-error",

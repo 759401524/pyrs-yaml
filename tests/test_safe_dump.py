@@ -243,55 +243,143 @@ class TestIntegersWiderThanI64:
 
 
 class TestSharedObjectShape:
-    """What the Python-object routes do with a value two keys share.
+    """What safe_dump does with a value two keys share, in both of its modes.
 
-    `a: &x {b: 1}` plus `c: *x` is a graph: one node, two names. The object routes do not keep
-    that shape in either direction, and these tests pin the fact so it cannot drift silently. The
-    load half is a decided design (`tests/test_direct_load.py` names it: each expansion is a fresh
-    object), so `safe_load` cannot hand back a shared value to write. The write half is what this
-    class measures: given a genuinely shared object built in Python, both writers emit the subtree
-    twice rather than an anchor and an alias.
+    `a: &x {b: 1}` plus `c: *x` is a graph: one node, two names. Keeping that shape is
+    **opt-in** (ruling D4-b): `safe_dump(graph, share_aliases=True)` runs the identity pre-scan
+    and emits `&id001` at the first sighting of every dict/list/tuple the graph reaches more
+    than once, `*id001` afterwards - the shape PyYAML and ruamel produce for the same graph.
+    The default (`share_aliases=False`) spells the duplicated subtree, byte-for-byte the
+    historical output, at no extra cost: the scan does not run, the identity table is never
+    allocated, and every identity question is one `is_none` branch (the price the enforcing
+    image measured and accepted after the default-on version moved `safe_dump_*` +13-29%).
 
-    The values survive that — the re-read compares equal — so this is a shape loss, not a data
-    loss. It is also a divergence from both reference libraries, which were run against the same
-    graph here: PyYAML and ruamel each load the anchored document with `doc["a"] is doc["c"]` true
-    and re-emit it as `&id001`/`*id001`. Whether the object routes should grow anchor emission is
-    open, and it is not free: sharing is observable to callers, so a load that returns one object
-    for two keys makes mutating one key mutate the other.
+    Scalars never enter the identity table in either mode: Python interns small ints and
+    short strings, whose `id()` equality is not the user's sharing.
+
+    A cycle - a container reachable from itself - is refused in both modes with the same
+    `YamlMaxDepthError`, at different points: the default mode walks to the depth guard as it
+    always did; the opt-in mode detects the re-entry in the identity table's in-progress set
+    at the exact point the shared container is reached again, because there a recursive alias
+    would be *emitted* and the load side would read it back as a `None` placeholder. The load
+    side is untouched in both modes: each expansion is a fresh object
+    (`tests/test_direct_load.py`), so re-reading an anchored document compares equal but not
+    identical.
     """
 
-    def test_a_shared_value_is_written_twice_not_aliased(self):
+    # ---- default mode: the historical bytes, pinned ----
+
+    def test_a_shared_dict_defaults_to_the_historical_bytes(self):
         shared = {"b": 1}
         assert pyrs_yaml.safe_dump({"a": shared, "c": shared}) == "a:\n  b: 1\nc:\n  b: 1\n"
 
-    def test_the_stream_route_writes_the_same_shape(self):
-        # The two writers are a mirror pair; a shape only one of them loses would show up as a
-        # route disagreement in the parity table, so the equality is asserted here as well.
+    def test_a_shared_list_defaults_to_the_historical_bytes(self):
         shared = [1, 2]
-        graph = {"a": shared, "c": shared}
-        buf = io.StringIO()
-        pyrs_yaml.YAML().dump_stream(buf, [graph])
-        assert buf.getvalue() == pyrs_yaml.safe_dump(graph)
+        assert pyrs_yaml.safe_dump({"a": shared, "c": shared}) == ("a:\n  - 1\n  - 2\nc:\n  - 1\n  - 2\n")
 
-    def test_the_shared_graph_re_reads_equal_but_not_identical(self):
-        shared = {"b": 1}
-        back = pyrs_yaml.safe_load(pyrs_yaml.safe_dump({"a": shared, "c": shared}))
-        assert back == {"a": {"b": 1}, "c": {"b": 1}}
-        assert back["a"] is not back["c"]
+    def test_an_unshared_graph_emits_the_old_bytes_in_both_modes(self):
+        # Scalars never enter the identity table and one sighting of a container never
+        # anchors it: the route-parity table's inputs (no shared containers) must not move
+        # by a byte, with or without the opt-in flag.
+        doc = {"a": {"b": 1}, "c": [1, {"d": 2}]}
+        assert pyrs_yaml.safe_dump(doc) == pyrs_yaml.safe_dump(doc, share_aliases=True)
+        assert pyrs_yaml.safe_dump(doc) == ("a:\n  b: 1\nc:\n  - 1\n  - d: 2\n")
 
-    def test_the_round_trip_route_does_keep_the_anchor(self):
-        # The route that owns anchors in the node model keeps them, which is what makes the object
-        # route's duplication a property of that route rather than of the serializer.
-        assert pyrs_yaml.parse("a: &x\n  b: 1\nc: *x\n").to_yaml() == "a: &x\n  b: 1\nc: *x\n"
-
-    def test_a_cyclic_graph_is_refused_rather_than_looked_at_forever(self):
-        # A cycle cannot be copied to completion, so the only answers are an anchor (which the
-        # object routes do not emit, see above) or a refusal. The refusal is the depth guard's,
-        # and it has to arrive as an exception: the same recursion at guard depth once killed the
-        # interpreter on a Windows main thread instead of raising (PR #665's frame fix).
+    def test_a_cyclic_graph_is_refused_by_the_depth_guard_in_the_default_mode(self):
+        # The default mode has no identity table, so the refusal arrives from the depth
+        # guard after the walk - the same exception, the same pinned shape as before the
+        # opt-in existed, and it still has to arrive as an exception: the same recursion at
+        # guard depth once killed the interpreter on a Windows main thread instead of
+        # raising (PR #665's frame fix).
         cycle: dict = {}
         cycle["self"] = cycle
         with pytest.raises(pyrs_yaml.YamlMaxDepthError):
             pyrs_yaml.safe_dump(cycle)
         with pytest.raises(pyrs_yaml.YamlMaxDepthError):
             pyrs_yaml.YAML().dump_stream(io.StringIO(), [cycle])
+
+    # ---- opt-in mode: shared-object fidelity, pinned ----
+
+    def test_a_shared_dict_is_anchored_then_aliased(self):
+        shared = {"b": 1}
+        assert pyrs_yaml.safe_dump({"a": shared, "c": shared}, share_aliases=True) == ("a: &id001\n  b: 1\nc: *id001\n")
+
+    def test_a_shared_list_is_anchored_then_aliased(self):
+        shared = [1, 2]
+        assert pyrs_yaml.safe_dump({"a": shared, "c": shared}, share_aliases=True) == (
+            "a: &id001\n  - 1\n  - 2\nc: *id001\n"
+        )
+
+    def test_a_shared_tuple_is_anchored_then_aliased(self):
+        # Tuples are written as sequences; the identity is keyed on the tuple
+        # object itself, not on the temporary list the writer borrows through.
+        shared = (1, 2)
+        assert pyrs_yaml.safe_dump({"a": shared, "c": shared}, share_aliases=True) == (
+            "a: &id001\n  - 1\n  - 2\nc: *id001\n"
+        )
+
+    def test_two_shared_objects_are_numbered_in_emission_order(self):
+        first, second = {"x": 1}, {"v": 2}
+        graph = {"a": first, "b": second, "c": first, "d": second}
+        assert pyrs_yaml.safe_dump(graph, share_aliases=True) == (
+            "a: &id001\n  x: 1\nb: &id002\n  v: 2\nc: *id001\nd: *id002\n"
+        )
+
+    def test_a_nested_shared_container_is_anchored_at_its_first_emission(self):
+        inner = {"k": [1, 2]}
+        graph = {"a": {"i": inner}, "c": inner}
+        assert pyrs_yaml.safe_dump(graph, share_aliases=True) == (
+            "a:\n  i: &id001\n    k:\n      - 1\n      - 2\nc: *id001\n"
+        )
+
+    def test_a_compact_dash_item_carries_the_definition_inline(self):
+        shared = {"k": 1}
+        assert pyrs_yaml.safe_dump([shared, shared], share_aliases=True) == ("- &id001 k: 1\n- *id001\n")
+
+    def test_a_truncated_compact_attempt_keeps_the_anchor_shape_sound(self):
+        # The key below crosses the reader's simple-key window, so the compact
+        # attempt is rewound mid-line. The anchor of a later item must not be
+        # renumbered by the rollback, and the count proves the rewound item
+        # carries no stray anchor text.
+        shared = {"k": 1}
+        out = pyrs_yaml.safe_dump([{"L" * 1100: 1, "z": 2}, shared, shared], share_aliases=True)
+        assert out.endswith("- &id001 k: 1\n- *id001\n")
+        assert out.count("&id001") == 1 and out.count("*id001") == 1
+
+    def test_the_node_route_re_emits_the_anchored_text_unchanged(self):
+        # The opt-in writer's output must be settled text: the node route,
+        # which owns anchors in the tree model, reads and re-writes it
+        # byte-for-byte.
+        shared = {"b": 1}
+        text = pyrs_yaml.safe_dump({"a": shared, "c": shared}, share_aliases=True)
+        assert pyrs_yaml.parse(text).to_yaml() == text
+
+    def test_the_stream_surface_does_not_expose_the_opt_in(self):
+        # `dump_stream` spells shared containers twice: the identity table is a
+        # `safe_dump` opt-in and the stream surface does not expose it, so the
+        # stream stays byte-identical to its historical output.
+        shared = {"k": 1}
+        buf = io.StringIO()
+        pyrs_yaml.YAML().dump_stream(buf, [{"zz": shared, "aa": shared}], sort_keys=True)
+        assert buf.getvalue() == "aa:\n  k: 1\nzz:\n  k: 1\n"
+
+    def test_a_cyclic_graph_is_refused_at_the_reentry_point_in_the_opt_in_mode(self):
+        # Same exception type as the default mode, different trigger: the
+        # identity table sees the container again while its body is still being
+        # written, and refuses there instead of walking to the depth guard.
+        cycle: dict = {}
+        cycle["self"] = cycle
+        with pytest.raises(pyrs_yaml.YamlMaxDepthError):
+            pyrs_yaml.safe_dump(cycle, share_aliases=True)
+
+    def test_the_shared_graph_re_reads_equal_but_not_identical(self):
+        shared = {"b": 1}
+        text = pyrs_yaml.safe_dump({"a": shared, "c": shared}, share_aliases=True)
+        back = pyrs_yaml.safe_load(text)
+        assert back == {"a": {"b": 1}, "c": {"b": 1}}
+        assert back["a"] is not back["c"]
+
+    def test_the_round_trip_route_does_keep_the_anchor(self):
+        # The route that owns anchors in the node model keeps them, which is what makes the
+        # object route's duplication a property of that route rather than of the serializer.
+        assert pyrs_yaml.parse("a: &x\n  b: 1\nc: *x\n").to_yaml() == "a: &x\n  b: 1\nc: *x\n"

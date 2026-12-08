@@ -152,10 +152,14 @@ safe_loads(yaml: str, schema: str | dict = "core", max_depth: int = 1000, allow_
 Python 객체를 YAML로 직렬화합니다.
 
 ```python
-safe_dump(data: dict[str, Any] | list[Any] | ndarray) -> str
+safe_dump(data: dict[str, Any] | list[Any] | ndarray, share_aliases: bool = False) -> str
 ```
 
 **다음과 동일:** PyYAML의 `yaml.safe_dump()`
+**`share_aliases`:** `True`이면 객체 그래프에서 두 번 이상 도달하는 dict/list/tuple은 첫 출력에서
+`&id001`을, 이후 참조에서 `*id001`을 받습니다. 기본값(`False`)은 하위 트리를 두 번 기록하며 추가
+대가가 없습니다. 두 모드 모두 순환을 `YamlMaxDepthError`로 거부합니다. 전체 의미론은 직렬화
+가이드를 참조하십시오.
 
 **지원되는 입력 타입:** `dict`, `list`, `str`, `int`, `float`, `bool`, `None`, 그리고 **`numpy.ndarray`** (모든 차원과 숫자 dtype: `int8/16/32/64`, `uint8/16/32/64`, `float32/64`, `complex64/128`, `bool`)
 
@@ -174,7 +178,7 @@ safe_dumps(data: dict[str, Any] | list[Any] | ndarray) -> str
 Python dict를 YAML 문자열로 변환합니다. dict 값으로 `numpy.ndarray`도 허용됩니다.
 
 ```python
-from_dict(data: dict[str, Any]) -> str
+from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 ```
 
 ### `from_json()`
@@ -190,7 +194,7 @@ from_json(json_str: str) -> str
 Python 객체를 YAML로 직렬화하여 파일에 씁니다. `dict`, `list` 또는 `numpy.ndarray`를 허용합니다.
 
 ```python
-dump_file(data: Any, path: str) -> None
+dump_file(data: Any, path: str, share_aliases: bool = False) -> None
 ```
 
 ## :material-pillar: Pydantic 통합

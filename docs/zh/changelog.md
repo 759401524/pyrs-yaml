@@ -19,6 +19,15 @@ status: new
 
 #### 变更
 
+- **safe_dump 现在可以保留真正共享容器的身份，opt-in**——调用 `safe_dump(graph, share_aliases=True)`
+  时，对象图多次到达的 dict/list/tuple 在首次写出时携带 `&id001`，之后的引用写作 `*id001`，与
+  PyYAML、ruamel 对同一对象图的输出形态一致（默认拼写重复子树，是已记录的形状丢失）。默认输出逐字节
+  保持历史形态且完全不运行身份扫描：enforcing image 实测默认开启版本使 `safe_dump_*` 的 Ir 上升
+  13-29%，裁决改为 opt-in。标量不进入身份表——Python 会驻留小整数与短字符串——因此无共享图在两种模式下
+  逐字节相同。环引用在两种模式下都以 `YamlMaxDepthError` 拒绝：默认走满深度守卫，opt-in 在精确重入点
+  拒绝；load 侧不变，重读带锚文档仍返回全新对象。`.pyi` 已为新参数再生成。safe_dump_small 的 Ir
+  floor 已按维护者裁决重钉到 enforcing image 实测值（+0.55%），这是 opt-in 参数的固有 API 代价。
+
 - **alias 节点现在携带元数据，包括 `*name` token 的字节区间** —— `CustomNode::Alias`
   此前是唯一不带 `NodeMeta` 的变体：alias 没有 `source_range` 也没有注释槽，下游所有
   alias 特判都能追溯到这个缺口。解析器现在为每个解析出的 alias 记录 `*name` token 的

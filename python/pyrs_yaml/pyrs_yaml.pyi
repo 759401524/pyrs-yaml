@@ -443,9 +443,12 @@ def detect_language() -> "str":
     Detect the system default language.
     """
 
-def dump_file(data: "Any", path: "str") -> "None":
+def dump_file(data: "Any", path: "str", share_aliases: "bool" = False) -> "None":
     """
     Serialize a Python object to YAML and write to a file.
+
+    `share_aliases` keeps the identity of genuinely shared containers; see
+    [`safe_dump`].
     """
 
 def from_csv(csv_str: "str", delimiter: "str" = ",", header: "bool" = True, infer: "bool" = True) -> "str":
@@ -459,11 +462,11 @@ def from_csv(csv_str: "str", delimiter: "str" = ",", header: "bool" = True, infe
     becomes a sequence of cells instead.
     """
 
-def from_dict(data: "dict[str, Any] | list[Any]") -> "str":
+def from_dict(data: "dict[str, Any] | list[Any]", share_aliases: "bool" = False) -> "str":
     """
     Convert a Python dict/list to a YAML string (auto-selects block/flow style).
 
-    A tuple is read as a sequence; see [`safe_dump`].
+    A tuple is read as a sequence; see [`safe_dump`] for `share_aliases`.
     """
 
 def from_json(json_str: "str") -> "str":
@@ -718,12 +721,19 @@ def remove_type(name: "str") -> None:
     Remove a specific custom type handler.
     """
 
-def safe_dump(data: "dict[str, Any] | list[Any]") -> "str":
+def safe_dump(data: "dict[str, Any] | list[Any]", share_aliases: "bool" = False) -> "str":
     """
     Serialize a Python dict/list to a YAML string.
 
     A tuple is read as a sequence, which is the shape the loader hands back for a YAML sequence
     key: `safe_dump(safe_load(text))` has to accept what `safe_load` produced.
+
+    With `share_aliases = true`, a dict/list/tuple the object graph reaches more than once is
+    emitted as `&id001` at its first appearance and `*id001` afterwards — the shape PyYAML and
+    ruamel emit for the same graph. The default (`False`) emits the duplicated subtree, exactly
+    the historical bytes, at no extra cost. Both modes refuse a cycle with `YamlMaxDepthError`:
+    the default at the depth guard, `share_aliases` at the exact re-entry point, because an
+    emitted recursive alias would read back as a `None` placeholder.
     """
 
 def safe_load(yaml: "str", schema: "str | None" = None, max_depth: "int" = 1000, allow_duplicate_keys: "bool | None" = None, honor_version_directive: "bool" = False, duplicate_keys: "str | None" = None) -> "dict[Any, Any] | list[Any]":

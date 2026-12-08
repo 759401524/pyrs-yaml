@@ -103,7 +103,7 @@
       "load_toml_long_strings": 139390778,
       "load_toml_medium": 145330689,
       "safe_dump_medium": 111429852,
-      "safe_dump_small": 13366375,
+      "safe_dump_small": 13440406,
       "to_python_anchors": 324065905,
       "to_python_medium": 390158887,
       "to_python_small": 56949587
@@ -140,7 +140,7 @@
     "parse_notes": 711815358,
     "parse_small": 46293967,
     "safe_dump_medium": 111429852,
-    "safe_dump_small": 13366375,
+    "safe_dump_small": 13440406,
     "serialize_anchors": 23195676,
     "serialize_block": 11197550,
     "serialize_block_scalars": 8057073,

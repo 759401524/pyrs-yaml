@@ -59,6 +59,38 @@ yaml_str = pyrs_yaml.safe_dump({"database": {"host": "localhost", "port": 5432}}
 yaml_str = pyrs_yaml.safe_dumps({"key": "value"})
 ```
 
+#### Shared Containers: `share_aliases`
+
+```python title="Preserving shared-object identity"
+shared = {"host": "localhost", "port": 5432}
+config = {"primary": shared, "fallback": shared}
+
+# Default: the shared subtree is spelled twice (the historical bytes).
+text = pyrs_yaml.safe_dump(config)
+
+# Opt-in: the first sighting carries &id001, later sightings are *id001 —
+# the shape PyYAML and ruamel emit for the same graph.
+text = pyrs_yaml.safe_dump(config, share_aliases=True)
+# primary: &id001
+#   host: localhost
+#   port: 5432
+# fallback: *id001
+```
+
+`share_aliases` defaults to `False`, which keeps the output byte-for-byte what `safe_dump`
+has always produced at no extra cost: a document with no shared containers never runs the
+identity scan at all. Scalars never carry anchors in either mode — Python interns small
+ints and short strings, so their identity is not the user's sharing.
+
+Both modes refuse a cycle (a container reachable from itself) with `YamlMaxDepthError`, at
+different points: the default mode walks to the depth guard; the opt-in mode refuses at the
+exact re-entry point, because an emitted recursive alias would read back as a `None`
+placeholder. The load side is unchanged in both modes — every expansion is a fresh object,
+equal but not identical — so dump-side fidelity creates no load-side obligation. Turn the
+flag on when the object graph genuinely shares containers and you want the reader of the
+emitted document to see that shape; leave it off when byte stability with earlier releases
+matters more.
+
 ### Convert Python Objects to YAML
 
 #### from_dict()
