@@ -9,6 +9,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A CLI parity gate now holds the two command surfaces together, and the drift it caught is
+  fixed** — `scripts/check_cli_parity.py` measures the Python CLI's verbs from `app.py`
+  (cross-checked against the registered cyclopts `App` when the cli extra is installed) and
+  pyq's verbs from the clap `Command` enum in `lib.rs` - never from a hand-copied list - and
+  holds them to three declared sets: 13 shared, 5 python-only, 9 pyq-only. A side it cannot
+  measure is exit 2, which never reads as a pass. A prek hook fires on both CLI sources, and
+  the gate's own test falsifies every verdict shape on synthetic trees. The audit behind it
+  also surfaced two documentation drifts, now fixed in all four locales: the pyq guide
+  documented `pyq validate --schema`, which pyq has never had (JSON Schema validation is
+  `pyrs-yaml validate --schema`), and its Scope table credited the Python CLI with `append`
+  and `insert`, which only pyq implements; both READMEs were missing six conversion verbs and
+  `completion` from their command lists. Both guides gained a "Differences from the other
+  CLI" section covering argument order, one-sided flags and path syntax.
+
 - **The runtime-evidence gate refuses incomplete bootstrap subsets instead of crashing** —
   `--bootstrap --update --only <scenario>` used to die with a traceback (`ValueError: median of
   no rounds`) after the measurement, because the scenarios that `--only` did not select kept

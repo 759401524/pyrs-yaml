@@ -227,6 +227,29 @@ pyrs-yaml compliance [--json] [SUITE_DIR]
 
 针对 [yaml-test-suite](https://github.com/yaml/yaml-test-suite) 语料运行解析器（默认检出位置：`./Reference/yaml-test-suite`），按套件分区打印通过/失败统计——便于将 pyrs-yaml 与其他 YAML 实现进行对比评估。
 
+### 与另一个 CLI（`pyq`）的差异 { #diffs-pyq }
+
+`pyrs-yaml` 与 `pyq` 共享 13 个动词——`fmt`、`get`、`set`、`delete`、`rename`、
+`sort-keys`、`move`、`frontmatter`、`validate`、`to-json`、`from-json`、`to-toml`
+和 `from-toml`——但二者并非彼此的替代品。在同时驱动两者写脚本之前，有三点差异
+值得了解：
+
+- **参数顺序。** 本 CLI 把文件参数放在最前；`pyq` 把路径放在最前、文件放在
+  最后：
+
+    ```bash
+    pyrs-yaml set config.yaml "$.port" 8080
+    pyq set '.port' 8080 config.yaml
+    ```
+
+    同样的 FILE 与 PATH 位置差异也适用于 `get`、`delete`、`rename`、`sort-keys`
+    和 `move`。
+- **旗标。** `--string`、`--on-duplicate`、`--duplicate-keys` 与
+  `--format`/`-f`/`-o` 只存在于 `pyrs-yaml`；`--raw`、`--json`、`--no-doc` 与
+  过滤动词（`select`、`sort`、`unique`、…）只存在于 `pyq`。
+- **路径语法。** `pyrs-yaml get` 求值完整的 JSONPath，包括深扫（`$..host`）；
+  `pyq get` 使用 JSONPath-lite 选择器，并借助过滤动词覆盖同样的目标。
+
 ### 退出码
 
 | 退出码 | 含义 |

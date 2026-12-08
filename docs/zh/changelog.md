@@ -19,6 +19,18 @@ status: new
 
 #### 变更
 
+- **CLI parity 门禁将两条命令面绑定在一起，并修好它发现的两处文档漂移** ——
+  `scripts/check_cli_parity.py` 从 `app.py` 度量 Python CLI 的动词（装有 cli extra
+  时还会与已注册的 cyclopts `App` 交叉核对），从 `lib.rs` 里的 clap `Command` 枚举
+  度量 pyq 的动词——绝不抄手写清单——并把两者对齐到三组声明集合：13 个共享、
+  5 个 Python 独有、9 个 pyq 独有。某一侧无法度量时以退出码 2 拒绝，绝不读作
+  通过。prek 钩子覆盖两侧 CLI 源码，门禁自测在合成树上反证每一种判定。支撑它的
+  审计还暴露了两处文档失实，已在四种语言中修复：pyq 指南记载了 pyq 从未有过的
+  `pyq validate --schema`（JSON Schema 校验是 `pyrs-yaml validate --schema`），
+  其能力范围表把只有 pyq 实现的 `append` 与 `insert` 记在了 Python CLI 名下；
+  两份 README 的命令清单漏了 6 个转换动词与 `completion`。两份指南各新增
+  “与另一个 CLI 的差异”小节，覆盖参数顺序、单侧旗标与路径语法。
+
 - **运行时证据门禁对不完整的 bootstrap 子集改为拒绝，而非崩溃** ——
   `--bootstrap --update --only <场景>` 此前会在测量之后因未选中场景在空壳基线里留下的空
   ratios 列表而带 traceback 崩溃（`ValueError: median of no rounds`）。门禁现在在任何样本

@@ -17,6 +17,21 @@ status: new
 
 #### 변경
 
+- **CLI parity 게이트가 두 명령면을 하나로 묶고, 발견한 두 건의 문서 어긋남을 수정** —
+  `scripts/check_cli_parity.py`는 Python CLI의 동사를 `app.py`에서 측정하고(cli extra가
+  설치되어 있으면 등록된 cyclopts `App`과도 교차 검증), pyq의 동사를 `lib.rs`의 clap
+  `Command` enum에서 측정합니다. 손으로 복사한 목록은 비교에 절대 쓰지 않으며, 두 면을
+  세 개의 선언 집합(13개 공유, 5개 Python 전용, 9개 pyq 전용)에 맞춥니다. 한쪽이라도
+  측정할 수 없으면 종료 코드 2로 거부하며, 이는 결코 통과로 읽히지 않습니다. prek 훅은
+  양쪽 CLI 소스에 발동하고, 게이트 자체의 테스트는 합성 트리에서 모든 판정 형태를
+  반증합니다. 이를 뒷받침한 감사에서 두 건의 문서 어긋남도 드러났고, 네 언어 모두에서
+  수정했습니다: pyq 가이드는 pyq에는 존재하지 않는 `pyq validate --schema`를 기술하고
+  있었으며(JSON Schema 검증은 `pyrs-yaml validate --schema`), 지원 범위 표에서는
+  pyq만 구현하는 `append`와 `insert`를 Python CLI 열에 표기했습니다. 두 README의
+  명령 목록에는 변환 동사 6개와 `completion`이 빠져 있었습니다. 두 가이드에는
+  "다른 CLI와의 차이" 절을 추가해 인수 순서, 한쪽에만 있는 플래그, 경로 구문을
+  설명합니다.
+
 - **런타임 증거 게이트가 불완전한 bootstrap 부분 집합을 충돌 대신 거부하도록 변경** —
   `--bootstrap --update --only <시나리오>`는 `--only`로 선택되지 않은 시나리오가 bootstrap
   빈 껍데기에 남겨 둔 빈 ratios 목록 때문에 측정 후 traceback과 함께 비정상 종료되었습니다

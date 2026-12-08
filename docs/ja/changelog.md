@@ -17,6 +17,20 @@ status: new
 
 #### 変更
 
+- **CLI parity ゲートが 2 つのコマンド面を束ね、見つけた 2 件のドキュメント逸脱を修正** —
+  `scripts/check_cli_parity.py` は Python 版 CLI の動詞を `app.py` から計測し（cli extra が
+  導入済みなら登録済みの cyclopts `App` とも突き合わせ）、pyq の動詞を `lib.rs` の
+  clap `Command` 列挙から計測します。手書きのリストを比較に使うことは決してありません。
+  3 組の宣言集合——13 共有、5 Python 独自、9 pyq 独自——に両面を一致させ、片側でも計測
+  できなければ終了コード 2 で拒否し、これは決して合格と読まれません。prek フックは両側の
+  CLI ソースに発火し、ゲート自身のテストが合成ツリーで全ての判定形を反証します。その背景
+  の監査では 2 件のドキュメント逸脱も明らかになり、4 言語すべてで修正済みです: pyq ガイド
+  は pyq に存在しない `pyq validate --schema` を記載しており（JSON Schema 検証は
+  `pyrs-yaml validate --schema`）、対応範囲の表では pyq だけが実装する `append` と
+  `insert` を Python 版 CLI の欄に記していました。両 README のコマンド一覧には 6 つの
+  変換動詞と `completion` が不足していました。両ガイドには「もう片方の CLI との違い」の
+  節を追加し、引数順序・片側だけのフラグ・パス構文を説明しています。
+
 - **ランタイム証拠ゲートが不完全な bootstrap サブセットをクラッシュではなく拒否するように** —
   `--bootstrap --update --only <シナリオ>` は、`--only` で選択されなかったシナリオが bootstrap
   の空シェルに持つ空の ratios リストのせいで、測定後に traceback と共に異常終了していました

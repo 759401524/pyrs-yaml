@@ -99,9 +99,14 @@ pyq from-ini settings.ini        # INI -> YAML (값은 모두 문자열)
 pyq from-csv table.csv           # CSV -> YAML (헤더 행이 각 행의 키가 됨)
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: 같은 엔진, 탭 구분
-pyq validate k8s.yaml --schema rules.yaml   # 파싱 검사 + 스키마 언어 검증
+pyq validate k8s.yaml            # 파싱 검사: 성공 시 `ok` 출력, 파싱 오류면 종료 코드 1
 pyq frontmatter README.md --body-out body.md # Markdown 프런트매터 분리
 ```
+
+위 표의 `validate`는 파싱 검사만 합니다. 성공하면 `ok`를 출력하고 종료 코드 `0`으로
+끝나며, 실패하면 파싱 오류를 stderr에 출력하고 종료 코드 `1`로 끝납니다. JSON Schema
+검증은 Python CLI의 동사입니다: `pyrs-yaml validate --schema <schema.json>`를
+실행하세요.
 
 입력 형식은 확장자로 판정(`.json`, `.jsonc`, `.json5`, `.toml`, `.ini`, `.csv`, `.tsv`)하며
 `--input yaml|json|jsonc|json5|toml|ini|csv|tsv`로 덮어쓸 수 있습니다. YAML은 JSON의 상위
@@ -188,14 +193,40 @@ pyq completion powershell > pyq.ps1                 # PowerShell
 | 레이아웃 고정 편집 (splice 엔진) | ✅ | ✅ |
 | 경로별 sort-keys | ✅ | ✅ |
 | 다중 문서 조회 (`-A`: get/fmt/to-json) | ✅ | ✅ |
-| rename / move / append / insert / frontmatter / `validate` (스키마 언어) | ✅ | ✅ |
+| rename / move / frontmatter / `validate` (파싱 검사) | ✅ | ✅ |
 | 다중 문서 편집 (`-A` 모든 편집 명령, `to-json -A`) | ✅ | ✅ |
+| append / insert / diff / merge / to-csv / from-csv / from-ini / from-xml / completion | ✅ | — |
+| JSON Schema 검증 (`validate --schema`), to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 양쪽 모두 동일한 코어 plan/splice 엔진으로 레이아웃 고정 편집을 합니다.
 스트림에서 `pyq -A`는 한 걸음 더 나아갑니다: 문서마다 독립적인 splice 상태를
 가져 건드리지 않은 문서와 모든 `---` 구분자가 바이트 단위로 그대로 유지되고,
 레이아웃이 더러운 문서만 개별적으로 폴백합니다(`to-json -A`는 JSON 배열 출력).
 Python CLI의 남은 강점은 CustomType 등록 검증으로, Python 계층의 개념입니다.
+
+## 다른 CLI와의 차이
+
+`pyrs-yaml`과 `pyq`는 13개의 동사를 공유합니다——`fmt`, `get`, `set`, `delete`,
+`rename`, `sort-keys`, `move`, `frontmatter`, `validate`, `to-json`, `from-json`,
+`to-toml`, `from-toml`——하지만 어느 쪽도 다른 쪽의 대체품이 아닙니다. 두 도구를
+함께 스크립트로 다루기 전에 알아둘 차이가 세 가지 있습니다:
+
+- **인수 순서.** Python CLI는 파일을 먼저 받습니다. `pyq`는 경로를 먼저, 파일을
+  마지막에 받습니다:
+
+    ```bash
+    pyrs-yaml set config.yaml "$.port" 8080
+    pyq set '.port' 8080 config.yaml
+    ```
+
+    같은 FILE 대 PATH 위치 차이는 `get`, `delete`, `rename`, `sort-keys`, `move`에도
+    적용됩니다.
+- **플래그.** `--string`, `--on-duplicate`, `--duplicate-keys`와 `--format`/`-f`/`-o`는
+  `pyrs-yaml`에만 존재합니다. `--raw`, `--json`, `--no-doc`와 필터 동사(`select`,
+  `sort`, `unique`, …)는 `pyq`에만 존재합니다.
+- **경로 구문.** `pyrs-yaml get`은 깊이 탐색(`$..host`)을 포함한 완전한 JSONPath를
+  평가합니다. `pyq get`은 JSONPath-lite 셀렉터를 쓰며, 필터 동사로 같은 대상에
+  도달합니다.
 
 ## 관련 문서
 

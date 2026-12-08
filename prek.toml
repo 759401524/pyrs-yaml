@@ -172,6 +172,27 @@ pass_filenames = false
 files = "^(Cargo\\.toml|docs/(en|zh|ja|ko)/contributing/architecture\\.md|scripts/check_architecture_freshness\\.py)$"
 priority = "checks"
 
+# The two CLIs drifted apart silently and the documentation drifted with them: the pyq guide
+# documented a `pyq validate --schema` flag pyq has never had (JSON Schema validation is a
+# Python-CLI verb) and its Scope table credited the Python CLI with `append`/`insert`, which
+# only pyq implements - all while the whole documentation gate set stayed green, because no
+# gate compared the two verb surfaces. `scripts/check_cli_parity.py` measures both surfaces
+# from their sources of truth - `app.py`'s `@app.command` decorators on the Python side
+# (cross-checked against the registered cyclopts `App` when the cli extra is installed), the
+# clap `pub enum Command` variants in `lib.rs` on the Rust side, never a cargo build or a
+# binary run - and holds them to three declared sets: SHARED (both must register),
+# PYTHON_ONLY and RUST_ONLY (each checked in both directions, so a whitelist lie is a
+# finding too). A side it cannot measure is exit 2, never a pass. The hook fires on both
+# CLI sources plus the gate itself, so either surface moving alone reddens it.
+[[repos.hooks]]
+id = "cli-parity"
+name = "shared CLI verbs stay aligned across pyrs-yaml and pyq"
+language = "system"
+entry = "python scripts/check_cli_parity.py"
+pass_filenames = false
+files = "^(python/pyrs_yaml/cli/app\\.py|crates/pyrs-yaml-cli/src/lib\\.rs|pyproject\\.toml|scripts/check_cli_parity\\.py|prek\\.toml)$"
+priority = "checks"
+
 [[repos.hooks]]
 id = "changelog-mirror-sync"
 name = "changelog mirror sync"
