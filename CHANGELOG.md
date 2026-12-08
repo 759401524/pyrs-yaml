@@ -9,6 +9,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Alias nodes now carry metadata, including the byte span of their `*name` token** —
+  `CustomNode::Alias` was the only variant without `NodeMeta`, so an alias had no
+  `source_range` and no comment slot, and every alias special-case downstream traced back to
+  that gap. The parser now records the exact `*name` token range on every parsed alias, and
+  the layout contract re-proves itself (`size_of::<CustomNode>()` stays 128 bytes). Identity
+  is unchanged: aliases still hash and compare by name only, so alias-as-key folding is
+  untouched. Behaviour red lines hold — trailing notes are still re-homed onto the owning
+  key, documents using an alias as a key or item still fall back from the splice path (now
+  explicitly rather than through the missing-range accident), and every alias edit verb still
+  refuses with `cannot-edit-alias`, root paths included.
+
 - **The runtime-evidence gate is now a required merge check with a calibrated tolerance** —
   after five pinned-runner shadow runs of one commit, the tolerance is calibrated as `1.5 ×`
   the worst per-scenario upward spread of the final cost ratio across runs (`0.7329`,

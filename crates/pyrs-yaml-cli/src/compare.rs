@@ -34,7 +34,7 @@ fn render(node: &CustomNode) -> String {
             flat
         }
         CustomNode::Null { .. } => "null".to_string(),
-        CustomNode::Alias { name } => format!("*{name}"),
+        CustomNode::Alias { name, .. } => format!("*{name}"),
         CustomNode::Mapping { .. } => "mapping".to_string(),
         CustomNode::Sequence { .. } => "sequence".to_string(),
     }
@@ -77,7 +77,7 @@ fn sem_eq(a: &CustomNode, b: &CustomNode, schema: &Schema) -> bool {
             t1 == t2
         }
         (CustomNode::Null { meta: m1 }, CustomNode::Null { meta: m2 }) => m1.tag() == m2.tag(),
-        (CustomNode::Alias { name: n1 }, CustomNode::Alias { name: n2 }) => n1 == n2,
+        (CustomNode::Alias { name: n1, .. }, CustomNode::Alias { name: n2, .. }) => n1 == n2,
         _ => false,
     }
 }

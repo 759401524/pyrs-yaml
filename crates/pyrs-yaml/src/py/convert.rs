@@ -132,7 +132,7 @@ fn collect_anchor_targets<'a>(
     if let Some(name) = node.anchor() {
         defined.insert(name, node);
     }
-    if let CustomNode::Alias { name } = node {
+    if let CustomNode::Alias { name, .. } = node {
         if let Some(target) = defined.get(name.as_str()) {
             targets.insert(node_addr(node), *target);
         }

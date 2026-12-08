@@ -497,7 +497,7 @@ mod tests {
                     }
                     out.push(b']');
                 }
-                N::Alias { name } => {
+                N::Alias { name, .. } => {
                     out.push(b'a');
                     out.extend(name.as_bytes());
                 }

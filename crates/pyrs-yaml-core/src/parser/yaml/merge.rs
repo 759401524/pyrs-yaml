@@ -202,7 +202,7 @@ fn references_alias(node: &CustomNode) -> bool {
 /// True if `node`'s subtree spells the alias `name`.
 fn references_name(node: &CustomNode, name: &str) -> bool {
     match node {
-        CustomNode::Alias { name: spelled } => spelled == name,
+        CustomNode::Alias { name: spelled, .. } => spelled == name,
         CustomNode::Sequence { items, .. } => items.iter().any(|item| references_name(item, name)),
         CustomNode::Mapping { pairs, .. } => pairs
             .iter()
@@ -274,7 +274,7 @@ fn resolve_mapping_merges(
             // emitted text had the `<<` line and the re-read dropped it, and the round
             // never settled (libFuzzer `yaml_roundtrip` crash-b8fa5a3a). Keeping the
             // pair spells it back exactly as written, which is its own fixed point.
-            CustomNode::Alias { name } if own == Some(name.as_str()) => None,
+            CustomNode::Alias { name, .. } if own == Some(name.as_str()) => None,
             CustomNode::Alias { .. } => Some(collect_merge_data(
                 merge_value,
                 pairs,
@@ -642,7 +642,7 @@ fn collect_merge_data(
     let mut merged_pairs = AnchoredPairs::new();
 
     match merge_value {
-        CustomNode::Alias { name } => {
+        CustomNode::Alias { name, .. } => {
             collect_merged_pairs_for_anchor(
                 name,
                 pairs,
@@ -656,7 +656,7 @@ fn collect_merge_data(
         CustomNode::Sequence { items, .. } => {
             for item in items {
                 match item {
-                    CustomNode::Alias { name } => collect_merged_pairs_for_anchor(
+                    CustomNode::Alias { name, .. } => collect_merged_pairs_for_anchor(
                         name,
                         pairs,
                         anchors,
