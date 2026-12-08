@@ -18,7 +18,6 @@ HOOK = REPO / "scripts" / "check_runtime_evidence.py"
 IR_GATE = REPO / "scripts" / "ir_gate.py"
 IR_BASELINE = REPO / ".ci" / "ir-baseline.json"
 BASELINE = REPO / ".ci" / "runtime-evidence-baseline.json"
-SHADOW = REPO / ".github" / "workflows" / "runtime-evidence-shadow.yml"
 REFRESH = REPO / ".github" / "workflows" / "runtime-evidence-baseline.yml"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 
@@ -70,7 +69,6 @@ def test_the_integrity_hook_uses_the_same_exit_codes_as_recheck(tmp_path, capsys
     workflows = tmp_path / ".github" / "workflows"
     workflows.mkdir(parents=True)
     (workflows / "ci.yml").write_bytes(CI.read_bytes())
-    (workflows / "runtime-evidence-shadow.yml").write_bytes(SHADOW.read_bytes())
     target = tmp_path / ".ci" / "runtime-evidence-baseline.json"
     original = json.loads(BASELINE.read_text(encoding="utf-8"))
 
@@ -94,8 +92,10 @@ def test_the_integrity_hook_uses_the_same_exit_codes_as_recheck(tmp_path, capsys
 
 
 def test_both_workflows_resolve_the_pin_from_the_same_expression():
+    """The enforcing ci.yml job and the refresh dispatch, never a hardcoded version."""
     expression = "json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1]"
-    for path in (SHADOW, REFRESH, CI):
+    for path in (CI, REFRESH):
         assert expression in path.read_text(encoding="utf-8"), path.name
-    for path in (SHADOW, REFRESH):
-        assert "dtolnay/rust-toolchain@stable" not in path.read_text(encoding="utf-8")
+    # ci.yml's unpinned jobs (lint, msrv, ...) legitimately use @stable; the pin-resolution
+    # jobs must not.
+    assert "dtolnay/rust-toolchain@stable" not in REFRESH.read_text(encoding="utf-8")

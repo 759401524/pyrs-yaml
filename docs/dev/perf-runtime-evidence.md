@@ -1,30 +1,30 @@
-# Runtime evidence gate (shadow phase)
+# Runtime evidence gate
 
-Wall-clock evidence on held-out real inputs. This is an engineering record under `docs/dev/`,
-not site content: `zensical.toml` builds the locale directories, and `check_i18n.py` mirrors only
-pages under `docs/en`, so this page needs no translated twins.
+Wall-clock evidence on held-out real inputs, enforced as a required merge check. This is an
+engineering record under `docs/dev/`, not site content: `zensical.toml` builds the locale
+directories, and `check_i18n.py` mirrors only pages under `docs/en`, so this page needs no
+translated twins.
 
-The gate is deliberately in **shadow** mode. It writes a report and raw samples, but it is not
-one of the checks branch protection consumes. The job is named
-`Runtime evidence (shadow — non-blocking)`, it lives in its own workflow, and the report's first
-line says `SHADOW MODE — evidence only, NOT a required check; does not block merge.`. During this
-phase `tolerance_hint` is `null`: a regression is printed as
-`SHADOW REGRESSION (would fail in enforce mode)`, and the exit code stays 0. A REFUSED evidence
-pipeline still exits 2; that red belongs to its standalone workflow and cannot merge-block.
+The gate runs in **enforce** mode. The job lives in `ci.yml` as `runtime-evidence`, it is
+waited on by `matrix-verdict`, and the report's first line says
+`ENFORCE MODE — this check is a required merge gate.`. A current ratio beyond the calibrated
+`tolerance_hint` fails `Test matrix (all legs)`, the only check branch protection consumes. A
+REFUSED evidence pipeline exits 2; a red pipeline that could not measure anything is not a
+pass, it just cannot be read as a regression either.
 
-## What the committed seed is
+## What the committed seed was
 
-`.ci/runtime-evidence-baseline.json` starts as a **seed** produced locally with
+`.ci/runtime-evidence-baseline.json` started as a **seed** produced locally with
 `python scripts/runtime_evidence_gate.py --update --bootstrap`. Its `generated_by.environment`
 and `host` honestly describe the Windows host and Python interpreter that generated it; its
 `toolchain` field is copied from `.ci/ir-baseline.json` as a pin record, not verified against a
 locally installed compiler. Do not read those first numbers as runner evidence.
 
-The first `Runtime evidence baseline refresh` dispatch on `ubuntu-24.04` generates the formal
-baseline rows on the enforcing image and overwrites the seed. Until then every report prints a
-note naming the host difference, and the shadow job does not REFUSED on it. REFUSED is reserved
-for broken evidence: corpus hash mismatch, incomplete schema, missing samples, an empty `--only`
-match, an unapproved holdout change or a half-switched gate.
+The first `Runtime evidence baseline refresh` dispatch on `ubuntu-24.04` will generate the
+formal baseline rows on the enforcing image and overwrite the seed. Until then every report
+prints a note naming the host difference. REFUSED is reserved for broken evidence: corpus hash
+mismatch, incomplete schema, missing samples, an empty `--only` match, an unapproved holdout
+change or a half-switched gate.
 
 ## Ratio, numerator and denominator
 
@@ -73,7 +73,7 @@ Ordinary `--update` never rotates it.
 | Gate | Question | Metric | Where it runs |
 |---|---|---|---|
 | Ir (`scripts/ir_gate.py`) | did this change do more work | callgrind Ir, 0.5% tolerance | `ci.yml`, inside the required fan-in |
-| Runtime evidence (this gate) | do real inputs get slower | host-normalised wall-clock, tolerance to be calibrated | shadow workflow now; fan-in only after T05 |
+| Runtime evidence (this gate) | do real inputs get slower | host-normalised wall-clock, calibrated tolerance | `ci.yml`, inside the required fan-in |
 
 Both read the rustc banner from `.ci/ir-baseline.json` and both use that script's
 `MEASUREMENT_ENV`. Neither replaces the other: green Ir does not imply green wall-clock, and
@@ -98,18 +98,47 @@ uv run pytest tests/test_runtime_evidence_schema.py tests/test_runtime_corpora.p
 
 `--report-only` still REFUSEs (exit 2) when the evidence is broken; it only suppresses the
 exit-1 verdict. `--report <path>` renders the committed baseline to a path with no timing at all.
-The shadow workflow uploads `runtime-evidence-report.md` and `runtime-evidence-samples.json` as
-artifacts; the report is not committed (Q4), only the baseline is.
+The `runtime-evidence` job in `ci.yml` uploads `runtime-evidence-report.md` and
+`runtime-evidence-samples.json` as artifacts; the report is not committed (Q4), only the
+baseline is.
 
-## Calibrating the tolerance
+## How the tolerance was calibrated
 
-`tolerance_hint` stays null until the shadow phase has produced multiple pinned-runner runs of
-the same commit. The recorded method is: for each scenario, take the relative spread of the
-final ratio across N runner runs, keep its 95th percentile, multiply by k, and use the largest
-value over scenarios. `calibration.method_version` records the formula version;
-`runner_runs`, `commit` and `collected_at` record where the numbers came from. No number is
-quoted here before that measurement exists. When the line is set, refresh it through
-`--update` rather than typing it into the JSON.
+The recorded method: for each scenario, take the relative spread of the final ratio across N
+runner runs of one commit, keep its 95th percentile, multiply by k, and use the largest value
+over scenarios. `calibration.method_version` records the formula version; `runner_runs`,
+`commit` and `collected_at` record where the numbers came from.
+
+The committed numbers come from **five pinned-runner shadow runs of one commit**
+(`2daedee686724231872b8d8dec6246b6aef82573`, 2026-12-08, all five attempts successful). For
+each scenario the five `current_ratio` values were parsed from the run logs, and the spread was
+measured as the **signed upward relative deviation of a run's final ratio from the median of
+the five runs** — `(r_i - median) / median` — because the gate only fails upward (slower).
+The p95 uses the nearest-rank rule, which with five runs is the maximum. With
+`k = 1.5`, the result is:
+
+```text
+tolerance_hint = round(k * max over scenarios of p95(upward deviation), 4) = 0.7329
+```
+
+The worst scenario is `parse_holdout_ndjson` (maximum upward deviation 0.4886, two-sided range
+0.5867): its cost ratio is about 0.26, so process-startup jitter dominates its noise. Every
+other scenario's maximum upward deviation sits between 0.13 and 0.27. The full per-scenario
+ratios, medians and spreads are recorded in the baseline's `calibration.per_scenario` for
+audit.
+
+Attempt 5 ran on a different runner allocation and was systematically above the attempt 1-4
+median on every scenario — by 14-27% on seven scenarios and by about 49% on
+`parse_holdout_ndjson` — real cross-run noise, not an environment fault. It is
+**retained, not discarded**: real pull requests will meet the same runner population again, and
+the max-based p95 already covers it, so no outlier exclusion was needed.
+
+Because the seed baseline rows were generated on a Windows host while the gate runs on
+`ubuntu-24.04`, current runner ratios sit far below the recorded baseline today; the calibrated
+line still bounds the runner noise that a refresh dispatch will formalise when the first
+ubuntu-24.04 baseline overwrites the seed. Re-calibrate the same way after any runner-image or
+sample-budget change, and refresh the numbers through `--update` rather than typing them into
+the JSON.
 
 ## Refresh discipline
 
@@ -120,9 +149,9 @@ baseline and never pushes. Upward moves past the recorded tolerance need one
 artifact is committed as its own change after human review. An incomplete baseline is never
 written, and `--update --only` merges instead of deleting unmeasured scenarios.
 
-## Switching to enforcement (T05, not done here)
+## The switch from shadow to enforcement
 
-One small PR performs all four steps: set `enforcement: "enforce"` and a positive calibrated
+One small PR performed all four steps: set `enforcement: "enforce"` and a positive calibrated
 `tolerance_hint`; move the job body unchanged into `ci.yml`; append `runtime-evidence` to
 `matrix-verdict.needs`; delete the standalone shadow workflow. `test_runtime_evidence_switch.py`
 refuses every half-switched state, and `test_matrix_verdict_gate.py` keeps the fan-in set exact.

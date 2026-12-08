@@ -1,9 +1,10 @@
-"""The shadow/enforce switch is one enum plus one physical job location (T04).
+"""The shadow/enforce switch is one enum plus one physical job location (T04/T05).
 
-The exact fan-in assertion in `test_matrix_verdict_gate.py` is why the shadow job lives in its
-own workflow. This file guards both directions of the switch so a future enforcement PR cannot
-leave a half-switched wiring behind: shadow must be outside ci.yml, enforce must be inside the
-fan-in with the standalone workflow removed.
+The exact fan-in assertion in `test_matrix_verdict_gate.py` is why the shadow job first lived in
+its own workflow. This file guards both directions of the switch so no future PR can leave a
+half-switched wiring behind: shadow must be outside ci.yml, enforce must be inside the fan-in
+with the standalone workflow removed. The committed baseline declares the mode; these tests
+assert the tree matches whatever it declares.
 """
 
 from __future__ import annotations
@@ -30,30 +31,44 @@ def load_gate():
     return module
 
 
-def test_shadow_job_is_outside_the_required_fan_in():
+def committed_mode() -> str:
+    return json.loads(BASELINE.read_text(encoding="utf-8"))["enforcement"]
+
+
+def test_the_declared_mode_matches_the_physical_wiring():
     gate = load_gate()
+    data = json.loads(BASELINE.read_text(encoding="utf-8"))
     text = CI.read_text(encoding="utf-8")
-    assert "runtime-evidence" not in gate.job_names(text)
-    assert "runtime-evidence" not in gate.fan_in_needs(text)
-    assert SHADOW.is_file()
+    if data["enforcement"] == "shadow":
+        assert "runtime-evidence" not in gate.job_names(text)
+        assert "runtime-evidence" not in gate.fan_in_needs(text)
+        assert SHADOW.is_file()
+    else:
+        assert "runtime-evidence" in gate.job_names(text)
+        assert "runtime-evidence" in gate.fan_in_needs(text)
+        assert not SHADOW.exists()
 
 
-def test_shadow_workflow_is_independent_and_names_the_check():
-    text = SHADOW.read_text(encoding="utf-8")
-    body = text.split("  runtime-evidence-shadow:\n", 1)[1]
-    assert "name: Runtime evidence (shadow — non-blocking)" in text
+def test_the_moved_job_keeps_the_shadow_body_shape():
+    """Enforce mode carries the same job body, renamed without the shadow suffix."""
+    text = CI.read_text(encoding="utf-8")
+    body = text.split("  runtime-evidence:\n", 1)[1]
+    assert "name: Runtime evidence\n" in body
     assert "needs: [changes]" in body
     assert "needs.changes.outputs.code == 'true'" in body
     assert "runs-on: ubuntu-24.04" in body
     assert "runtime_evidence_gate.py" in body
     assert "upload-artifact" in body
-    assert "SHADOW MODE" in GATE.read_text(encoding="utf-8")
+    if committed_mode() == "enforce":
+        assert "ENFORCE MODE" in GATE.read_text(encoding="utf-8")
+    else:
+        assert "SHADOW MODE" in GATE.read_text(encoding="utf-8")
 
 
-def test_the_seed_is_shadow_and_the_enforcer_is_not_half_wired():
+def test_the_declared_mode_is_wired_without_half_states():
     gate = load_gate()
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
-    assert data["enforcement"] == "shadow"
+    assert data["enforcement"] in ("shadow", "enforce")
     assert gate.check_switch_wiring(data) == []
 
 
@@ -63,6 +78,9 @@ def test_a_half_switch_in_either_direction_is_refused(tmp_path):
     (tmp_path / ".github" / "workflows").mkdir(parents=True)
     fake_ci = tmp_path / ".github" / "workflows" / "ci.yml"
     original = CI.read_text(encoding="utf-8")
+    # The committed tree is enforce-mode, so the shadow direction of this guard is simulated
+    # against the pre-switch ci.yml: the job removed and the fan-in edge reverted.
+    shadow_ci = original.split("  runtime-evidence:\n", 1)[0].replace("ir, runtime-evidence]", "ir]")
     fake_ci.write_text(original, encoding="utf-8")
     shadow_file = tmp_path / ".github" / "workflows" / "runtime-evidence-shadow.yml"
     shadow_file.write_text("shadow", encoding="utf-8")
@@ -81,7 +99,7 @@ def test_a_half_switch_in_either_direction_is_refused(tmp_path):
     data["enforcement"] = "shadow"
     data["tolerance_hint"] = None
     assert gate.check_switch_wiring(data, repo=tmp_path), "shadow with the job still in ci.yml"
-    fake_ci.write_text(original, encoding="utf-8")
+    fake_ci.write_text(shadow_ci, encoding="utf-8")
     assert gate.check_switch_wiring(data, repo=tmp_path), "shadow without its own workflow"
     shadow_file.write_text("name: Runtime evidence (shadow — non-blocking)", encoding="utf-8")
     assert gate.check_switch_wiring(data, repo=tmp_path) == []
