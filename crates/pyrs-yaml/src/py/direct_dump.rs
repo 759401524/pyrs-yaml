@@ -222,18 +222,18 @@ pub(crate) fn direct_dump_into(
     // One identity table per document, not per stream: a YAML anchor names a
     // node inside one document, and `dump_iterable` calls this once per
     // document, so each document scans and numbers its own graph from id001.
-    let mut shared: HashSet<usize> = HashSet::new();
-    let mut seen: HashSet<usize> = HashSet::new();
-    let mut walking: HashSet<usize> = HashSet::new();
-    collect_shared_ids(obj, &mut seen, &mut shared, &mut walking, 0);
+    // The scan itself allocates nothing for the common shape: `None` here is
+    // "no sharing found", and every identity question downstream is one
+    // `Option::is_none` branch (the Ir defence).
+    let shared = scan_shared_containers(obj);
     let mut w = DirectWriter {
         output: std::mem::take(output),
         indent_cache: vec![String::new()],
         sort_keys,
         shared,
-        anchors: HashMap::new(),
-        in_progress: HashSet::new(),
-        emitted: Vec::new(),
+        anchors: None,
+        in_progress: None,
+        emitted: None,
         anchor_counter: 0,
     };
     let result = match w.identity_enter(obj) {
@@ -259,70 +259,88 @@ pub(crate) fn direct_dump_into(
 }
 
 /// One pass over the object graph, recording the ids of dict/list/tuple objects
-/// reachable more than once. Scalars are skipped: Python interns small ints and
-/// short strings, so their `id()` equality is interpreter bookkeeping, not the
-/// user's sharing. A container currently on the walk's own path is a back edge
-/// — a cycle, which the write pass refuses — recorded as shared so the walk
-/// still terminates. The recursion mirrors the write pass's depth bound; a
+/// reachable more than once. `None` — the common shape — means nothing in the
+/// graph is shared, and the scan allocated nothing on the way to that answer:
+/// both of its working sets are lazy, so a tree (every container reached from
+/// exactly one parent) never touches a hash table at all. Scalars are skipped:
+/// Python interns small ints and short strings, so their `id()` equality is
+/// interpreter bookkeeping, not the user's sharing.
+///
+/// Termination and cycle marking need no on-path set: `seen` is the
+/// memoization — a repeated sighting returns immediately without recursing —
+/// so every id is walked at most once, a cycle's second arrival lands in the
+/// same `seen` branch and marks the container shared, and a DAG's subtree is
+/// never re-walked. The recursion mirrors the write pass's depth bound; a
 /// graph deeper than [`MAX_DEPTH`] fails the write anyway, so an early return
 /// costs nothing.
-fn collect_shared_ids(
-    obj: &Bound<'_, PyAny>,
-    seen: &mut HashSet<usize>,
-    shared: &mut HashSet<usize>,
-    walking: &mut HashSet<usize>,
-    depth: usize,
-) {
-    let is_container = obj.cast::<PyDict>().is_ok()
-        || obj.cast::<PyList>().is_ok()
-        || obj.cast::<PyTuple>().is_ok();
-    if !is_container || depth >= MAX_DEPTH {
-        return;
-    }
-    let id = obj.as_ptr() as usize;
-    if walking.contains(&id) {
-        shared.insert(id);
-        return;
-    }
-    if !seen.insert(id) {
-        shared.insert(id);
-        return;
-    }
-    walking.insert(id);
-    if let Ok(dict) = obj.cast::<PyDict>() {
-        for (_key, value) in dict.iter() {
-            collect_shared_ids(&value, seen, shared, walking, depth + 1);
+fn scan_shared_containers(obj: &Bound<'_, PyAny>) -> Option<HashSet<usize>> {
+    fn walk(
+        obj: &Bound<'_, PyAny>,
+        seen: &mut Option<HashSet<usize>>,
+        shared: &mut Option<HashSet<usize>>,
+        depth: usize,
+    ) {
+        let is_container = obj.cast::<PyDict>().is_ok()
+            || obj.cast::<PyList>().is_ok()
+            || obj.cast::<PyTuple>().is_ok();
+        if !is_container || depth >= MAX_DEPTH {
+            return;
         }
-    } else if let Ok(list) = obj.cast::<PyList>() {
-        for item in list.iter() {
-            collect_shared_ids(&item, seen, shared, walking, depth + 1);
+        let id = obj.as_ptr() as usize;
+        match seen {
+            // Already walked once: a second arrival is the sharing the scan
+            // exists to find. Return without recursing — `seen` is the
+            // memoization that keeps every id walked at most once, which is
+            // what stops a DAG's subtree from being re-walked and a cycle
+            // from looping.
+            Some(seen) => {
+                if !seen.insert(id) {
+                    shared.get_or_insert_with(HashSet::new).insert(id);
+                    return;
+                }
+            }
+            None => *seen = Some(HashSet::from([id])),
         }
-    } else if let Ok(tuple) = obj.cast::<PyTuple>() {
-        for item in tuple.iter() {
-            collect_shared_ids(&item, seen, shared, walking, depth + 1);
+        if let Ok(dict) = obj.cast::<PyDict>() {
+            for (_key, value) in dict.iter() {
+                walk(&value, seen, shared, depth + 1);
+            }
+        } else if let Ok(list) = obj.cast::<PyList>() {
+            for item in list.iter() {
+                walk(&item, seen, shared, depth + 1);
+            }
+        } else if let Ok(tuple) = obj.cast::<PyTuple>() {
+            for item in tuple.iter() {
+                walk(&item, seen, shared, depth + 1);
+            }
         }
     }
-    walking.remove(&id);
+    let mut seen: Option<HashSet<usize>> = None;
+    let mut shared: Option<HashSet<usize>> = None;
+    walk(obj, &mut seen, &mut shared, 0);
+    shared
 }
 
 struct DirectWriter {
     output: String,
     indent_cache: Vec<String>,
     sort_keys: bool,
-    /// Container ids the pre-scan found reachable more than once. Empty for an
-    /// unshared graph, which makes every identity question one branch — the
-    /// Ir defence for documents that share nothing.
-    shared: HashSet<usize>,
+    /// Container ids the pre-scan found reachable more than once. `None` — the
+    /// common shape — makes every identity question one `is_none` branch and
+    /// this whole table allocation-free: the Ir defence for documents that
+    /// share nothing. Every other field is lazy for the same reason; a
+    /// document with sharing is the rare case that pays for them.
+    shared: Option<HashSet<usize>>,
     /// Shared container ids already emitted with their anchor, keyed by the
     /// CPython object address (`id()`). An entry exists exactly while its
     /// first emission has been written, so a later sighting aliases it.
-    anchors: HashMap<usize, String>,
+    anchors: Option<HashMap<usize, String>>,
     /// Container ids whose body is being written right now: the cycle guard
     /// (ruling D5). Nesting, so remove-on-exit is sound.
-    in_progress: HashSet<usize>,
+    in_progress: Option<HashSet<usize>>,
     /// Every anchor handed out, in emission order, so a truncated compact
     /// attempt can undo the definitions its rewound region made.
-    emitted: Vec<(usize, String)>,
+    emitted: Option<Vec<(usize, String)>>,
     anchor_counter: usize,
 }
 
@@ -360,32 +378,40 @@ impl DirectWriter {
     /// The identity decision for a container about to be written. Called at
     /// the four emission sites (root, mapping value, dash item of each kind)
     /// — never for scalars, never for empty containers, whose flow spelling
-    /// carries no identity. The `shared.is_empty()` branch is the fast path:
-    /// an unshared graph asks one `HashSet::is_empty` per container and never
-    /// touches the table (the Ir defence).
+    /// carries no identity. `shared: None` is the fast path: one `is_none`
+    /// branch per container, and the other three fields are never touched
+    /// (never allocated) on an unshared graph.
     fn identity_enter(&mut self, obj: &Bound<'_, PyAny>) -> PyResult<SharedDisposition> {
-        if self.shared.is_empty() {
+        let Some(shared) = self.shared.as_ref() else {
             return Ok(SharedDisposition::NotShared);
-        }
+        };
         let id = obj.as_ptr() as usize;
-        if !self.shared.contains(&id) {
+        if !shared.contains(&id) {
             return Ok(SharedDisposition::NotShared);
         }
-        if self.in_progress.contains(&id) {
+        if self
+            .in_progress
+            .as_ref()
+            .is_some_and(|set| set.contains(&id))
+        {
             // The container is reachable from itself: copying it never
             // terminates, and the load projection reads a recursive alias back
             // as a `None` placeholder — data distortion (ruling D5). Refusal,
             // with the same exception the depth guard raises.
             return Err(self.depth_error());
         }
-        if let Some(name) = self.anchors.get(&id) {
-            return Ok(SharedDisposition::Reference(name.clone()));
+        if let Some(name) = self.anchors.as_ref().and_then(|map| map.get(&id)).cloned() {
+            return Ok(SharedDisposition::Reference(name));
         }
         self.anchor_counter += 1;
         let name = format!("id{:03}", self.anchor_counter);
-        self.anchors.insert(id, name.clone());
-        self.in_progress.insert(id);
-        self.emitted.push((id, name.clone()));
+        self.anchors
+            .get_or_insert_with(HashMap::new)
+            .insert(id, name.clone());
+        self.in_progress.get_or_insert_with(HashSet::new).insert(id);
+        self.emitted
+            .get_or_insert_with(Vec::new)
+            .push((id, name.clone()));
         Ok(SharedDisposition::Define { id, name })
     }
 
@@ -393,7 +419,9 @@ impl DirectWriter {
     /// sibling sighting aliases instead of reading as a cycle. A body that
     /// errored leaves the id behind, but a failed dump discards the writer.
     fn identity_exit(&mut self, id: usize) {
-        self.in_progress.remove(&id);
+        if let Some(set) = self.in_progress.as_mut() {
+            set.remove(&id);
+        }
     }
 
     /// Undo the anchor definitions a rewound write region made (the compact
@@ -401,9 +429,18 @@ impl DirectWriter {
     /// only inlineables scalars, nulls and empty containers — so this is the
     /// guard that keeps the invariant true if the inlineable rule ever widens.
     fn rollback_anchors(&mut self, emitted_start: usize, counter: usize) {
-        for (id, _name) in self.emitted.drain(emitted_start..) {
-            self.anchors.remove(&id);
-            self.in_progress.remove(&id);
+        if let Some(log) = self.emitted.as_mut()
+            && log.len() > emitted_start
+        {
+            let rolled_back: Vec<(usize, String)> = log.drain(emitted_start..).collect();
+            for (id, _name) in rolled_back {
+                if let Some(map) = self.anchors.as_mut() {
+                    map.remove(&id);
+                }
+                if let Some(set) = self.in_progress.as_mut() {
+                    set.remove(&id);
+                }
+            }
         }
         self.anchor_counter = counter;
     }
@@ -720,7 +757,7 @@ impl DirectWriter {
         // or a truncated compact line would leave an anchor whose definition
         // was just deleted (and re-numbering would drift). Snapshot the
         // emission log and the counter together.
-        let emitted_start = self.emitted.len();
+        let emitted_start = self.emitted.as_ref().map_or(0, Vec::len);
         let counter = self.anchor_counter;
         for (pi, (key, value)) in dict.iter().enumerate() {
             if pi > 0 {
