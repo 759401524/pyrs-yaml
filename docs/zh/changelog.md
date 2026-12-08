@@ -19,6 +19,12 @@ status: new
 
 #### 变更
 
+- **jq/yq 兼容外壳的原生命令清单现在由测试钉在 clap 命令树上** —— `compat.rs` 的
+  `NATIVE_COMMANDS` 判定 argv 首词是 pyq 自身语法还是 jq/yq 表达式，但此前没有任何测试把它
+  与 clap `Command` 枚举绑定：只往 `lib.rs` 加新 verb 时，壳会把它当表达式无声翻译，而所有
+  门禁保持全绿。新增 crate 测试从 clap 运行时 API 派生子命令集合（绝不手抄第四份清单）并
+  断言全等，失败消息点名漂移的一侧。cli-parity prek 钩子的触发文件现在也包含 `compat.rs`。
+
 - **CLI parity 门禁将两条命令面绑定在一起，并修好它发现的两处文档漂移** ——
   `scripts/check_cli_parity.py` 从 `app.py` 度量 Python CLI 的动词（装有 cli extra
   时还会与已注册的 cyclopts `App` 交叉核对），从 `lib.rs` 里的 clap `Command` 枚举

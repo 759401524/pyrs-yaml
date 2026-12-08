@@ -17,6 +17,14 @@ status: new
 
 #### 変更
 
+- **jq/yq 互換シェルのネイティブコマンド一覧を clap コマンドツリーにテストで固定** ——
+  `compat.rs` の `NATIVE_COMMANDS` は argv の先頭語が pyq 独自の文法か jq/yq 式かを判定しますが、
+  これを clap `Command` 列挙と結び付けるテストが存在しませんでした。`lib.rs` だけに新しい動詞を
+  追加すると、シェルはそれを式として無音に翻訳し、すべてのゲートは緑のままになります。crate テストが
+  clap のランタイム API からサブコマンド集合を導出し（4 つ目の手書き一覧は決して作らない）、全同値を
+  断言し、失敗メッセージでずれた側を名指しします。cli-parity prek フックの対象ファイルにも
+  `compat.rs` を追加しました。
+
 - **CLI parity ゲートが 2 つのコマンド面を束ね、見つけた 2 件のドキュメント逸脱を修正** —
   `scripts/check_cli_parity.py` は Python 版 CLI の動詞を `app.py` から計測し（cli extra が
   導入済みなら登録済みの cyclopts `App` とも突き合わせ）、pyq の動詞を `lib.rs` の

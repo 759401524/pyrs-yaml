@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **The jq/yq compatibility shell's native-command list is now pinned to the clap command
+  tree by a test** — `compat.rs`'s `NATIVE_COMMANDS` decides whether an argv's first word is
+  pyq's own grammar or a jq/yq expression, but nothing bound it to the clap `Command` enum,
+  so a verb added to `lib.rs` alone would be silently translated as an expression while every
+  gate stayed green. A crate test now derives the subcommand set from clap's runtime API
+  (never a fourth hand-copied list) and asserts full equality, naming the drifted side in
+  its failure message. The cli-parity prek hook now also fires on `compat.rs`.
+
 - **A CLI parity gate now holds the two command surfaces together, and the drift it caught is
   fixed** — `scripts/check_cli_parity.py` measures the Python CLI's verbs from `app.py`
   (cross-checked against the registered cyclopts `App` when the cli extra is installed) and
