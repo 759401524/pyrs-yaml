@@ -160,6 +160,7 @@ fn extract_scalar_value(obj: &Bound<'_, PyAny>) -> PyResult<Option<ScalarValue>>
     Ok(None)
 }
 
+#[inline]
 fn classify(obj: &Bound<'_, PyAny>) -> Kind {
     if obj.is_none() {
         return Kind::Null;
@@ -208,8 +209,15 @@ pub(crate) fn direct_dump_with_options(
     sort_keys: bool,
     share_aliases: bool,
 ) -> PyResult<String> {
+    // The split happens here, not through `direct_dump_into`, so the counted
+    // chain is two levels deep (`with_options` -> `dump_impl`), the same shape
+    // the pre-identity writer had (`with_options` -> `into`).
     let mut output = String::new();
-    direct_dump_into(py, obj.bind(py), sort_keys, share_aliases, &mut output)?;
+    if share_aliases {
+        dump_impl::<true>(py, obj.bind(py), sort_keys, &mut output)?;
+    } else {
+        dump_impl::<false>(py, obj.bind(py), sort_keys, &mut output)?;
+    }
     Ok(output)
 }
 
@@ -389,6 +397,7 @@ enum SharedDisposition {
 }
 
 impl<const IDENTITY: bool> DirectWriter<IDENTITY> {
+    #[inline]
     fn write_indent(&mut self, width: usize) {
         if self.indent_cache.len() <= width {
             self.indent_cache.resize(width + 1, String::new());
@@ -482,6 +491,7 @@ impl<const IDENTITY: bool> DirectWriter<IDENTITY> {
 
     /// Mirror of `Serializer::serialize_node_internal` for Python objects.
     /// Depth check is delegated to [`write_node_with_kind`].
+    #[inline]
     fn write_node(
         &mut self,
         py: Python,
@@ -495,6 +505,7 @@ impl<const IDENTITY: bool> DirectWriter<IDENTITY> {
 
     /// Like [`write_node`] but takes a pre-classified [`Kind`] to avoid
     /// re-classifying when the caller already knows the kind.
+    #[inline]
     fn write_node_with_kind(
         &mut self,
         py: Python,
@@ -741,6 +752,7 @@ impl<const IDENTITY: bool> DirectWriter<IDENTITY> {
     /// the dash line in both writers; the route-parity table over the two writers
     /// (`tests/test_route_parity.py`) found the same decision missing at the mapping-value
     /// site here, where the node writer had already inlined it.
+    #[inline]
     fn is_empty_container(obj: &Bound<'_, PyAny>) -> bool {
         if let Ok(dict) = obj.cast::<PyDict>() {
             return dict.is_empty();
@@ -761,6 +773,7 @@ impl<const IDENTITY: bool> DirectWriter<IDENTITY> {
     /// which is the right one anyway: a 602-character key spells at 1209 once quoted.
     /// Bytes bound characters from above, so a spelling that fits the window in bytes
     /// fits it in characters and the walk is skipped on the hot path.
+    #[inline]
     fn key_spelling_crosses_window(&self, key_start: usize) -> bool {
         self.output.len() - key_start > SIMPLE_KEY_WINDOW
             && self.output[key_start..].chars().count() > SIMPLE_KEY_WINDOW
