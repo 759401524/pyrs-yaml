@@ -892,6 +892,14 @@ where
 
     // Root: mutate then full re-serialize.
     if segments.is_empty() {
+        // Aliases carry metadata now, so the mutate closure would actually
+        // stick - but the writer still emits only `*name`, so a comment
+        // written here would be silently dropped on re-serialize. Refuse like
+        // every non-root alias edit does (the pre-change behaviour was a
+        // silent no-op only because `meta_mut` returned `None`).
+        if matches!(node, CustomNode::Alias { .. }) {
+            return Err("cannot-edit-alias".to_string());
+        }
         let eligible = eligible_path(&path_nodes(node, &[]).map_err(|e| e.to_string())?);
         mutate(node);
         let text = crate::serializer::to_yaml_with_options(
@@ -1080,7 +1088,7 @@ pub fn remove_tag_path(
 /// (`*defaults: 1`), and renaming the anchor it points at breaks that line as surely as a value.
 fn any_alias_names(node: &CustomNode, anchor: &str) -> bool {
     match node {
-        CustomNode::Alias { name } => name == anchor,
+        CustomNode::Alias { name, .. } => name == anchor,
         CustomNode::Mapping { pairs, .. } => pairs
             .iter()
             .any(|(key, value)| any_alias_names(key, anchor) || any_alias_names(value, anchor)),
@@ -1146,7 +1154,7 @@ fn anchors_in(node: &CustomNode, into: &mut Vec<String>) {
 /// The alias names a subtree carries, the dual of [`anchors_in`]: a use rather than a definition.
 fn aliases_in(node: &CustomNode, into: &mut Vec<String>) {
     match node {
-        CustomNode::Alias { name } => into.push(name.to_string()),
+        CustomNode::Alias { name, .. } => into.push(name.to_string()),
         CustomNode::Mapping { pairs, .. } => {
             for (key, value) in pairs.iter() {
                 aliases_in(key, into);
@@ -1857,5 +1865,39 @@ mod tests {
         let emitted = to_yaml(&node);
         assert_eq!(emitted, "other: 2\n");
         parse(&emitted, Schema::Core).expect("the emission still parses");
+    }
+
+    /// Aliases carry `NodeMeta` now, so the mutate closures would actually
+    /// stick on an alias — but the writer still emits only `*name`, so a
+    /// comment written through an edit would be silently dropped on
+    /// re-serialize. Every alias edit stays refused, root included (the
+    /// pre-change root behaviour was a silent no-op only because `meta_mut`
+    /// returned `None` for the variant).
+    #[test]
+    fn a_metadata_edit_through_an_alias_is_refused_wherever_it_reaches() {
+        let comment = crate::ast::Comment {
+            text: "note".into(),
+            standalone: false,
+        };
+
+        // Root alias, reached with an empty path (programmatic AST shape —
+        // a parsed root alias cannot name a defined anchor, so this is the
+        // only way the root branch is reachable with an `Alias` node).
+        let mut root = crate::ast::CustomNode::Alias {
+            name: "x".into(),
+            meta: crate::ast::NodeMeta::default(),
+        };
+        let error = set_comment_path(&mut root, &[], comment.clone(), "", None)
+            .expect_err("a root alias cannot carry an emitted comment");
+        assert_eq!(error, "cannot-edit-alias");
+
+        // A non-root alias, reached through its mapping path — the guard the
+        // ruling requires not to loosen now that `meta()` returns `Some`.
+        let source = "a: &x 1\nb: *x\n";
+        let mut node = parse(source, Schema::Core).expect("the fixture parses");
+        let error = set_comment_path(&mut node, &segments("b"), comment, source, None)
+            .expect_err("an alias value cannot carry an emitted comment");
+        assert_eq!(error, "cannot-edit-alias");
+        assert_eq!(to_yaml(&node), source, "the refused edit changed nothing");
     }
 }

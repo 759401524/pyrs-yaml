@@ -196,7 +196,7 @@ fn inline_dropped_uses(
     dropped: &NodeMap<String, CustomNode>,
     defined: &mut Vec<String>,
 ) -> Vec<(String, CustomNode)> {
-    if let CustomNode::Alias { name } = node {
+    if let CustomNode::Alias { name, .. } = node {
         let Some(replacement) = dropped.get(name).cloned() else {
             return Vec::new();
         };
@@ -630,8 +630,11 @@ pub(crate) fn convert_tag(tag: &granit_parser::Tag) -> Tag {
 /// `SerializeOptions::default()`, not hardcoded). Flow containers are skipped:
 /// the gate is doc-wide, so flow docs stay eligible — only flow *regions* fall
 /// back (Task 4 P4). CRLF/BOM docs and docs whose layout can't be verified
-/// (missing source ranges: merged keys, aliases, programmatic AST) always fall
-/// back (P1).
+/// (missing source ranges: merged keys, programmatic AST) always fall
+/// back (P1). Alias keys and alias items are excluded explicitly rather
+/// than through the missing-range accident, because aliases now carry
+/// ranges; an alias used as a mapping *value* never affected eligibility
+/// and still does not.
 pub fn check_default_layout(node: &CustomNode, text: &str) -> bool {
     if text.contains('\r') || text.starts_with('\u{FEFF}') {
         return false;
@@ -687,6 +690,14 @@ pub fn check_node_layout(
                 return true;
             }
             for (key, value) in pairs {
+                // Aliases now carry source ranges, but splice eligibility for a
+                // document that uses one as a key is kept excluded explicitly:
+                // the exclusion used to be an accident of aliases having no
+                // range at all, and the ruling keeps splice qualification
+                // unchanged (an alias-valued document is separate behaviour).
+                if matches!(key, CustomNode::Alias { .. }) {
+                    return false;
+                }
                 let Some(key_range) = key.source_range() else {
                     return false; // merged keys / programmatic nodes: not verifiable
                 };
@@ -734,6 +745,12 @@ pub fn check_node_layout(
                 return true;
             }
             for item in items {
+                // Same explicit exclusion as alias keys above: alias items used
+                // to fail here for lack of a range, and the ruling keeps that
+                // fallback now that they carry one.
+                if matches!(item, CustomNode::Alias { .. }) {
+                    return false;
+                }
                 let Some(item_range) = item.source_range() else {
                     return false;
                 };
@@ -1788,7 +1805,7 @@ impl<'a> SpannedEventReceiver<'a> for AstReceiver<'a> {
                 self.on_sequence_start(anchor_id, tag, span);
             }
             Event::SequenceEnd => self.on_sequence_end(span),
-            Event::Alias(anchor_id) => self.on_alias_event(anchor_id),
+            Event::Alias(anchor_id) => self.on_alias_event(anchor_id, span),
             Event::Comment(text, placement) => self.on_comment_event(&text, placement, span),
             _ => {} // granit_parser::Event is #[non_exhaustive]
         }
@@ -2304,16 +2321,24 @@ impl<'a> AstReceiver<'a> {
         }
     }
 
-    /// Handle `Alias`: resolve the anchor name and push an alias node.
-    /// Extracted from `on_event`.
-    fn on_alias_event(&mut self, anchor_id: usize) {
+    /// Handle `Alias`: resolve the anchor name, record the `*name` span and
+    /// push an alias node. Extracted from `on_event`.
+    ///
+    /// granit's scanner opens the alias token's span on the `*` and closes it
+    /// after the last name character, so the recorded range covers exactly
+    /// `*name`. The comment slot stays empty: trailing notes are still
+    /// re-homed onto the owning key below (behaviour-compatibility red line).
+    fn on_alias_event(&mut self, anchor_id: usize, span: Span) {
         let alias_name = self
             .anchors
             .get(&anchor_id)
             .cloned()
             .unwrap_or_else(|| format!("alias_{}", anchor_id));
 
-        let node = CustomNode::Alias { name: alias_name };
+        let node = CustomNode::Alias {
+            name: alias_name,
+            meta: NodeMeta::with_source_range(self.span_to_byte_range(&span)),
+        };
         self.push_node(node);
     }
 
@@ -4696,6 +4721,74 @@ mod tests {
         )
         .unwrap();
         assert!(!check_default_layout(&node, "\u{FEFF}a: 1\n")); // BOM -> fallback (P1)
+    }
+
+    fn first_alias(node: &CustomNode) -> Option<&CustomNode> {
+        match node {
+            CustomNode::Alias { .. } => Some(node),
+            CustomNode::Mapping { pairs, .. } => pairs
+                .iter()
+                .find_map(|(k, v)| first_alias(k).or_else(|| first_alias(v))),
+            CustomNode::Sequence { items, .. } => items.iter().find_map(first_alias),
+            _ => None,
+        }
+    }
+
+    /// granit's scanner opens the alias token's span on the `*` and closes it
+    /// after the last name character, so the recorded range slices exactly
+    /// `*name` out of the source. This is the ruling-unclear probe from the
+    /// design: if granit ever changes span semantics (position without end),
+    /// the span recording degrades to start + name length and this test is
+    /// the tripwire.
+    #[test]
+    fn an_alias_records_the_span_of_its_token() {
+        let source = "a: &x 1\nb: *x\n";
+        let node = parse_with_options(source, true, YamlSchema::Core, 1000, DuplicateKeys::AsIs)
+            .expect("the fixture parses");
+        let alias = first_alias(&node).expect("the document carries an alias");
+        let range = alias
+            .source_range()
+            .expect("the parser records the *name span on an alias");
+        assert_eq!(
+            &source[range.clone()],
+            "*x",
+            "the span covers exactly the alias token"
+        );
+    }
+
+    /// Splice eligibility for alias keys and alias items used to be an
+    /// accident: aliases had no source range, so the layout walk bailed on
+    /// the missing range. Aliases carry ranges now, so the exclusion is
+    /// explicit (ruling D3: splice qualification is unchanged).
+    #[test]
+    fn an_alias_as_a_key_or_an_item_keeps_the_document_out_of_splice() {
+        let key_doc = "a: &x 1\n*x : 2\n";
+        let node = parse_with_options(key_doc, true, YamlSchema::Core, 1000, DuplicateKeys::AsIs)
+            .expect("the alias-key fixture parses");
+        assert!(
+            !check_default_layout(&node, key_doc),
+            "an alias key must keep the splice fallback"
+        );
+
+        let item_doc = "a: &x 1\nb:\n  - *x\n";
+        let node = parse_with_options(item_doc, true, YamlSchema::Core, 1000, DuplicateKeys::AsIs)
+            .expect("the alias-item fixture parses");
+        assert!(
+            !check_default_layout(&node, item_doc),
+            "an alias item must keep the splice fallback"
+        );
+    }
+
+    /// The exclusion never applied to an alias used as a mapping *value* (the
+    /// value arm checks nothing about it), and the ruling keeps that: pinning
+    /// this is what stops the explicit alias guards above from silently
+    /// widening into a doc-wide exclusion.
+    #[test]
+    fn an_alias_as_a_mapping_value_never_affected_splice_eligibility() {
+        let doc = "a: &x 1\nb: *x\n";
+        let node = parse_with_options(doc, true, YamlSchema::Core, 1000, DuplicateKeys::AsIs)
+            .expect("the fixture parses");
+        assert!(check_default_layout(&node, doc));
     }
 
     #[test]

@@ -63,7 +63,7 @@ fn collect_anchor(node: &CustomNode, into: &mut BTreeSet<String>) {
 }
 
 fn collect_alias(node: &CustomNode, into: &mut BTreeSet<String>) {
-    if let CustomNode::Alias { name } = node {
+    if let CustomNode::Alias { name, .. } = node {
         into.insert(name.clone());
     }
     match node {

@@ -1196,7 +1196,7 @@ impl Serializer {
                 in_value_context,
             )?,
             CustomNode::Null { meta, .. } => self.write_null_node(meta, indent_width)?,
-            CustomNode::Alias { name } => self.write_alias_node(name, indent_width)?,
+            CustomNode::Alias { name, .. } => self.write_alias_node(name, indent_width)?,
         }
         Ok(())
     }
@@ -1686,6 +1686,12 @@ impl Serializer {
     }
 
     /// Serialize an alias node (`*name`). Extracted from `serialize_node_internal`.
+    ///
+    /// Boundary note: alias nodes carry `NodeMeta` now, but the writer still
+    /// emits only `*name` — a trailing note on an alias continues to be
+    /// managed by the parser's re-homing path onto the owning key, not read
+    /// from the alias's own comment slot. If aliases ever gain self-carried
+    /// comments in emission, this is the hook point.
     fn write_alias_node(&mut self, name: &str, indent_width: usize) -> Result<(), SerializeError> {
         self.write_indent(indent_width);
         self.output.push('*');
@@ -1816,7 +1822,7 @@ impl Serializer {
             }
             self.write_indent(indent_width);
             self.output.push('?');
-            if let CustomNode::Alias { name } = key {
+            if let CustomNode::Alias { name, .. } = key {
                 // Two tokens fit on the marker line, and that is how the source spelled it. An
                 // indented body would be legal but would invent a shape the reader never had, so
                 // the alias stays on the `?` line and its value may follow `: ` inline.
@@ -2564,7 +2570,7 @@ impl Serializer {
         // line to the key, so a key note cannot be written after the value.
         let key_note = flow_member_note(key);
         match key {
-            CustomNode::Alias { name } => {
+            CustomNode::Alias { name, .. } => {
                 self.output.push_str("? *");
                 self.output.push_str(name);
                 // The space before the colon belongs to the marker form: `*x:` reads back as an
@@ -2737,7 +2743,7 @@ impl Serializer {
                 }
                 self.output.push(']');
             }
-            CustomNode::Alias { name } => {
+            CustomNode::Alias { name, .. } => {
                 self.output.push('*');
                 self.output.push_str(name);
             }
@@ -3526,7 +3532,7 @@ fn alias_precedes_definition<'a>(
     local: &[&str],
     seen: &mut Vec<&'a str>,
 ) -> bool {
-    if let CustomNode::Alias { name } = node {
+    if let CustomNode::Alias { name, .. } = node {
         let name = name.as_str();
         return local.contains(&name) && !seen.contains(&name);
     }

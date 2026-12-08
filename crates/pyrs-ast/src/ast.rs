@@ -202,7 +202,8 @@ impl Hash for Tag {
     }
 }
 
-/// Metadata shared by all content-bearing node variants (not Alias).
+/// Metadata shared by every node variant (including `Alias`, which carries
+/// one so the receiver can record the `*name` span).
 ///
 /// PR #114 introduced two fidelity slots (`leading_comment` and
 /// `blank_before`) so a section header or array-of-tables element can
@@ -832,7 +833,17 @@ pub enum CustomNode {
         meta: NodeMeta,
     },
     /// Alias reference (*alias)
-    Alias { name: String },
+    ///
+    /// Carries the same `NodeMeta` as every content-bearing variant so the
+    /// receiver can record the `*name` span. Identity stays name-only: both
+    /// `Hash` and `PartialEq` ignore `meta` (the alias folds by its spelled
+    /// name, and `meta` is decoration the way `source_range` is decoration on
+    /// the other variants).
+    Alias {
+        name: String,
+        /// Shared metadata (comment, anchor, tag, source_range)
+        meta: NodeMeta,
+    },
 }
 
 impl Hash for CustomNode {
@@ -884,9 +895,14 @@ impl Hash for CustomNode {
                 state.write_u8(3);
                 meta.hash_custom_node_identity(state);
             }
-            CustomNode::Alias { name } => {
+            CustomNode::Alias { name, .. } => {
                 state.write_u8(4);
                 name.hash(state);
+                // `meta` is deliberately not hashed: `CustomNode::eq` compares
+                // aliases by name only (alias-as-key folds by its spelled
+                // name), and a field Eq ignores but Hash reads gives two equal
+                // nodes two digests - the one rule a `Hash` implementation may
+                // not break. Same rule as `block_indent` above.
             }
         }
     }
@@ -1039,7 +1055,7 @@ impl PartialEq for CustomNode {
             (CustomNode::Null { meta: a, .. }, CustomNode::Null { meta: a2, .. }) => {
                 a.comment == a2.comment && a.anchor() == a2.anchor() && a.tag() == a2.tag()
             }
-            (CustomNode::Alias { name: a }, CustomNode::Alias { name: a2 }) => a == a2,
+            (CustomNode::Alias { name: a, .. }, CustomNode::Alias { name: a2, .. }) => a == a2,
             _ => false,
         }
     }
@@ -1200,7 +1216,8 @@ impl CustomNode {
     ///
     /// # Returns
     /// 返回 `Some(&Comment)` 如果节点有注释，否则返回 `None`。
-    /// `Alias` 变体始终返回 `None`。
+    /// `Alias` 变体同样携带注释槽，但解析器仍将尾注 re-home 到所属键上，
+    /// 所以解析产物中 alias 的注释通常为 `None`。
     ///
     /// # Examples
     /// ```rust
@@ -1220,7 +1237,7 @@ impl CustomNode {
     /// # Arguments
     /// * `new_comment` - 要附加的注释对象。
     ///
-    /// 对 `Alias` 变体调用此方法是空操作。
+    /// 对 `Alias` 变体同样生效（别名携带元数据槽）。
     ///
     /// # Examples
     /// ```rust
@@ -1284,7 +1301,8 @@ impl CustomNode {
     }
 
     /// Set the leading (standalone) comment, replacing every note already
-    /// there. Allocates the boxed `NodeDecor` on first write. No-op on `Alias`.
+    /// there. Allocates the boxed `NodeDecor` on first write. Also effective
+    /// on `Alias`.
     ///
     /// PR #117 makes the write atomic across both conventions: if a
     /// legacy standalone note lives in the older `comment` slot (as
@@ -1355,7 +1373,7 @@ impl CustomNode {
     }
 
     /// Record a preceding blank-line hint. Allocates the boxed
-    /// `NodeDecor` on first `true` write. No-op on `Alias`.
+    /// `NodeDecor` on first `true` write. Also effective on `Alias`.
     pub fn set_blank_before(&mut self, blank: bool) {
         if let Some(meta) = self.meta_mut() {
             if blank {
@@ -1371,14 +1389,15 @@ impl CustomNode {
     ///
     /// # Returns
     /// 返回 `Some(&Range<usize>)` 表示节点覆盖的 `[start, end)` 字节范围，
-    /// 或 `None` 表示没有范围信息（例如编程式构造的节点或 `Alias` 变体）。
+    /// 或 `None` 表示没有范围信息（例如编程式构造的节点）。
+    /// 解析器为 `Alias` 记录 `*name` token 的字节区间。
     pub fn source_range(&self) -> Option<&Range<usize>> {
         self.meta().and_then(|m| m.source_range())
     }
 
     /// 设置节点在原始源文本中的字节区间。
     ///
-    /// 对 `Alias` 变体调用此方法是空操作（别名永远不携带源区间）。
+    /// 对 `Alias` 变体同样生效（解析器用它记录 `*name` 的区间）。
     pub fn set_source_range(&mut self, r: Range<usize>) {
         if let Some(meta) = self.meta_mut() {
             meta.set_source_range(r);
@@ -1389,7 +1408,7 @@ impl CustomNode {
     ///
     /// # Returns
     /// 返回 `Some(&str)` 锚点名称，或 `None` 表示无锚点。
-    /// `Alias` 变体始终返回 `None`。
+    /// `Alias` 变体同样读取元数据槽，但解析产物中 alias 从不携带锚点。
     ///
     /// # Examples
     /// ```rust
@@ -1408,7 +1427,7 @@ impl CustomNode {
         self.meta().and_then(|m| m.anchor())
     }
 
-    /// Set the node's anchor name. No-op on `Alias`.
+    /// Set the node's anchor name. Also effective on `Alias`.
     ///
     /// # Examples
     /// ```rust
@@ -1424,7 +1443,7 @@ impl CustomNode {
         }
     }
 
-    /// Remove the node's anchor. No-op on `Alias`.
+    /// Remove the node's anchor. Also effective on `Alias`.
     pub fn remove_anchor(&mut self) {
         if let Some(meta) = self.meta_mut() {
             meta.clear_anchor();
@@ -1451,7 +1470,7 @@ impl CustomNode {
         }
     }
 
-    /// Remove the node's tag. No-op on `Alias`.
+    /// Remove the node's tag. Also effective on `Alias`.
     pub fn remove_tag(&mut self) {
         if let Some(meta) = self.meta_mut() {
             meta.clear_tag();
@@ -1462,7 +1481,7 @@ impl CustomNode {
     ///
     /// # Returns
     /// 返回 `Some(&Tag)` 如果节点有标签，否则返回 `None`。
-    /// `Alias` 变体始终返回 `None`。
+    /// `Alias` 变体同样读取元数据槽，但解析产物中 alias 从不携带标签。
     ///
     /// # Examples
     /// ```rust
@@ -1486,7 +1505,7 @@ impl CustomNode {
     /// # Arguments
     /// * `new_tag` - 要附加的标签对象。
     ///
-    /// 对 `Alias` 变体调用此方法是空操作。
+    /// 对 `Alias` 变体同样生效（别名携带元数据槽）。
     ///
     /// # Examples
     /// ```rust
@@ -1606,25 +1625,35 @@ impl CustomNode {
         }
     }
 
-    /// Access the shared metadata of a content-bearing variant.
+    /// Access the shared metadata of any variant, `Alias` included.
+    ///
+    /// The `Alias` variant carries a `NodeMeta` since the alias-span change:
+    /// the receiver records the `*name` byte range in it, and the comment
+    /// slot exists for API symmetry even though the parser still re-homes
+    /// trailing notes onto the owning key and the writer still emits only
+    /// `*name`.
     fn meta(&self) -> Option<&NodeMeta> {
         match self {
             CustomNode::Scalar { meta, .. }
             | CustomNode::Mapping { meta, .. }
             | CustomNode::Sequence { meta, .. }
-            | CustomNode::Null { meta, .. } => Some(meta),
-            CustomNode::Alias { .. } => None,
+            | CustomNode::Null { meta, .. }
+            | CustomNode::Alias { meta, .. } => Some(meta),
         }
     }
 
-    /// Mutably access the shared metadata of a content-bearing variant.
+    /// Mutably access the shared metadata of any variant, `Alias` included.
+    ///
+    /// Note: the editing layer refuses metadata edits that reach an `Alias`
+    /// through a path (see `pyrs-yaml-core/src/editing/plan.rs`), so this
+    /// accessor being total does not widen what callers may edit.
     fn meta_mut(&mut self) -> Option<&mut NodeMeta> {
         match self {
             CustomNode::Scalar { meta, .. }
             | CustomNode::Mapping { meta, .. }
             | CustomNode::Sequence { meta, .. }
-            | CustomNode::Null { meta, .. } => Some(meta),
-            CustomNode::Alias { .. } => None,
+            | CustomNode::Null { meta, .. }
+            | CustomNode::Alias { meta, .. } => Some(meta),
         }
     }
 }
@@ -1908,7 +1937,10 @@ pub mod proptest_strategies {
 
     #[allow(dead_code)]
     fn arb_alias() -> impl Strategy<Value = CustomNode> {
-        "[a-zA-Z_][a-zA-Z0-9_-]*".prop_map(|name| CustomNode::Alias { name })
+        "[a-zA-Z_][a-zA-Z0-9_-]*".prop_map(|name| CustomNode::Alias {
+            name,
+            meta: NodeMeta::default(),
+        })
     }
 
     /// Full strategy including Alias (for non-round-trip tests).
@@ -2051,7 +2083,9 @@ pub mod proptest_strategies {
                 },
                 Null { meta: mb },
             ) => is_null_token(va) && meta_equal_ignore_source(ma, mb),
-            (Alias { name: na }, Alias { name: nb }) => na == nb,
+            // Aliases compare by name only: `meta` (span, comment slots) is
+            // decoration, exactly like `source_range` on the other variants.
+            (Alias { name: na, .. }, Alias { name: nb, .. }) => na == nb,
             _ => false,
         }
     }
@@ -2130,7 +2164,9 @@ mod tests {
         assert_eq!(core::mem::size_of::<NodeMeta>(), 64);
         // One hasher on both sides of the feature split means one layout: the node map used to be
         // 16 bytes wider under `std` (RandomState) than under `no_std` (fixed-seed FxHash), and
-        // that difference was 144 against 128.
+        // that difference was 144 against 128. `Alias` grew a `NodeMeta` (24 + 64 = 88 bytes,
+        // still under the widest `Mapping` arm), so the enum keeps this size - this assertion
+        // passing is the layout contract re-proving itself after the alias-meta change.
         assert_eq!(core::mem::size_of::<CustomNode>(), 128);
     }
 
