@@ -216,6 +216,13 @@ pub(crate) fn direct_dump_with_options(
 /// Serialize `obj` *into* a caller-provided buffer (cleared first). Lets a
 /// multi-document loop reuse one allocation instead of creating a fresh
 /// `String` per document; the buffer's capacity survives across calls.
+///
+/// The identity path is split at compile time, not runtime: the two
+/// instantiations of [`dump_impl`] are separate machine code. `share_aliases =
+/// false` calls the `IDENTITY = false` instance, whose body contains no
+/// pre-scan call, no identity table access and no per-container identity
+/// branch at all — the default path is the instruction-for-instruction match
+/// of the pre-feature writer, which is what the enforcing image re-prices.
 pub(crate) fn direct_dump_into(
     py: Python,
     obj: &Bound<'_, PyAny>,
@@ -223,19 +230,34 @@ pub(crate) fn direct_dump_into(
     share_aliases: bool,
     output: &mut String,
 ) -> PyResult<()> {
+    if share_aliases {
+        dump_impl::<true>(py, obj, sort_keys, output)
+    } else {
+        dump_impl::<false>(py, obj, sort_keys, output)
+    }
+}
+
+/// The whole write pass, parameterised by whether shared-object identity is
+/// being kept. `IDENTITY` is a compile-time constant, so every identity touch
+/// below is either present in full (the opt-in instance) or compiled out (the
+/// default instance).
+fn dump_impl<const IDENTITY: bool>(
+    py: Python,
+    obj: &Bound<'_, PyAny>,
+    sort_keys: bool,
+    output: &mut String,
+) -> PyResult<()> {
     // One identity table per document, not per stream: a YAML anchor names a
     // node inside one document, and `dump_iterable` calls this once per
     // document, so each document scans and numbers its own graph from id001.
-    // The scan runs only when the caller asked for shared-object fidelity;
-    // the default path never allocates for identity at all — `None` here is
-    // "sharing not requested", and every identity question downstream is one
-    // `Option::is_none` branch (the Ir defence).
-    let shared = if share_aliases {
+    // In the default instance `if IDENTITY` is a compile-time `false` and the
+    // pre-scan call does not exist in the generated code.
+    let shared = if IDENTITY {
         scan_shared_containers(obj)
     } else {
         None
     };
-    let mut w = DirectWriter {
+    let mut w = DirectWriter::<IDENTITY> {
         output: std::mem::take(output),
         indent_cache: vec![String::new()],
         sort_keys,
@@ -330,7 +352,7 @@ fn scan_shared_containers(obj: &Bound<'_, PyAny>) -> Option<HashSet<usize>> {
     shared
 }
 
-struct DirectWriter {
+struct DirectWriter<const IDENTITY: bool> {
     output: String,
     indent_cache: Vec<String>,
     sort_keys: bool,
@@ -366,7 +388,7 @@ enum SharedDisposition {
     Define { id: usize, name: String },
 }
 
-impl DirectWriter {
+impl<const IDENTITY: bool> DirectWriter<IDENTITY> {
     fn write_indent(&mut self, width: usize) {
         if self.indent_cache.len() <= width {
             self.indent_cache.resize(width + 1, String::new());
@@ -387,10 +409,14 @@ impl DirectWriter {
     /// The identity decision for a container about to be written. Called at
     /// the four emission sites (root, mapping value, dash item of each kind)
     /// — never for scalars, never for empty containers, whose flow spelling
-    /// carries no identity. `shared: None` is the fast path: one `is_none`
-    /// branch per container, and the other three fields are never touched
-    /// (never allocated) on an unshared graph.
+    /// carries no identity. In the `IDENTITY = false` instance the constant
+    /// early-return makes every call site fold to nothing: the identity
+    /// questions, the table access and the `id()` conversion are compiled
+    /// out of the default path entirely.
     fn identity_enter(&mut self, obj: &Bound<'_, PyAny>) -> PyResult<SharedDisposition> {
+        if !IDENTITY {
+            return Ok(SharedDisposition::NotShared);
+        }
         let Some(shared) = self.shared.as_ref() else {
             return Ok(SharedDisposition::NotShared);
         };
