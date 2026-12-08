@@ -8,7 +8,7 @@
     "k": 1.5,
     "method": "max over scenarios of k * p95(relative spread of final ratio across N pinned-runner runs at one commit)",
     "method_version": 1,
-    "note": "Five pinned-runner shadow runs of one commit (attempts 1-5, all success), parsed from the per-scenario `current_ratio` lines of each run log. Attempt 5 ran on a different runner allocation and is the maximum-deviation run on every scenario (systematically 14-27% above the attempt 1-4 median). It is retained, not discarded as an outlier: real pull requests meet the same runner population again, and the max-based p95 below already covers it. The calibrated line is dominated by parse_holdout_ndjson, whose ~0.26 cost ratio makes process-startup jitter the largest noise source. tolerance_hint = round(k * max over scenarios of p95(upward deviation), 4).",
+    "note": "Five pinned-runner shadow runs of one commit (attempts 1-5, all success), parsed from the per-scenario `current_ratio` lines of each run log. Attempt 5 ran on a different runner allocation and is the maximum-deviation run on every scenario (systematically above the attempt 1-4 median: by 14-27% on seven scenarios and by about 49% on parse_holdout_ndjson). It is retained, not discarded as an outlier: real pull requests meet the same runner population again, and the max-based p95 below already covers it. The calibrated line is dominated by parse_holdout_ndjson, whose ~0.26 cost ratio makes process-startup jitter the largest noise source. tolerance_hint = round(k * max over scenarios of p95(upward deviation), 4).",
     "p95_rule": "nearest-rank over the five per-run deviations; with n=5 the 95th percentile is the maximum",
     "per_scenario": {
       "parse_holdout_anchors": {

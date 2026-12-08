@@ -123,12 +123,13 @@ tolerance_hint = round(k * max over scenarios of p95(upward deviation), 4) = 0.7
 
 The worst scenario is `parse_holdout_ndjson` (maximum upward deviation 0.4886, two-sided range
 0.5867): its cost ratio is about 0.26, so process-startup jitter dominates its noise. Every
-other scenario's maximum upward deviation sits between 0.14 and 0.27. The full per-scenario
+other scenario's maximum upward deviation sits between 0.13 and 0.27. The full per-scenario
 ratios, medians and spreads are recorded in the baseline's `calibration.per_scenario` for
 audit.
 
-Attempt 5 ran on a different runner allocation and was systematically 14-27% above the
-attempt 1-4 median on every scenario — real cross-run noise, not an environment fault. It is
+Attempt 5 ran on a different runner allocation and was systematically above the attempt 1-4
+median on every scenario — by 14-27% on seven scenarios and by about 49% on
+`parse_holdout_ndjson` — real cross-run noise, not an environment fault. It is
 **retained, not discarded**: real pull requests will meet the same runner population again, and
 the max-based p95 already covers it, so no outlier exclusion was needed.
 
