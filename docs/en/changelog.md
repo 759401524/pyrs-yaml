@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **The runtime-evidence gate refuses incomplete bootstrap subsets instead of crashing** —
+  `--bootstrap --update --only <scenario>` used to die with a traceback (`ValueError: median of
+  no rounds`) after the measurement, because the scenarios that `--only` did not select kept
+  empty ratio lists in the bootstrap shell. The gate now refuses before any sample budget is
+  spent, names every scenario that would stay empty and never writes a partial baseline;
+  malformed committed evidence (a sample without its timing arrays, a non-object sample row, a
+  non-numeric recorded ratio) is likewise a clean exit 2 refusal rather than a crash.
+
 - **A shadow runtime-evidence gate now records wall-clock cost on held-out inputs** — a new
   standalone workflow reports per-process samples, a pace-probe-normalised cost ratio and full
   provenance as artifacts without joining the required fan-in. Tuning and holdout corpora are

@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 GATE = REPO / "scripts" / "runtime_evidence_gate.py"
 BASELINE = REPO / ".ci" / "runtime-evidence-baseline.json"
@@ -116,3 +118,87 @@ def test_deleted_sample_row_is_refused(tmp_path):
     result = run_recheck(write_baseline(tmp_path, mutate))
     assert result.returncode == 2, result.stdout + result.stderr
     assert "REFUSED" in result.stdout
+
+
+def test_aggregates_refuse_empty_input_with_a_clear_error():
+    gate = load_gate()
+    calc = gate.RatioCalculator()
+    with pytest.raises(ValueError, match="empty sample set"):
+        calc.process_median([])
+    with pytest.raises(ValueError, match="no rounds"):
+        calc.median_of_rounds([])
+
+
+def test_bootstrap_subset_update_is_refused_before_measuring(tmp_path):
+    """A bootstrap shell measured with --only would leave seven empty ratio lists.
+
+    The known-issue crash was `ValueError: median of no rounds` from `median_of_rounds` over
+    the unselected scenarios' empty committed ratios. The refusal must happen before the
+    sample budget is spent and must name the scenarios that would stay empty.
+    """
+    target = tmp_path / "runtime-evidence-baseline.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(GATE),
+            "--bootstrap",
+            "--update",
+            "--only",
+            "parse_holdout_large",
+            "--baseline",
+            str(target),
+            "--rounds",
+            "1",
+            "--samples-per-round",
+            "1",
+            "--batch-target-seconds",
+            "0.001",
+            "--warmup-seconds",
+            "0",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "REFUSED" in result.stdout
+    assert "incomplete baseline" in result.stdout
+    assert "parse_holdout_anchors" in result.stdout  # an unselected, still-empty scenario
+    assert "Traceback" not in result.stderr
+    assert not target.exists(), "a refused update must not write a partial baseline"
+
+
+def test_malformed_sample_row_is_refused_not_crashed(tmp_path):
+    """A sample without its timing arrays must be a refusal, not a KeyError in recompute."""
+
+    def mutate(data):
+        data["samples"]["parse_holdout_large"][0] = {"round": 1}
+
+    result = run_recheck(write_baseline(tmp_path, mutate))
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "REFUSED" in result.stdout
+    assert "Traceback" not in result.stderr
+
+
+def test_non_dict_sample_row_is_refused_not_crashed(tmp_path):
+    """A sample that is not an object must be a refusal, not a TypeError in recompute."""
+
+    def mutate(data):
+        data["samples"]["parse_holdout_anchors"][0] = 42
+
+    result = run_recheck(write_baseline(tmp_path, mutate))
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "REFUSED" in result.stdout
+    assert "Traceback" not in result.stderr
+
+
+def test_non_numeric_ratio_entry_is_refused_not_crashed(tmp_path):
+    """A recorded ratio that is not a number must be a refusal, not a TypeError in compare."""
+
+    def mutate(data):
+        data["ratios"]["parse_holdout_comments"][0] = None
+
+    result = run_recheck(write_baseline(tmp_path, mutate))
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "REFUSED" in result.stdout
+    assert "Traceback" not in result.stderr
