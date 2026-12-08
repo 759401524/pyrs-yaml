@@ -19,6 +19,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **safe_dump now emits anchors and aliases for genuinely shared containers** — a dict,
+  list or tuple the object graph reaches more than once is written as `&id001` at its
+  first appearance and `*id001` afterwards, the shape PyYAML and ruamel emit for the same
+  graph (previously the subtree was written twice, a recorded shape loss). Scalars never
+  enter the identity table — Python interns small ints and short strings — so an unshared
+  graph emits byte-for-byte what the writer always emitted, and `safe_dump(safe_load(text))`
+  keeps its fixed point (the load side hands back fresh objects by decided design). A cycle
+  — a container reachable from itself — is refused at the re-entry point with the depth
+  guard's own `YamlMaxDepthError` instead of walking to the depth limit. The identity table
+  is per-document, so anchors never cross a `dump_stream` boundary.
+
 - **Alias nodes now carry metadata, including the byte span of their `*name` token** —
   `CustomNode::Alias` was the only variant without `NodeMeta`, so an alias had no
   `source_range` and no comment slot, and every alias special-case downstream traced back to

@@ -14,14 +14,30 @@
 //! The scalar/layout rules below mirror `pyrs_yaml_core::serializer`
 //! (`write_plain_scalar`, `write_mapping_pair`, `write_sequence_item`,
 //! `write_double_quoted_scalar`) restricted to nodes reachable from Python
-//! objects (plain scalars, nulls, block mappings/sequences; no comments,
-//! anchors, tags or flow style). A complex `? ` key is the one shape this writer
+//! objects (plain scalars, nulls, block mappings/sequences; no comments, tags
+//! or flow style). What the node model spells from the tree and this writer
+//! spells from Python objects now agree on **shared containers** too: a
+//! dict/list/tuple the graph reaches more than once is emitted as `&id001` at
+//! its first appearance and `*id001` afterwards, the shape PyYAML and ruamel
+//! produce for the same graph (ruling D4). Scalars never enter the identity
+//! table — Python interns small ints and short strings, whose `id()` equality
+//! is not the user's sharing — and an acyclic, unshared graph therefore emits
+//! byte-for-byte what this writer emitted before. A cycle (a container
+//! reachable from itself) is refused at the point of re-entry with the same
+//! `YamlMaxDepthError` the depth guard raises (ruling D5): the load side
+//! projects aliases to fresh objects, so a recursive alias would re-read as a
+//! `None` placeholder — data distortion.
+//!
+//! A complex `? ` key is the one shape this writer
 //! does not spell at all: the loader projects a YAML sequence key to a Python
 //! tuple, so such a key really does reach the converter, and the pair is handed
 //! to the core serializer for that case rather than mirroring the spelling twice.
 //! A key whose simple spelling leaves the reader's 1024-character window takes
 //! the same route, for the same reason: the reader accepts the explicit form of
-//! any length and refuses the long simple one.
+//! any length and refuses the long simple one. The delegated subtree (and the
+//! ndarray subtree) is built as a node tree, so shared containers *inside* a
+//! delegated pair keep the duplicated emission the core serializer gives them —
+//! the identity table does not cross the delegation boundary.
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple};
@@ -43,6 +59,7 @@ use crate::serializer::{
     write_single_quoted_scalar,
 };
 use crate::{YamlMaxDepthError, YamlTypeError};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const MAX_DEPTH: usize = 1000;
@@ -202,20 +219,124 @@ pub(crate) fn direct_dump_into(
     sort_keys: bool,
     output: &mut String,
 ) -> PyResult<()> {
+    // One identity table per document, not per stream: a YAML anchor names a
+    // node inside one document, and `dump_iterable` calls this once per
+    // document, so each document scans and numbers its own graph from id001.
+    let mut shared: HashSet<usize> = HashSet::new();
+    let mut seen: HashSet<usize> = HashSet::new();
+    let mut walking: HashSet<usize> = HashSet::new();
+    collect_shared_ids(obj, &mut seen, &mut shared, &mut walking, 0);
     let mut w = DirectWriter {
         output: std::mem::take(output),
         indent_cache: vec![String::new()],
         sort_keys,
+        shared,
+        anchors: HashMap::new(),
+        in_progress: HashSet::new(),
+        emitted: Vec::new(),
+        anchor_counter: 0,
     };
-    let result = w.write_node(py, obj, 0, 0);
+    let result = match w.identity_enter(obj) {
+        Ok(SharedDisposition::NotShared) => w.write_node(py, obj, 0, 0),
+        Ok(SharedDisposition::Reference(name)) => {
+            w.output.push('*');
+            w.output.push_str(&name);
+            w.output.push('\n');
+            Ok(())
+        }
+        Ok(SharedDisposition::Define { id, name }) => {
+            w.output.push('&');
+            w.output.push_str(&name);
+            w.output.push('\n');
+            let written = w.write_node(py, obj, 0, 0);
+            w.identity_exit(id);
+            written
+        }
+        Err(e) => Err(e),
+    };
     *output = std::mem::take(&mut w.output);
     result
+}
+
+/// One pass over the object graph, recording the ids of dict/list/tuple objects
+/// reachable more than once. Scalars are skipped: Python interns small ints and
+/// short strings, so their `id()` equality is interpreter bookkeeping, not the
+/// user's sharing. A container currently on the walk's own path is a back edge
+/// — a cycle, which the write pass refuses — recorded as shared so the walk
+/// still terminates. The recursion mirrors the write pass's depth bound; a
+/// graph deeper than [`MAX_DEPTH`] fails the write anyway, so an early return
+/// costs nothing.
+fn collect_shared_ids(
+    obj: &Bound<'_, PyAny>,
+    seen: &mut HashSet<usize>,
+    shared: &mut HashSet<usize>,
+    walking: &mut HashSet<usize>,
+    depth: usize,
+) {
+    let is_container = obj.cast::<PyDict>().is_ok()
+        || obj.cast::<PyList>().is_ok()
+        || obj.cast::<PyTuple>().is_ok();
+    if !is_container || depth >= MAX_DEPTH {
+        return;
+    }
+    let id = obj.as_ptr() as usize;
+    if walking.contains(&id) {
+        shared.insert(id);
+        return;
+    }
+    if !seen.insert(id) {
+        shared.insert(id);
+        return;
+    }
+    walking.insert(id);
+    if let Ok(dict) = obj.cast::<PyDict>() {
+        for (_key, value) in dict.iter() {
+            collect_shared_ids(&value, seen, shared, walking, depth + 1);
+        }
+    } else if let Ok(list) = obj.cast::<PyList>() {
+        for item in list.iter() {
+            collect_shared_ids(&item, seen, shared, walking, depth + 1);
+        }
+    } else if let Ok(tuple) = obj.cast::<PyTuple>() {
+        for item in tuple.iter() {
+            collect_shared_ids(&item, seen, shared, walking, depth + 1);
+        }
+    }
+    walking.remove(&id);
 }
 
 struct DirectWriter {
     output: String,
     indent_cache: Vec<String>,
     sort_keys: bool,
+    /// Container ids the pre-scan found reachable more than once. Empty for an
+    /// unshared graph, which makes every identity question one branch — the
+    /// Ir defence for documents that share nothing.
+    shared: HashSet<usize>,
+    /// Shared container ids already emitted with their anchor, keyed by the
+    /// CPython object address (`id()`). An entry exists exactly while its
+    /// first emission has been written, so a later sighting aliases it.
+    anchors: HashMap<usize, String>,
+    /// Container ids whose body is being written right now: the cycle guard
+    /// (ruling D5). Nesting, so remove-on-exit is sound.
+    in_progress: HashSet<usize>,
+    /// Every anchor handed out, in emission order, so a truncated compact
+    /// attempt can undo the definitions its rewound region made.
+    emitted: Vec<(usize, String)>,
+    anchor_counter: usize,
+}
+
+/// What a shared container's write site should do, decided by the identity
+/// table (rulings D4/D5).
+enum SharedDisposition {
+    /// Not shared (or sharing not yet proven): emit the body as before.
+    NotShared,
+    /// Already emitted once: emit `*name` and no body.
+    Reference(String),
+    /// First emission: emit `&name`, then the body. The id is on
+    /// `in_progress` until the body finishes, so a re-entry inside the body
+    /// is a cycle, not an alias.
+    Define { id: usize, name: String },
 }
 
 impl DirectWriter {
@@ -234,6 +355,57 @@ impl DirectWriter {
             "max-depth-exceeded",
             &[("max_depth", &MAX_DEPTH.to_string())],
         ))
+    }
+
+    /// The identity decision for a container about to be written. Called at
+    /// the four emission sites (root, mapping value, dash item of each kind)
+    /// — never for scalars, never for empty containers, whose flow spelling
+    /// carries no identity. The `shared.is_empty()` branch is the fast path:
+    /// an unshared graph asks one `HashSet::is_empty` per container and never
+    /// touches the table (the Ir defence).
+    fn identity_enter(&mut self, obj: &Bound<'_, PyAny>) -> PyResult<SharedDisposition> {
+        if self.shared.is_empty() {
+            return Ok(SharedDisposition::NotShared);
+        }
+        let id = obj.as_ptr() as usize;
+        if !self.shared.contains(&id) {
+            return Ok(SharedDisposition::NotShared);
+        }
+        if self.in_progress.contains(&id) {
+            // The container is reachable from itself: copying it never
+            // terminates, and the load projection reads a recursive alias back
+            // as a `None` placeholder — data distortion (ruling D5). Refusal,
+            // with the same exception the depth guard raises.
+            return Err(self.depth_error());
+        }
+        if let Some(name) = self.anchors.get(&id) {
+            return Ok(SharedDisposition::Reference(name.clone()));
+        }
+        self.anchor_counter += 1;
+        let name = format!("id{:03}", self.anchor_counter);
+        self.anchors.insert(id, name.clone());
+        self.in_progress.insert(id);
+        self.emitted.push((id, name.clone()));
+        Ok(SharedDisposition::Define { id, name })
+    }
+
+    /// Close the body of a container whose first emission just finished, so a
+    /// sibling sighting aliases instead of reading as a cycle. A body that
+    /// errored leaves the id behind, but a failed dump discards the writer.
+    fn identity_exit(&mut self, id: usize) {
+        self.in_progress.remove(&id);
+    }
+
+    /// Undo the anchor definitions a rewound write region made (the compact
+    /// rollback). Today's compact attempt cannot define one — `is_compact_mapping`
+    /// only inlineables scalars, nulls and empty containers — so this is the
+    /// guard that keeps the invariant true if the inlineable rule ever widens.
+    fn rollback_anchors(&mut self, emitted_start: usize, counter: usize) {
+        for (id, _name) in self.emitted.drain(emitted_start..) {
+            self.anchors.remove(&id);
+            self.in_progress.remove(&id);
+        }
+        self.anchor_counter = counter;
     }
 
     /// Mirror of `Serializer::serialize_node_internal` for Python objects.
@@ -534,8 +706,22 @@ impl DirectWriter {
         dict: &Bound<'_, PyDict>,
         indent_width: usize,
         depth: usize,
+        leading_space: bool,
     ) -> PyResult<bool> {
         let body_start = self.output.len();
+        // A defined anchor is already on the dash line, so its first compact
+        // pair is separated by one space (`- &id001 k: v`); the space sits
+        // *after* `body_start` so the rewind below removes it together with
+        // the pairs and the block shape starts clean (`- &id001\n  k: v`).
+        if leading_space {
+            self.output.push(' ');
+        }
+        // The rewind below must also undo anchor definitions the attempt made,
+        // or a truncated compact line would leave an anchor whose definition
+        // was just deleted (and re-numbering would drift). Snapshot the
+        // emission log and the counter together.
+        let emitted_start = self.emitted.len();
+        let counter = self.anchor_counter;
         for (pi, (key, value)) in dict.iter().enumerate() {
             if pi > 0 {
                 self.write_indent(indent_width + 2);
@@ -544,6 +730,7 @@ impl DirectWriter {
             self.write_key(py, &key)?;
             if self.key_spelling_crosses_window(key_start) {
                 self.output.truncate(body_start);
+                self.rollback_anchors(emitted_start, counter);
                 return Ok(false);
             }
             self.output.push(':');
@@ -620,8 +807,45 @@ impl DirectWriter {
                 self.output.push(' ');
                 self.write_node_with_kind(py, value, vkind, 0, depth + 1)?;
             }
-            Kind::Block | Kind::Sequence | Kind::Other => {
-                if matches!(vkind, Kind::Other) && self.write_registered_body(py, value, true)? {
+            Kind::Block | Kind::Sequence => {
+                if Self::is_empty_container(value) {
+                    // An empty container rides the key's line, exactly as a scalar does;
+                    // `write_node*` would indent it onto the next line, where it re-reads
+                    // as flow and the following dump inlines it again.
+                    self.output.push(' ');
+                    self.output.push_str(if value.cast::<PyDict>().is_ok() {
+                        "{}\n"
+                    } else {
+                        "[]\n"
+                    });
+                } else {
+                    // Shared containers spell their identity on the key's line
+                    // (`key: &id001` / `key: *id001`), the shape PyYAML emits.
+                    let defined = match self.identity_enter(value)? {
+                        SharedDisposition::NotShared => None,
+                        SharedDisposition::Reference(name) => {
+                            self.output.push(' ');
+                            self.output.push('*');
+                            self.output.push_str(&name);
+                            self.output.push('\n');
+                            return Ok(());
+                        }
+                        SharedDisposition::Define { id, name } => {
+                            self.output.push(' ');
+                            self.output.push('&');
+                            self.output.push_str(&name);
+                            Some(id)
+                        }
+                    };
+                    self.output.push('\n');
+                    self.write_node_with_kind(py, value, vkind, indent_width + 2, depth + 1)?;
+                    if let Some(id) = defined {
+                        self.identity_exit(id);
+                    }
+                }
+            }
+            Kind::Other => {
+                if self.write_registered_body(py, value, true)? {
                     // The handler was asked here, so `write_other` never runs for this value: the
                     // one ask is the one `to_yaml()` call.
                     return Ok(());
@@ -705,35 +929,92 @@ impl DirectWriter {
         for item in list.iter() {
             self.write_indent(indent_width);
             self.output.push_str("- ");
-            if let Ok(dict) = item.cast::<PyDict>() {
+            // Shared containers spell `&id001` / `*id001` on the dash line; a
+            // definition keeps the compact form eligible (`- &id001 k: v` is a
+            // shape the reader accepts). Identity is keyed on the tuple's own
+            // id for tuples: the temporary list `write_tuple_sequence` borrows
+            // through is a fresh object nothing else shares. Empty containers
+            // skip the table — their flow spelling carries no identity.
+            let defined = if let Ok(dict) = item.cast::<PyDict>() {
                 if dict.is_empty() {
                     // Mirror of the node writer's exemption: `{}` has no block spelling, so
                     // putting it on a line of its own re-reads as a flow node and the next
                     // dump inlines it — the dash line is where the text stops moving.
                     self.output.push_str("{}\n");
-                } else {
-                    let compact = self.is_compact_mapping(py, dict)
-                        && self.write_compact_pairs(py, dict, indent_width, depth)?;
-                    if !compact {
-                        self.output.push('\n');
-                        self.write_mapping(py, dict, indent_width + 2, depth + 1)?;
-                    }
+                    continue;
                 }
+                let defined = match self.identity_enter(&item)? {
+                    SharedDisposition::NotShared => None,
+                    SharedDisposition::Reference(name) => {
+                        self.output.push('*');
+                        self.output.push_str(&name);
+                        self.output.push('\n');
+                        continue;
+                    }
+                    SharedDisposition::Define { id, name } => {
+                        self.output.push('&');
+                        self.output.push_str(&name);
+                        Some(id)
+                    }
+                };
+                let compact = self.is_compact_mapping(py, dict)
+                    && self.write_compact_pairs(
+                        py,
+                        dict,
+                        indent_width,
+                        depth,
+                        defined.is_some(),
+                    )?;
+                if !compact {
+                    self.output.push('\n');
+                    self.write_mapping(py, dict, indent_width + 2, depth + 1)?;
+                }
+                defined
             } else if let Ok(list) = item.cast::<PyList>() {
                 if list.is_empty() {
                     // Same for `[]`: no block spelling, so no line of its own.
                     self.output.push_str("[]\n");
-                } else {
-                    self.output.push('\n');
-                    self.write_sequence(py, list, indent_width + 2, depth + 1)?;
+                    continue;
                 }
+                let defined = match self.identity_enter(&item)? {
+                    SharedDisposition::NotShared => None,
+                    SharedDisposition::Reference(name) => {
+                        self.output.push('*');
+                        self.output.push_str(&name);
+                        self.output.push('\n');
+                        continue;
+                    }
+                    SharedDisposition::Define { id, name } => {
+                        self.output.push('&');
+                        self.output.push_str(&name);
+                        Some(id)
+                    }
+                };
+                self.output.push('\n');
+                self.write_sequence(py, list, indent_width + 2, depth + 1)?;
+                defined
             } else if let Ok(tuple) = item.cast::<PyTuple>() {
                 if tuple.is_empty() {
                     self.output.push_str("[]\n");
-                } else {
-                    self.output.push('\n');
-                    self.write_tuple_sequence(py, tuple, indent_width + 2, depth + 1)?;
+                    continue;
                 }
+                let defined = match self.identity_enter(&item)? {
+                    SharedDisposition::NotShared => None,
+                    SharedDisposition::Reference(name) => {
+                        self.output.push('*');
+                        self.output.push_str(&name);
+                        self.output.push('\n');
+                        continue;
+                    }
+                    SharedDisposition::Define { id, name } => {
+                        self.output.push('&');
+                        self.output.push_str(&name);
+                        Some(id)
+                    }
+                };
+                self.output.push('\n');
+                self.write_tuple_sequence(py, tuple, indent_width + 2, depth + 1)?;
+                defined
             } else {
                 // Scalars and nulls stay on the dash line; ndarray (block) and
                 // unsupported objects go on their own indented block.
@@ -752,6 +1033,10 @@ impl DirectWriter {
                         }
                     }
                 }
+                None
+            };
+            if let Some(id) = defined {
+                self.identity_exit(id);
             }
         }
         Ok(())

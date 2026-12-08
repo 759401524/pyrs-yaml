@@ -135,6 +135,10 @@ pub(crate) fn dump_iterable(
                 // Direct path: typed PyErrs (YamlMaxDepthError, YamlTypeError,
                 // YamlSerializeError) propagate as-is, matching what
                 // pyobject_to_node raised directly before serialization.
+                // Each document gets a fresh direct writer, so the anchor
+                // identity table is per-document by construction: a YAML
+                // anchor names a node inside one document, and ids re-scan
+                // from id001 in every document of the stream.
                 crate::py::direct_dump::direct_dump_into(py, &item, options.sort_keys, &mut buf)?;
             }
             Ok(())

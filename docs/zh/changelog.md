@@ -19,6 +19,14 @@ status: new
 
 #### 变更
 
+- **safe_dump 现在为真正共享的容器发射 anchor/alias**——对象图多次到达的 dict/list/tuple
+  在首次写出时携带 `&id001`，之后的引用写作 `*id001`，与 PyYAML、ruamel 对同一对象图的
+  输出形态一致（此前子树被写两遍，是已记录的形状丢失）。标量不进入身份表——Python 会
+  驻留小整数与短字符串——因此无共享对象的图与旧版输出逐字节一致，
+  `safe_dump(safe_load(text))` 的不动点保持不变（load 侧按已裁决设计返回全新对象）。
+  环引用（容器从自身可达）在重入点直接以深度守卫的 `YamlMaxDepthError` 拒绝，不再走到
+  深度上限。身份表按文档隔离，anchor 不跨 `dump_stream` 边界。
+
 - **alias 节点现在携带元数据，包括 `*name` token 的字节区间** —— `CustomNode::Alias`
   此前是唯一不带 `NodeMeta` 的变体：alias 没有 `source_range` 也没有注释槽，下游所有
   alias 特判都能追溯到这个缺口。解析器现在为每个解析出的 alias 记录 `*name` token 的
