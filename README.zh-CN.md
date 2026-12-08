@@ -69,7 +69,7 @@ $ pyrs-yaml validate app.yaml --schema-file schema.yaml
 $ pyrs-yaml to-json config.yaml
 ```
 
-命令：`fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `compliance`，全部编辑/查询命令支持 `-A/--all-docs` 多文档模式——详见 [CLI 指南](https://759401524.github.io/pyrs-yaml/zh/guides/cli/)。
+命令：`fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `to-toml` / `from-toml` / `to-jsonc` / `from-jsonc` / `to-json5` / `from-json5` / `compliance`，全部编辑/查询命令支持 `-A/--all-docs` 多文档模式——详见 [CLI 指南](https://759401524.github.io/pyrs-yaml/zh/guides/cli/)。
 
 ### 原生 CLI（`pyq`）
 
@@ -87,7 +87,7 @@ $ pyq diff base.yaml head.yaml          # 语义对比；有差异时退出码 1
 $ pyq merge base.yaml head.yaml         # 右偏深度合并
 ```
 
-命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://759401524.github.io/pyrs-yaml/zh/guides/pyq/)。
+命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://759401524.github.io/pyrs-yaml/zh/guides/pyq/)。
 
 ## 环境要求
 

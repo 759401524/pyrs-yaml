@@ -227,6 +227,30 @@ pyrs-yaml compliance [--json] [SUITE_DIR]
 
 [yaml-test-suite](https://github.com/yaml/yaml-test-suite) 코퍼스에 대해 파서를 실행하고(기본 체크아웃 위치: `./Reference/yaml-test-suite`) 섹션별 합격/불합격 통계를 출력합니다——다른 YAML 구현과 pyrs-yaml을 비교 평가할 때 유용합니다.
 
+### 다른 CLI(`pyq`)와의 차이 { #diffs-pyq }
+
+`pyrs-yaml`과 `pyq`는 13개의 동사를 공유합니다——`fmt`, `get`, `set`, `delete`,
+`rename`, `sort-keys`, `move`, `frontmatter`, `validate`, `to-json`, `from-json`,
+`to-toml`, `from-toml`——하지만 어느 쪽도 다른 쪽의 대체품이 아닙니다. 두 도구를
+함께 스크립트로 다루기 전에 알아둘 차이가 세 가지 있습니다:
+
+- **인수 순서.** 이 CLI는 파일을 먼저 받습니다. `pyq`는 경로를 먼저, 파일을
+  마지막에 받습니다:
+
+    ```bash
+    pyrs-yaml set config.yaml "$.port" 8080
+    pyq set '.port' 8080 config.yaml
+    ```
+
+    같은 FILE 대 PATH 위치 차이는 `get`, `delete`, `rename`, `sort-keys`, `move`에도
+    적용됩니다.
+- **플래그.** `--string`, `--on-duplicate`, `--duplicate-keys`와 `--format`/`-f`/`-o`는
+  `pyrs-yaml`에만 존재합니다. `--raw`, `--json`, `--no-doc`와 필터 동사(`select`,
+  `sort`, `unique`, …)는 `pyq`에만 존재합니다.
+- **경로 구문.** `pyrs-yaml get`은 깊이 탐색(`$..host`)을 포함한 완전한 JSONPath를
+  평가합니다. `pyq get`은 JSONPath-lite 셀렉터를 쓰며, 필터 동사로 같은 대상에
+  도달합니다.
+
 ### 종료 코드
 
 | 코드 | 의미 |

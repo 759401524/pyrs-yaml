@@ -227,6 +227,30 @@ pyrs-yaml compliance [--json] [SUITE_DIR]
 
 Runs the parser against the [yaml-test-suite](https://github.com/yaml/yaml-test-suite) corpus (default checkout location: `./Reference/yaml-test-suite`) and prints pass/fail statistics per suite section — useful when evaluating pyrs-yaml against other YAML implementations.
 
+### Differences from the other CLI (`pyq`) { #diffs-pyq }
+
+`pyrs-yaml` and `pyq` share thirteen verbs — `fmt`, `get`, `set`, `delete`, `rename`,
+`sort-keys`, `move`, `frontmatter`, `validate`, `to-json`, `from-json`, `to-toml` and
+`from-toml` — but neither is a drop-in for the other. Three differences are worth
+knowing before you script against both:
+
+- **Argument order.** This CLI takes the file first; `pyq` takes the path first and
+  the file last:
+
+    ```bash
+    pyrs-yaml set config.yaml "$.port" 8080
+    pyq set '.port' 8080 config.yaml
+    ```
+
+    The same FILE-versus-PATH split applies to `get`, `delete`, `rename`, `sort-keys`
+    and `move`.
+- **Flags.** `--string`, `--on-duplicate`, `--duplicate-keys` and `--format`/`-f`/`-o`
+  exist only on `pyrs-yaml`; `--raw`, `--json`, `--no-doc` and the filter verbs
+  (`select`, `sort`, `unique`, …) exist only on `pyq`.
+- **Path syntax.** `pyrs-yaml get` evaluates full JSONPath, including deep scan
+  (`$..host`); `pyq get` uses a JSONPath-lite selector and reaches the same targets
+  through the filter verbs.
+
 ### Exit Codes
 
 | Code | Meaning |

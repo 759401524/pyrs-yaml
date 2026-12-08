@@ -74,7 +74,7 @@ $ pyrs-yaml validate app.yaml --schema-file schema.yaml
 $ pyrs-yaml to-json config.yaml
 ```
 
-Commands: `fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `compliance`, with `-A/--all-docs` multi-document support on all edit/query commands — see the [CLI guide](https://759401524.github.io/pyrs-yaml/en/guides/cli/) for details.
+Commands: `fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `to-toml` / `from-toml` / `to-jsonc` / `from-jsonc` / `to-json5` / `from-json5` / `compliance`, with `-A/--all-docs` multi-document support on all edit/query commands — see the [CLI guide](https://759401524.github.io/pyrs-yaml/en/guides/cli/) for details.
 
 ### Native CLI (`pyq`)
 
@@ -92,7 +92,7 @@ $ pyq diff base.yaml head.yaml          # semantic compare; exit 1 if different
 $ pyq merge base.yaml head.yaml         # right-biased deep merge
 ```
 
-Commands: `fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml`. Format is detected from the file extension, and `--input jsonc|json5` reads the JSONC/JSON5 dialects. See the [pyq guide](https://759401524.github.io/pyrs-yaml/en/guides/pyq/) for details.
+Commands: `fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`. Format is detected from the file extension, and `--input jsonc|json5` reads the JSONC/JSON5 dialects. See the [pyq guide](https://759401524.github.io/pyrs-yaml/en/guides/pyq/) for details.
 
 ## Requirements
 

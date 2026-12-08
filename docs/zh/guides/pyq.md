@@ -98,9 +98,13 @@ pyq from-ini settings.ini        # INI -> YAML（值均为字符串）
 pyq from-csv table.csv           # CSV -> YAML（表头行成为各行的键）
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV：同一引擎，改用制表符
-pyq validate k8s.yaml --schema rules.yaml   # 解析检查 + schema 语言规则校验
+pyq validate k8s.yaml            # 解析检查：成功打印 `ok`，解析错误则退出码 1
 pyq frontmatter README.md --body-out body.md # 分离 Markdown front matter
 ```
+
+上表中的 `validate` 只做解析检查：成功时打印 `ok` 并以 `0` 退出；失败时把解析错误写到
+stderr，以 `1` 退出。JSON Schema 校验是 Python CLI 的动词：请使用
+`pyrs-yaml validate --schema <schema.json>`。
 
 输入格式按文件扩展名识别（`.json`、`.jsonc`、`.json5`、`.toml`、`.ini`、`.csv`、`.tsv`），
 可用 `--input yaml|json|jsonc|json5|toml|ini|csv|tsv` 覆盖。由于 YAML 是 JSON 的超集，
@@ -180,10 +184,35 @@ jq 写 JSON）；yq 的 `-n`、`-e`、`-P`、`--expression`、`--split-exp`、`-
 | 布局钉死编辑（splice 引擎） | ✅ | ✅ |
 | 路径级 sort-keys | ✅ | ✅ |
 | 多文档查询流（`-A`：get/fmt/to-json） | ✅ | ✅ |
-| rename / move / append / insert / frontmatter / `validate`（schema 语言） | ✅ | ✅ |
+| rename / move / frontmatter / `validate`（解析检查） | ✅ | ✅ |
 | 多文档编辑（`-A` 覆盖全部编辑命令，`to-json -A`） | ✅ | ✅ |
+| append / insert / diff / merge / to-csv / from-csv / from-ini / from-xml / completion | ✅ | — |
+| JSON Schema 校验（`validate --schema`）、to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 两者均经由同一核心 plan/splice 引擎做版式钉死的编辑。对多文档流，`pyq -A` 更进一步：每个文档独立 splice 状态，未触碰的文档和所有 `---` 分隔行逐字节保持原样，布局异常的文档单独回退（`to-json -A` 输出 JSON 数组）。Python CLI 仅存的差异是按注册的 CustomType 校验——那是 Python 层的概念。
+
+## 与另一个 CLI 的差异
+
+`pyrs-yaml` 与 `pyq` 共享 13 个动词——`fmt`、`get`、`set`、`delete`、`rename`、
+`sort-keys`、`move`、`frontmatter`、`validate`、`to-json`、`from-json`、`to-toml`
+和 `from-toml`——但二者并非彼此的替代品。在同时驱动两者写脚本之前，有三点差异
+值得了解：
+
+- **参数顺序。** Python CLI 把文件参数放在最前；`pyq` 把路径放在最前、文件放在
+  最后：
+
+    ```bash
+    pyrs-yaml set config.yaml "$.port" 8080
+    pyq set '.port' 8080 config.yaml
+    ```
+
+    同样的 FILE 与 PATH 位置差异也适用于 `get`、`delete`、`rename`、`sort-keys`
+    和 `move`。
+- **旗标。** `--string`、`--on-duplicate`、`--duplicate-keys` 与
+  `--format`/`-f`/`-o` 只存在于 `pyrs-yaml`；`--raw`、`--json`、`--no-doc` 与
+  过滤动词（`select`、`sort`、`unique`、…）只存在于 `pyq`。
+- **路径语法。** `pyrs-yaml get` 求值完整的 JSONPath，包括深扫（`$..host`）；
+  `pyq get` 使用 JSONPath-lite 选择器，并借助过滤动词覆盖同样的目标。
 
 ## 另见
 

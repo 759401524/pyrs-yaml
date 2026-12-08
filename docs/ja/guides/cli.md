@@ -227,6 +227,30 @@ pyrs-yaml compliance [--json] [SUITE_DIR]
 
 [yaml-test-suite](https://github.com/yaml/yaml-test-suite) コーパスに対してパーサーを実行し（デフォルトのチェックアウト場所: `./Reference/yaml-test-suite`)、セクションごとの合否統計を出力します。他の YAML 実装と pyrs-yaml を比較評価する際に有用です。
 
+### もう片方の CLI（`pyq`）との違い { #diffs-pyq }
+
+`pyrs-yaml` と `pyq` は 13 個の動詞——`fmt`、`get`、`set`、`delete`、`rename`、
+`sort-keys`、`move`、`frontmatter`、`validate`、`to-json`、`from-json`、`to-toml`、
+`from-toml`——を共有しますが、どちらももう片方の代わりにはなりません。両方を
+スクリプトから使う前に知っておきたい違いが三つあります:
+
+- **引数の順序。** この CLI はファイルを先に取ります。`pyq` はパスを先に、
+  ファイルを最後に取ります:
+
+    ```bash
+    pyrs-yaml set config.yaml "$.port" 8080
+    pyq set '.port' 8080 config.yaml
+    ```
+
+    同じ FILE と PATH の位置差は `get`、`delete`、`rename`、`sort-keys`、`move` にも
+    当てはまります。
+- **フラグ。** `--string`、`--on-duplicate`、`--duplicate-keys` と
+  `--format`/`-f`/`-o` は `pyrs-yaml` だけに存在します。`--raw`、`--json`、
+  `--no-doc` と絞り込み動詞（`select`、`sort`、`unique`、…）は `pyq` だけです。
+- **パス構文。** `pyrs-yaml get` は深走査（`$..host`）を含む完全な JSONPath を
+  評価します。`pyq get` は JSONPath-lite のセレクタを使い、同じ対象に絞り込み
+  動詞で到達します。
+
 ### 終了コード
 
 | コード | 意味 |

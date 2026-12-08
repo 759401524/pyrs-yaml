@@ -101,9 +101,13 @@ pyq from-ini settings.ini        # INI -> YAML (values are strings)
 pyq from-csv table.csv           # CSV -> YAML (the header row becomes the keys)
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: the same engine, tab-delimited
-pyq validate k8s.yaml --schema rules.yaml   # parse + schema-language rules
+pyq validate k8s.yaml            # parse check: prints `ok`, exit 1 on a parse error
 pyq frontmatter README.md --body-out body.md # split Markdown front matter
 ```
+
+`validate` is a parse check only: it prints `ok` and exits `0` on success, and exits `1`
+with the parse error on stderr otherwise. JSON Schema validation is a Python-CLI verb:
+run `pyrs-yaml validate --schema <schema.json>`.
 
 Input format resolves by file extension (`.json`, `.jsonc`, `.json5`,
 `.toml`, `.ini`, `.csv`, `.tsv`); override with
@@ -189,10 +193,36 @@ the copy of itself proves nothing.
 | Verb post-processing (`select`/`sort`/`unique`/...) | ✅ | — |
 | Layout-pinned edits (splice engine) | ✅ | ✅ |
 | sort-keys at a path | ✅ | ✅ |
-| Rename / move / append / insert / frontmatter / `validate` | ✅ | ✅ |
+| Rename / move / frontmatter / `validate` (parse check) | ✅ | ✅ |
 | Multi-document edits (`-A` on every edit command, `to-json -A`) | ✅ | ✅ |
+| append / insert / diff / merge / to-csv / from-csv / from-ini / from-xml / completion | ✅ | — |
+| JSON Schema validation (`validate --schema`), to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 Both CLIs edit through the same core plan/splice engine. For streams, `pyq -A` goes one step further: each document gets an independent splice state, so untouched documents - and every `---` separator - keep their exact bytes, and one layout-dirty document falls back alone (`to-json -A` emits a JSON array). The Python CLI's remaining edge is validation against registered CustomTypes, a Python-layer concept.
+
+## Differences from the other CLI
+
+`pyrs-yaml` and `pyq` share thirteen verbs — `fmt`, `get`, `set`, `delete`, `rename`,
+`sort-keys`, `move`, `frontmatter`, `validate`, `to-json`, `from-json`, `to-toml` and
+`from-toml` — but neither is a drop-in for the other. Three differences are worth
+knowing before you script against both:
+
+- **Argument order.** The Python CLI takes the file first; `pyq` takes the path first
+  and the file last:
+
+    ```bash
+    pyrs-yaml set config.yaml "$.port" 8080
+    pyq set '.port' 8080 config.yaml
+    ```
+
+    The same FILE-versus-PATH split applies to `get`, `delete`, `rename`, `sort-keys`
+    and `move`.
+- **Flags.** `--string`, `--on-duplicate`, `--duplicate-keys` and `--format`/`-f`/`-o`
+  exist only on `pyrs-yaml`; `--raw`, `--json`, `--no-doc` and the filter verbs
+  (`select`, `sort`, `unique`, …) exist only on `pyq`.
+- **Path syntax.** `pyrs-yaml get` evaluates full JSONPath, including deep scan
+  (`$..host`); `pyq get` uses a JSONPath-lite selector and reaches the same targets
+  through the filter verbs.
 
 ## See Also
 
