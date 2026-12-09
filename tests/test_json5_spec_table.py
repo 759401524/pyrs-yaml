@@ -225,6 +225,7 @@ DIRECT_ROUTE_DOCS = [
     ("line and block comments", "{// c\n a: 1, /*b*/ b: [2]}"),
     ("trailing commas", "{a: 1,}"),
     ("hex and signed integers", "{h: 0x1F, p: +7, z: -0}"),
+    ("negative hex", "{a: -0x1F, b: -0x0}"),
     ("leading and trailing dots", "{f: .5, g: 5.}"),
     ("non-finite words", "{a: Infinity, b: -Infinity, c: NaN}"),
     ("both quote styles", "{a: 'single', b: " + DQ + "double" + DQ + "}"),

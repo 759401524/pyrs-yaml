@@ -27,6 +27,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   0.527 µs against 1.855 µs for the fallback (3.52x) and 0.788 µs for `pyjson5` (1.50x faster).
   Both byte scanners now bail at the AST's exact 1000-container limit, and the route test compares
   against a forced AST fallback instead of an Emit-to-YAML reparse that retyped signed hex integers.
+  A negative-hex oracle case now pins `-0x1F` to `-31`, not its source token.
 
 - **Stream events now carry the source's flow notation on container opens** — decision 7a
   (split from the deferred YAML `from_events` half): `MappingStart` and `SequenceStart` carry a
