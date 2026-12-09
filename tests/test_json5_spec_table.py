@@ -218,3 +218,85 @@ def test_non_finite_words_agree_on_value_and_the_tree_route_spells_them_the_hubs
     assert pyrs_yaml.from_json5("{a: NaN}") == "a: .nan\n"
     assert math.isnan(pyrs_yaml.load_json5("{a: NaN}")["a"])
     assert math.isnan(json5.loads("{a: NaN}")["a"])
+
+
+DIRECT_ROUTE_DOCS = [
+    ("config-shaped dialect", "{server: {host: '0.0.0.0', port: 8080}, items: [{name: 'a', value: .5}]}"),
+    ("line and block comments", "{// c\n a: 1, /*b*/ b: [2]}"),
+    ("trailing commas", "{a: 1,}"),
+    ("hex and signed integers", "{h: 0x1F, p: +7, z: -0}"),
+    ("negative hex", "{a: -0x1F, b: -0x0}"),
+    ("leading and trailing dots", "{f: .5, g: 5.}"),
+    ("non-finite words", "{a: Infinity, b: -Infinity, c: NaN}"),
+    ("both quote styles", "{a: 'single', b: " + DQ + "double" + DQ + "}"),
+    ("duplicate key keeps the last value", "{a: 1, a: 2}"),
+    ("bom before a dialect document", "\ufeff{a: 1}"),
+    ("strict json keeps its own fast path", '{"a": 1}'),
+]
+
+# An escaped character is outside the byte scanner's subset, so adding this
+# member to a document forces the whole document down the real AST fallback:
+# `resolve_tags` plus `node_to_pyobject_resolving_anchors` with the JSON5 schema.
+# Emitting YAML with `from_json5` and re-reading it is NOT that route: a signed
+# hex int becomes the string `-0x1F` on the way out, and a deeply nested tree
+# hits the YAML reader's recursion limit before it ever reaches the same depth.
+GUARD_MEMBER = ', __guard__: "' + UESC + '0041"'
+
+
+def forced_fallback_document(doc):
+    """Copy a top-level object, adding only a member that bails the scanner."""
+    close = doc.rfind("}")
+    assert close != -1, doc
+    head = doc[:close].rstrip()
+    if head.endswith(","):
+        head = head[:-1].rstrip()
+    return head + GUARD_MEMBER + doc[close:]
+
+
+@pytest.mark.parametrize("label, doc", DIRECT_ROUTE_DOCS)
+def test_json5_direct_route_matches_the_ast_settlement(label, doc):
+    """Compare each direct value with the same document forced to fall back.
+
+    The oracle is `load_json5` itself on a document carrying a bail trigger, so
+    it is the production AST settlement rather than an Emit -> YAML -> reparse
+    detour with different typing and depth rules. `repr` rather than `==` so a
+    NaN still has to land in the same slot, not merely compare unequal to itself.
+    """
+    direct = pyrs_yaml.load_json5(doc)
+    fallback = pyrs_yaml.load_json5(forced_fallback_document(doc))
+    assert fallback.pop("__guard__") == "A", label
+    assert repr(direct) == repr(fallback), label
+
+
+def assert_nested_lists_equal(left, right, depth):
+    """Compare two single-chain nested lists without recursive `repr()`.
+
+    Python 3.8-3.11 overflow their default recursion limit while formatting the
+    `repr()` of a 999-level list, even when both readers returned equal values.
+    Walking both chains iteratively checks the same shape and leaf on every
+    supported interpreter without depending on that limit.
+    """
+    for _ in range(depth):
+        assert isinstance(left, list) and isinstance(right, list)
+        assert len(left) == len(right) == 1
+        left, right = left[0], right[0]
+    assert not isinstance(left, list) and not isinstance(right, list)
+    assert left == right == "A"
+
+
+@pytest.mark.parametrize("depth, accepted", [(999, True), (1000, False), (1001, False)])
+def test_json5_depth_boundary_agrees_with_the_ast_fallback(depth, accepted):
+    """The scanner and the AST must share the 1000-container limit exactly.
+
+    The paired document spells the innermost scalar as `\\u0041`, which decodes
+    to the same `A` but forces the AST route, so both columns below are measured
+    through `load_json5` with the same depth and the same end value.
+    """
+    direct_doc = "[" * depth + '"A"' + "]" * depth
+    fallback_doc = "[" * depth + '"' + UESC + '0041"' + "]" * depth
+    if accepted:
+        assert_nested_lists_equal(pyrs_yaml.load_json5(direct_doc), pyrs_yaml.load_json5(fallback_doc), depth)
+    else:
+        for doc in (direct_doc, fallback_doc):
+            with pytest.raises(pyrs_yaml.YamlParseError):
+                pyrs_yaml.load_json5(doc)

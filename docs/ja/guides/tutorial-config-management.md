@@ -115,7 +115,7 @@ print(f"Debug comment: {debug_node.comment}")  # None
 # Add a tag to document a custom type
 import_node = doc.node().find("$.threshold")
 import_node.set_tag("!!int")
-print(f"Threshold tag: {import_node.tag}")  # "!!int"
+print(f"Threshold tag: {doc.node().find('$.threshold').tag}")  # "!!int"
 
 # Add an anchor for later reference
 prod_db = doc.node().find("$.environments.production")
@@ -216,33 +216,38 @@ with open("config-updated.yaml", "w", encoding="utf-8") as f:
     f.write(output)
 ```
 
-出力は**すべて**を保持します — コメント、アンカー、マージキー、フォーマット、そして行った編集のすべて：
+出力はコメント、アンカー、タグ、そして行った編集のすべてを保持します。マージキーはデフォルトの解析時に展開され、空行は保持されません：
 
 ```yaml title="config-updated.yaml"
 # Application configuration (v2.0)
 app:
   name: my-service-v2
   version: 2.0
-
 # Default database settings
 database: &default-db
   host: localhost
   port: 5432
   name: mydb
-
 # Environment-specific overrides
 environments:
-  # overridden for v2 rollout
   production: &prod-db
-    <<: *default-db
+    # overridden for v2 rollout
+    name: mydb
     host: prod.example.com
     port: 5444
     debug: false
-
-  staging:
-    <<: *default-db
-    debug: false
-    host: staging.example.com
+  staging: {port: 5432, name: mydb, host: staging.example.com, debug: false}
+# Feature flags
+features:
+  - name: login
+    enabled: false
+  - name: export
+    enabled: false
+# Custom scalar example
+threshold: !!int '0x1F'  # hex value (should be parsed as int)
+deprecated-features:
+  name: reporting
+  enabled: false
 ```
 
 ## まとめ

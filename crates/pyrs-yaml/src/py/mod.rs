@@ -7,6 +7,7 @@ pub mod direct_load;
 pub mod document;
 pub mod editing;
 pub mod functions;
+pub mod json5_fast;
 pub mod json_fast;
 pub mod json_lines;
 pub mod stream_events;

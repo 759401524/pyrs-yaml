@@ -369,6 +369,19 @@ pub fn json_route_is_fast(json: &str) -> bool {
     pyo3::Python::attach(|py| crate::py::json_fast::try_load(py, json).is_some())
 }
 
+/// Whether the JSON5 byte scanner serves this particular document.
+///
+/// Same guard shape as [`json_route_is_fast`]: a scenario that claims to price
+/// the direct route must ask the bytes first, because a non-ASCII or escaped
+/// document silently takes the slower AST settlement. No IR scenario uses the
+/// JSON5 reader yet, so this stays behind the same feature that builds the
+/// harness and out of the shipped wheel's Python surface.
+#[cfg(feature = "ir-gate")]
+#[doc(hidden)]
+pub fn json5_route_is_fast(json: &str) -> bool {
+    pyo3::Python::attach(|py| crate::py::json5_fast::try_load(py, json).is_some())
+}
+
 #[pyfunction]
 #[pyo3(signature = (yaml: "str", schema: "str | None" = None, max_depth: "int" = 1000, allow_duplicate_keys: "bool | None" = None, honor_version_directive: "bool" = false, duplicate_keys: "str | None" = None) -> "list[dict[Any, Any] | list[Any]]")]
 /// Parse a multi-document YAML stream into a list of dicts/lists.
@@ -795,6 +808,12 @@ pub(crate) fn load_json5(py: Python, json_str: &str) -> PyResult<Py<PyAny>> {
     // outside what it accepts, and it bails on the whole document — never
     // partway — leaving the path below to resolve them.
     if let Some(value) = crate::py::json_fast::try_load(py, json_str) {
+        return Ok(value);
+    }
+    // The JSON5 byte scanner accepts only the bounded ASCII subset it can
+    // resolve exactly like the AST settlement below; any other form bails on
+    // the whole document, so the grammar and its errors stay unchanged.
+    if let Some(value) = crate::py::json5_fast::try_load(py, json_str) {
         return Ok(value);
     }
     let mut ast = pyrs_json::from_json5(json_str).map_err(|e| {

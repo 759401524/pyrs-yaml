@@ -115,7 +115,7 @@ print(f"Debug comment: {debug_node.comment}")  # None
 # Add a tag to document a custom type
 import_node = doc.node().find("$.threshold")
 import_node.set_tag("!!int")
-print(f"Threshold tag: {import_node.tag}")  # "!!int"
+print(f"Threshold tag: {doc.node().find('$.threshold').tag}")  # "!!int"
 
 # Add an anchor for later reference
 prod_db = doc.node().find("$.environments.production")
@@ -216,33 +216,38 @@ with open("config-updated.yaml", "w", encoding="utf-8") as f:
     f.write(output)
 ```
 
-출력은 **모든 것**을 보존합니다 — 주석, 앵커, 병합 키, 서식, 그리고 우리가 만든 모든 편집:
+출력은 주석, 앵커, 태그, 그리고 만든 모든 편집을 보존합니다. 병합 키는 기본 파싱 시 펼쳐지며, 빈 줄은 보존되지 않습니다:
 
 ```yaml title="config-updated.yaml"
 # Application configuration (v2.0)
 app:
   name: my-service-v2
   version: 2.0
-
 # Default database settings
 database: &default-db
   host: localhost
   port: 5432
   name: mydb
-
 # Environment-specific overrides
 environments:
-  # overridden for v2 rollout
   production: &prod-db
-    <<: *default-db
+    # overridden for v2 rollout
+    name: mydb
     host: prod.example.com
     port: 5444
     debug: false
-
-  staging:
-    <<: *default-db
-    debug: false
-    host: staging.example.com
+  staging: {port: 5432, name: mydb, host: staging.example.com, debug: false}
+# Feature flags
+features:
+  - name: login
+    enabled: false
+  - name: export
+    enabled: false
+# Custom scalar example
+threshold: !!int '0x1F'  # hex value (should be parsed as int)
+deprecated-features:
+  name: reporting
+  enabled: false
 ```
 
 ## 요약
