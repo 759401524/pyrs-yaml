@@ -1,5 +1,6 @@
 ---
 title: Installation
+lang: zh-CN
 description: pyrs-yaml 的安装方法和系统要求，包括从源码安装、自由线程 Python 支持说明和验证步骤。
 tags:
   - docs

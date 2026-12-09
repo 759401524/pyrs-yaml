@@ -1,5 +1,6 @@
 ---
 title: API リファレンス
+lang: ja-JP
 description: pyrs-yaml の完全な API リファレンス — モジュール、YamlDocument、YAML インスタンス、Node、MergedView、例外。
 tags:
   - docs

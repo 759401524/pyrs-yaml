@@ -1,5 +1,6 @@
 ---
 title: 许可证
+lang: zh-CN
 description: pyrs-yaml 的双许可模式说明，包括 MIT 和 Apache 2.0 许可证全文及依赖项许可证信息。
 tags:
   - docs

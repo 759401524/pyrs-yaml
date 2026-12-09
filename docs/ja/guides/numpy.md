@@ -1,5 +1,6 @@
 ---
 title: NumPy ndarray シリアライズガイド
+lang: ja-JP
 description: NumPy 配列を YAML リストにシリアライズする方法を説明します。ゼロコピー Rust 処理に対応。
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: Changelog
+lang: zh-CN
 description: pyrs-yaml 项目的完整变更日志，记录所有版本的重要变更、新增功能和性能优化。
 tags:
 
@@ -18,6 +19,12 @@ status: new
 ### [Unreleased]
 
 #### 变更
+
+- **每个翻译文档页现在都在 front matter 中声明自己的语言** —— 四语 `site-i18n.md` 一直要求
+  `lang` 字段，但 `docs/{zh,ja,ko}` 下的 123 页无一携带：该字段只出现在规范自己的代码示例里。
+  现在每个翻译页都带有 `lang: zh-CN`、`lang: ja-JP` 或 `lang: ko-KR`；`check_doc_metadata.py`
+  会拒绝缺失或写错标签的翻译页，以及带 `lang` 字段的规范英文页，四语规范页面也写明同一规则。
+  这是源码级门禁——站点的语言切换按目录键控，渲染出的页面无法暴露错误标签。
 
 - **safe_dump 现在可以保留真正共享容器的身份，opt-in**——调用 `safe_dump(graph, share_aliases=True)`
   时，对象图多次到达的 dict/list/tuple 在首次写出时携带 `&id001`，之后的引用写作 `*id001`，与

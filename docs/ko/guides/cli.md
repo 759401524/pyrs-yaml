@@ -1,5 +1,6 @@
 ---
 title: 커맨드라인 인터페이스
+lang: ko-KR
 description: pyrs-yaml CLI를 사용해 터미널에서 YAML 파일을 라운드트립 충실도로 포맷, 쿼리, 편집, 검증, 변환합니다.
 tags:
   - docs

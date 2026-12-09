@@ -1,5 +1,6 @@
 ---
 title: Node クラス
+lang: ja-JP
 description: Node クラスの API リファレンス。プロパティ、メソッド、期限切れノードの動作をカバーします。
 tags:
   - docs

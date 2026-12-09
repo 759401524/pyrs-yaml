@@ -1,5 +1,6 @@
 ---
 title: 用户指南
+lang: zh-CN
 description: 使用 pyrs-yaml 解析、序列化、编辑和集成 YAML 的指南。
 tags:
   - docs

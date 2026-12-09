@@ -1,5 +1,6 @@
 ---
 title: ライセンス
+lang: ja-JP
 description: pyrs-yaml のデュアルライセンス（MIT / Apache 2.0）について説明します。
 tags:
   - docs

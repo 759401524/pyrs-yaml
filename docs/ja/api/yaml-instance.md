@@ -1,5 +1,6 @@
 ---
 title: YAML クラス
+lang: ja-JP
 description: YAML クラスの API リファレンス。パース、シリアライズ、ストリーミングの各メソッドをカバーします。
 tags:
   - docs

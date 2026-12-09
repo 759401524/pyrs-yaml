@@ -1,5 +1,6 @@
 ---
 title: PyYAML 호환성
+lang: ko-KR
 description: pyrs-yaml의 PyYAML 드롭인 교체 — 호환 API, 주요 차이점, 마이그레이션 체크리스트
 tags:
   - docs

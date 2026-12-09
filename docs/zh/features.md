@@ -1,5 +1,6 @@
 ---
 title: Features
+lang: zh-CN
 description: pyrs-yaml 的功能特性总览，包括 YAML 1.2 合规、往返保留、性能、自定义 AST、NumPy 支持和 Pydantic 集成等。
 tags:
   - docs

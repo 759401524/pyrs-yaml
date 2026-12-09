@@ -1,5 +1,6 @@
 ---
 title: MergedView クラス
+lang: ja-JP
 description: MergedView クラスの API リファレンス。マージキー解決とルート型サポートをカバーします。
 tags:
   - docs

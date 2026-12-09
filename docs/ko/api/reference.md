@@ -1,5 +1,6 @@
 ---
 title: 모듈 참조
+lang: ko-KR
 description: pyrs_yaml 모듈의 전체 API 참조 — 코어 함수, PyYAML 호환 함수, 변환 함수, 예외 등
 tags:
   - docs

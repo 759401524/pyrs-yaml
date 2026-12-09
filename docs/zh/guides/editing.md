@@ -1,5 +1,6 @@
 ---
 title: 就地编辑
+lang: zh-CN
 description: 使用 pyrs-yaml 就地编辑 YAML 文档的完整指南，支持路径 API 和 Node API 操作。
 tags:
   - docs

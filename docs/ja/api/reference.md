@@ -1,5 +1,6 @@
 ---
 title: モジュール リファレンス
+lang: ja-JP
 description: pyrs_yaml モジュールの完全な API リファレンス。コア関数、変換関数、タグレジストリ、例外をカバーします。
 tags:
   - docs

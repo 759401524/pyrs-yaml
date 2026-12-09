@@ -1,5 +1,6 @@
 ---
 title: TOML, JSON, CSV/TSV, INI 형식
+lang: ko-KR
 description: pyrs-yaml로 TOML·JSON·CSV/TSV·INI를 주고받되 편집 가능한 표현은 YAML 하나로 유지하는 가이드.
 tags:
   - docs

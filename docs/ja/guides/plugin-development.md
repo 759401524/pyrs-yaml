@@ -1,5 +1,6 @@
 ---
 title: プラグイン開発
+lang: ja-JP
 description: Community Plugins API を使用して pyrs-yaml のサードパーティプラグインを作成します。
 tags:
   - docs

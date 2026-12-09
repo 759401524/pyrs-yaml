@@ -1,5 +1,6 @@
 ---
 title: 例外
+lang: ja-JP
 description: pyrs-yaml のエラーハンドリング用カスタム例外クラスについて説明します。
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: シリアライゼーション
+lang: ja-JP
 description: Python オブジェクトと YamlDocument インスタンスを YAML 文字列に変換する方法を説明します。
 tags:
   - docs

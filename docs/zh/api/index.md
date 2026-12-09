@@ -1,5 +1,6 @@
 ---
 title: API 参考
+lang: zh-CN
 description: pyrs-yaml 的完整 API 参考文档，涵盖模块、YamlDocument、YAML 实例、Node、MergedView 和异常。
 tags:
   - docs

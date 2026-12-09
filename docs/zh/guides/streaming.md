@@ -1,5 +1,6 @@
 ---
 title: 流式解析
+lang: zh-CN
 description: 使用 pyrs-yaml 进行流式解析和流式写入的指南，支持常量内存处理大文件。
 tags:
   - docs

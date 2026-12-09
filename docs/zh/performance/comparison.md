@@ -1,5 +1,6 @@
 ---
 title: 与其他库对比
+lang: zh-CN
 description: pyrs-yaml 与 PyYAML、ruamel.yaml 的全面对比，涵盖性能和功能特性。
 tags:
   - docs

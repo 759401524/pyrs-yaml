@@ -1,5 +1,6 @@
 ---
 title: 코드 표준
+lang: ko-KR
 description: pyrs-yaml 기여를 위한 코드 표준 — Rust 스타일, PyO3 시그니처, GIL 관리, Python 스타일, Git
 tags:
   - docs

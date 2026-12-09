@@ -1,5 +1,6 @@
 ---
 title: YAML 클래스
+lang: ko-KR
 description: pyrs-yaml의 YAML 인스턴스 클래스 — 재사용 가능한 구성, 파싱 및 직렬화 메서드
 tags:
   - docs

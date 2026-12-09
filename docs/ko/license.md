@@ -1,5 +1,6 @@
 ---
 title: License
+lang: ko-KR
 description: pyrs-yaml의 듀얼 라이선스 — MIT 및 Apache License 2.0, 의존성 라이선스 정보
 tags:
   - docs

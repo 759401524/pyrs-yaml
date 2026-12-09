@@ -1,5 +1,6 @@
 ---
 title: YamlDocument クラス
+lang: ja-JP
 description: pyrs-yaml のコアクラス YamlDocument の API リファレンス。プロパティ、編集、ダンダーメソッドをカバーします。
 tags:
   - docs

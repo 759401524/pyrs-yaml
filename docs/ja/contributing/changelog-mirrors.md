@@ -1,5 +1,6 @@
 ---
 title: チェンジログミラー
+lang: ja-JP
 description: チェンジログミラーの構造的パリティとワークフローについて説明します。
 tags:
   - docs

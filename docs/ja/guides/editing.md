@@ -1,5 +1,6 @@
 ---
 title: インプレース編集
+lang: ja-JP
 description: pyrs-yaml でパース済みドキュメントをその場で編集する方法。パス構文、値の設定、挿入、削除、リネームをカバーします。
 tags:
   - docs

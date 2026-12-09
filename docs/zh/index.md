@@ -1,5 +1,6 @@
 ---
 title: pyrs-yaml
+lang: zh-CN
 description: pyrs-yaml 首页：高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
 tags:
   - docs

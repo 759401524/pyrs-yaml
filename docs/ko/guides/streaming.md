@@ -1,5 +1,6 @@
 ---
 title: 스트리밍 파싱
+lang: ko-KR
 description: pyrs-yaml의 스트리밍 파싱 — 지연 이벤트 반복, 상수 메모리, StreamIterator, 스트리밍 쓰기
 tags:
   - docs

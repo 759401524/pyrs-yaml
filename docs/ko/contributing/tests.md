@@ -1,5 +1,6 @@
 ---
 title: 테스트 실행
+lang: ko-KR
 description: pyrs-yaml의 Rust 및 Python 테스트 실행 방법 — 테스트 커버리지, CI 테스트, 새 테스트 추가
 tags:
   - docs

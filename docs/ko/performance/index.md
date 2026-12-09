@@ -1,5 +1,6 @@
 ---
 title: 성능
+lang: ko-KR
 description: pyrs-yaml의 벤치마크 및 다른 YAML 라이브러리와의 비교.
 tags:
   - docs

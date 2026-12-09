@@ -1,5 +1,6 @@
 ---
 title: 性能
+lang: zh-CN
 description: pyrs-yaml 与其他 YAML 库的基准测试和对比。
 tags:
   - docs

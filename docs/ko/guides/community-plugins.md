@@ -1,5 +1,6 @@
 ---
 title: 커뮤니티 플러그인
+lang: ko-KR
 description: Community Plugins API로 pyrs-yaml을 확장하여 사용자 정의 노드 타입을 등록합니다.
 tags:
   - docs

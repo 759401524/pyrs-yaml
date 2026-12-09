@@ -1,5 +1,6 @@
 ---
 title: TOML、JSON、CSV/TSV 与 INI 格式
+lang: zh-CN
 description: 使用 pyrs-yaml 在 TOML、JSON、CSV/TSV 与 INI 之间交换数据，YAML 仍是唯一可编辑表示。
 tags:
   - docs

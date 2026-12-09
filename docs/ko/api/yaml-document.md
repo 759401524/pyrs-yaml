@@ -1,5 +1,6 @@
 ---
 title: YamlDocument 클래스
+lang: ko-KR
 description: pyrs-yaml의 핵심 클래스 — 파싱된 YAML 문서, 순환 보존, 편집 메서드, 더더 메서드
 tags:
   - docs

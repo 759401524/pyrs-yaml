@@ -1,5 +1,6 @@
 ---
 title: 예외
+lang: ko-KR
 description: pyrs-yaml의 사용자 정의 예외 클래스 — YamlParseError, YamlEditError, YamlPathError 등
 tags:
   - docs

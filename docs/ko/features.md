@@ -1,5 +1,6 @@
 ---
 title: Features
+lang: ko-KR
 description: pyrs-yaml의 주요 기능 — YAML 1.2 준수, 순환 파싱, 성능, 커스텀 AST, PyYAML 호환성 등
 tags:
   - docs

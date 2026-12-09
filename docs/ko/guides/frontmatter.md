@@ -1,5 +1,6 @@
 ---
 title: Markdown Front Matter
+lang: ko-KR
 description: Markdown 파일과 문자열에서 YAML Front Matter를 추출하는 read_markdown 및 read_markdown_str 함수
 tags:
   - docs

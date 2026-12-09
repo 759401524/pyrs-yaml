@@ -1,5 +1,6 @@
 ---
 title: pyrs-yaml로 구성 관리
+lang: ko-KR
 description: 모든 메타데이터를 보존하면서 YAML 구성 파일을 파싱·편집·검증·재직렬화하는 방법을 보여주는 엔드투엔드 튜토리얼.
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: YAML 类
+lang: zh-CN
 description: pyrs-yaml 中 YAML 类的 API 参考文档，用于配置解析和序列化行为。
 tags:
   - docs

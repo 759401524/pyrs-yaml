@@ -1,5 +1,6 @@
 ---
 title: Node 类
+lang: zh-CN
 description: pyrs-yaml 中 Node 类的 API 参考文档，用于遍历和操作 YAML AST 节点。
 tags:
   - docs

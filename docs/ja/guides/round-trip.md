@@ -1,5 +1,6 @@
 ---
 title: 往復保存
+lang: ja-JP
 description: pyrs-yaml の往復保存機能について説明します。パース、変更、シリアライズ後もフォーマットとメタデータを保持します。
 tags:
   - docs

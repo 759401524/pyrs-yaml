@@ -1,5 +1,6 @@
 ---
 title: Pydantic 통합
+lang: ko-KR
 description: YAML을 Pydantic v2 모델로 파싱하고, 모델을 YAML로 직렬화하며, pyrs-yaml을 파서로 사용하여 BaseSettings를 로드합니다.
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: Installation
+lang: ja-JP
 description: pyrs-yaml のインストール方法、必須要件、フリースレッドビルドの制約、インストール確認手順を説明します。
 tags:
   - docs

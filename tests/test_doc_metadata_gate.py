@@ -91,6 +91,38 @@ def test_a_page_without_metadata_is_a_finding(checker):
     assert any("no YAML front matter" in message for _f, _l, message in found), found
 
 
+def test_a_translated_page_declares_its_locale_tag(checker):
+    """The spec's promise is now a gate: missing, wrong and canonical-English all get a verdict.
+
+    `lang:` is not read by the site generator - the alternate links are keyed by directory - so
+    without this rule the four pages that still had no field stayed green while the spec said every
+    translated page must carry one. The check applies only to translations; the canonical English
+    page must stay free of the field.
+    """
+    base = """---
+title: 变更日志
+description: 全部变更。
+tags:
+  - docs
+status: new
+---
+
+## [Unreleased]
+"""
+    missing = checker.findings("docs/zh/changelog.md", base)
+    assert any("must carry `lang: zh-CN`" in message for _f, _l, message in missing), missing
+
+    wrong = checker.findings("docs/zh/changelog.md", base.replace("title:", "lang: ja-JP\ntitle:"))
+    assert any("is not the zh locale's tag" in message for _f, _l, message in wrong), wrong
+
+    correct = base.replace("title:", "lang: zh-CN\ntitle:")
+    assert checker.findings("docs/zh/changelog.md", correct) == [], correct
+
+    english = checker.findings("docs/en/changelog.md", REPAIRED_EN.replace("title:", "lang: en\ntitle:"))
+    assert any("canonical English page must not carry `lang`" in message for _f, _l, message in english), english
+    assert checker.findings("docs/en/changelog.md", REPAIRED_EN) == []
+
+
 def test_a_fold_the_renderer_cannot_open_is_a_finding(checker):
     """A fold is only a fold if the body is parsed; otherwise the page prints its own markup."""
     bare = REPAIRED_EN + "\n<details>\n<summary>One sentence</summary>\n\n#### 新增\n\n- item\n\n</details>\n"

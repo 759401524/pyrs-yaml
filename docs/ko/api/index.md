@@ -1,5 +1,6 @@
 ---
 title: API 참조
+lang: ko-KR
 description: pyrs-yaml의 완전한 API 참조 — 모듈, YamlDocument, YAML 인스턴스, Node, MergedView, 예외.
 tags:
   - docs

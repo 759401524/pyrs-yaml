@@ -1,5 +1,6 @@
 ---
 title: 模块参考
+lang: zh-CN
 description: pyrs-yaml 模块的完整 API 参考文档，涵盖核心函数、PyYAML 兼容函数、转换函数、Pydantic 集成等。
 tags:
   - docs

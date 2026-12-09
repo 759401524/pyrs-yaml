@@ -1,5 +1,6 @@
 ---
 title: pyrs-yaml で設定管理
+lang: ja-JP
 description: YAML 設定ファイルの解析・編集・検証・再シリアライズを、すべてのメタデータを保持したまま行うためのエンドツーエンドのチュートリアル。
 tags:
   - docs

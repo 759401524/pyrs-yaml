@@ -1,5 +1,6 @@
 ---
 title: YAML のパース
+lang: ja-JP
 description: pyrs-yaml で YAML をパースするすべての方法を説明します。基本パース、PyYAML 互換パース、入力型、エラーハンドリングをカバーします。
 tags:
   - docs

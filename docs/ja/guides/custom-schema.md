@@ -1,5 +1,6 @@
 ---
 title: カスタムスキーマ
+lang: ja-JP
 description: 型解決の制御のためのカスタム YAML スキーマの定義と使用。
 tags:
   - docs

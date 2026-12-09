@@ -48,6 +48,11 @@ lang: zh-CN
 ---
 ```
 
+The tags are `zh-CN`, `ja-JP` and `ko-KR`, one per locale directory; the canonical pages under
+`docs/en/` carry no `lang` field. `scripts/check_doc_metadata.py` refuses a translated page with a
+missing or wrong tag, and an English page that carries one - the gate, not a reader of this spec,
+decides.
+
 ### Link Rules
 
 - **Do NOT** include language prefixes in internal links — use relative paths (`quick-start.md`).

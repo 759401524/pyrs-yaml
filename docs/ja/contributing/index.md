@@ -1,5 +1,6 @@
 ---
 title: コントリビュート
+lang: ja-JP
 description: pyrs-yaml への貢献方法 — 開発環境のセットアップ、アーキテクチャ、コーディング規約、テスト。
 tags:
   - docs

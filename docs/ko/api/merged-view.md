@@ -1,5 +1,6 @@
 ---
 title: MergedView 클래스
+lang: ko-KR
 description: pyrs-yaml의 MergedView 클래스 — 병합 키가 해석된 읽기 전용 dict-like 뷰
 tags:
   - docs

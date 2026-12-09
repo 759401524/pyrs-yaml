@@ -1,5 +1,6 @@
 ---
 title: 기여
+lang: ko-KR
 description: pyrs-yaml에 기여하는 방법 — 개발 환경 설정, 아키텍처, 코딩 표준, 테스트.
 tags:
   - docs

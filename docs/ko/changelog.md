@@ -1,5 +1,6 @@
 ---
 title: Changelog
+lang: ko-KR
 description: pyrs-yaml의 모든 중요 변경 사항 — Keep a Changelog 형식, Semantic Versioning 준수
 tags:
   - docs
@@ -16,6 +17,14 @@ status: new
 ### [Unreleased]
 
 #### 변경
+
+- **모든 번역 문서 페이지가 front matter에서 언어를 선언하도록** — 4개 언어의 `site-i18n.md`는 항상
+  `lang` 필드를 요구했지만 `docs/{zh,ja,ko}`의 123개 페이지에는 모두 없었고, 이 필드는 명세 자체의
+  코드 예제에만 있었습니다. 이제 각 번역 페이지에 `lang: zh-CN`, `lang: ja-JP`, `lang: ko-KR`을
+  넣었고, `check_doc_metadata.py`는 태그가 없거나 잘못된 번역 페이지와 `lang` 필드가 있는 표준 영어
+  페이지를 거부합니다. 4개 언어 명세 페이지에도 같은 규칙을 명시했습니다. 사이트의 언어 전환은
+  디렉터리별로 동작하므로 렌더링된 페이지에서는 잘못된 태그를 알 수 없어, 이는 소스 수준
+  게이트입니다.
 
 - **safe_dump가 실제로 공유된 컨테이너의 정체성을 보존할 수 있게, 옵트인** —
   `safe_dump(graph, share_aliases=True)`를 호출하면 객체 그래프에서 두 번 이상 도달하는

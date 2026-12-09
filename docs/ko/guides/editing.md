@@ -1,5 +1,6 @@
 ---
 title: 제자리 편집
+lang: ko-KR
 description: pyrs-yaml의 제자리 편집 — 포맷 메타데이터 보존, 경로 구문, 값 설정, 삽입, 삭제, 이름 변경
 tags:
   - docs

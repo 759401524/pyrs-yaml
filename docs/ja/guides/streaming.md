@@ -1,5 +1,6 @@
 ---
 title: ストリーム解析
+lang: ja-JP
 description: pyrs-yaml のストリーム解析機能を説明します。load_stream、parse_stream、StreamIterator、リソース管理をカバーします。
 tags:
   - docs

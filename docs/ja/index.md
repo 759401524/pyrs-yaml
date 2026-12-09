@@ -1,5 +1,6 @@
 ---
 title: pyrs-yaml
+lang: ja-JP
 description: 高性能な Python ライブラリ。YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、読み取り専用 XML に対応し、完璧な Round-Trip サポートを備え、Rust と PyO3 で構築されています。
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: 贡献
+lang: zh-CN
 description: 如何为 pyrs-yaml 做贡献 — 开发环境搭建、架构、编码标准和测试。
 tags:
   - docs

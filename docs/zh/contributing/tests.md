@@ -1,5 +1,6 @@
 ---
 title: 运行测试
+lang: zh-CN
 description: pyrs-yaml 的测试指南，涵盖 Rust 测试、Python 测试、CI 测试和 YAML Test Suite 合规性验证。
 tags:
   - docs

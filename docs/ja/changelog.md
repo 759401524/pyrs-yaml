@@ -1,5 +1,6 @@
 ---
 title: 変更履歴
+lang: ja-JP
 description: pyrs-yaml プロジェクトのすべての注目すべき変更を文書化します。
 tags:
   - docs
@@ -16,6 +17,14 @@ status: new
 ### [Unreleased]
 
 #### 変更
+
+- **すべての翻訳ドキュメントページが front matter で言語を宣言するように** — 四言語の
+  `site-i18n.md` は `lang` フィールドを常に要求していましたが、`docs/{zh,ja,ko}` の 123 ページは
+  どれも持っておらず、フィールドは仕様自身のコード例にだけありました。各翻訳ページに
+  `lang: zh-CN`、`lang: ja-JP`、`lang: ko-KR` を付与し、`check_doc_metadata.py` はタグが欠けた／
+  誤った翻訳ページと `lang` を持つ正規英語ページを拒否します。四言語の仕様ページにも同じ規則を
+  明記しました。サイトの言語切替はディレクトリ単位なので、描画結果から誤 tag は検出できず、
+  これはソース級のゲートです。
 
 - **safe_dump が genuinely に共有されたコンテナの同一性を保持できるように、opt-in** ——
   `safe_dump(graph, share_aliases=True)` を呼び出すと、オブジェクトグラフから複数回到達される

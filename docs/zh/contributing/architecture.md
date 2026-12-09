@@ -1,5 +1,6 @@
 ---
 title: 架构
+lang: zh-CN
 description: pyrs-yaml 的十 crate 工作区、四个依赖层级、围绕 YAML 枢纽的五种格式引擎，以及保证描述不过时的门禁。
 tags:
   - docs

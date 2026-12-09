@@ -1,5 +1,6 @@
 ---
 title: NumPy ndarray 직렬화 가이드
+lang: ko-KR
 description: NumPy 배열을 YAML 리스트로 직렬화 — 제로 복사 Rust 처리, 지원되는 dtype, 음수 처리, 성능
 tags:
   - docs

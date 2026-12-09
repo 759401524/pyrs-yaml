@@ -1,5 +1,6 @@
 ---
 title: Features
+lang: ja-JP
 description: pyrs-yaml は PyYAML の直接置換として設計され、PyYAML にない強力な機能を追加しています。
 tags:
   - docs

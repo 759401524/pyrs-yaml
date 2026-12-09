@@ -1,5 +1,6 @@
 ---
 title: Node 클래스
+lang: ko-KR
 description: pyrs-yaml의 AST 노드 클래스 — 탐색, 편집, 트리 API 및 오래된 노드 동작
 tags:
   - docs

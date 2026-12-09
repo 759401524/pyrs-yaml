@@ -1,5 +1,6 @@
 ---
 title: 社区插件
+lang: zh-CN
 description: 使用 Community Plugins API 扩展 pyrs-yaml，注册自定义节点类型。
 tags:
   - docs
