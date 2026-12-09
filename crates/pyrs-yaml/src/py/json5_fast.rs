@@ -96,7 +96,11 @@ impl<'a> Scanner<'a> {
 
     /// Parse the top-level value; returns `None` to signal "use the AST path".
     fn value(&mut self, py: Python<'a>, depth: usize) -> Bail<PyObject> {
-        if depth > MAX_DEPTH {
+        // The AST reader refuses at depth 1000, so the scanner must bail at
+        // the same boundary; otherwise a 1000-deep document would be accepted
+        // here while the fallback rejects it. `depth` counts nested containers
+        // already entered, starting at zero for the root value.
+        if depth >= MAX_DEPTH {
             return None;
         }
         match self.peek()? {

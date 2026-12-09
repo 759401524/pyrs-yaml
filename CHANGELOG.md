@@ -15,6 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   text, exotic whitespace, out-of-`i64` integers) falls back to the whole-document AST route. Values
   and errors are unchanged; a controlled nine-batch measurement put the 83-byte config fixture at
   0.527 µs against 1.855 µs for the fallback (3.52x) and 0.788 µs for `pyjson5` (1.50x faster).
+  Both byte scanners now bail at the AST's exact 1000-container limit, and the route test compares
+  against a forced AST fallback instead of an Emit-to-YAML reparse that retyped signed hex integers.
 
 - **Stream events now carry the source's flow notation on container opens** — decision 7a
   (split from the deferred YAML `from_events` half): `MappingStart` and `SequenceStart` carry a

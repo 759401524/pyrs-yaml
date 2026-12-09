@@ -233,18 +233,53 @@ DIRECT_ROUTE_DOCS = [
     ("strict json keeps its own fast path", '{"a": 1}'),
 ]
 
+# An escaped character is outside the byte scanner's subset, so adding this
+# member to a document forces the whole document down the real AST fallback:
+# `resolve_tags` plus `node_to_pyobject_resolving_anchors` with the JSON5 schema.
+# Emitting YAML with `from_json5` and re-reading it is NOT that route: a signed
+# hex int becomes the string `-0x1F` on the way out, and a deeply nested tree
+# hits the YAML reader's recursion limit before it ever reaches the same depth.
+GUARD_MEMBER = ', __guard__: "' + UESC + '0041"'
+
+
+def forced_fallback_document(doc):
+    """Copy a top-level object, adding only a member that bails the scanner."""
+    close = doc.rfind("}")
+    assert close != -1, doc
+    head = doc[:close].rstrip()
+    if head.endswith(","):
+        head = head[:-1].rstrip()
+    return head + GUARD_MEMBER + doc[close:]
+
 
 @pytest.mark.parametrize("label, doc", DIRECT_ROUTE_DOCS)
 def test_json5_direct_route_matches_the_ast_settlement(label, doc):
-    """Force the guard off and compare reprs, document by document.
+    """Compare each direct value with the same document forced to fall back.
 
-    `json5_route_is_fast` is feature-gated like `json_route_is_fast`, so it is
-    absent from the wheel pytest imports. The AST settlement the guard falls
-    back to is reachable in Python as `from_json5` + `safe_load`; comparing its
-    repr with `load_json5`'s pins the whole-document bail contract without
-    adding a Python-visible probe to the shipped surface. `repr` rather than
-    `==` so a NaN still has to land in the same slot.
+    The oracle is `load_json5` itself on a document carrying a bail trigger, so
+    it is the production AST settlement rather than an Emit -> YAML -> reparse
+    detour with different typing and depth rules. `repr` rather than `==` so a
+    NaN still has to land in the same slot, not merely compare unequal to itself.
     """
-    direct = repr(pyrs_yaml.load_json5(doc))
-    fallback = repr(pyrs_yaml.safe_load(pyrs_yaml.from_json5(doc)))
-    assert direct == fallback, label
+    direct = pyrs_yaml.load_json5(doc)
+    fallback = pyrs_yaml.load_json5(forced_fallback_document(doc))
+    assert fallback.pop("__guard__") == "A", label
+    assert repr(direct) == repr(fallback), label
+
+
+@pytest.mark.parametrize("depth, accepted", [(999, True), (1000, False), (1001, False)])
+def test_json5_depth_boundary_agrees_with_the_ast_fallback(depth, accepted):
+    """The scanner and the AST must share the 1000-container limit exactly.
+
+    The paired document spells the innermost scalar as `\\u0041`, which decodes
+    to the same `A` but forces the AST route, so both columns below are measured
+    through `load_json5` with the same depth and the same end value.
+    """
+    direct_doc = "[" * depth + '"A"' + "]" * depth
+    fallback_doc = "[" * depth + '"' + UESC + '0041"' + "]" * depth
+    if accepted:
+        assert repr(pyrs_yaml.load_json5(direct_doc)) == repr(pyrs_yaml.load_json5(fallback_doc))
+    else:
+        for doc in (direct_doc, fallback_doc):
+            with pytest.raises(pyrs_yaml.YamlParseError):
+                pyrs_yaml.load_json5(doc)

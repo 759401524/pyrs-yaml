@@ -1697,3 +1697,11 @@ per-document repr test compares the direct route against that fallback, includin
 must bail. No IR scenario was added: the enforcing baseline prices `from_json5_*`, `load_json_*` and
 `to_json5_*`, but has no `load_json5_*` row to re-pin, and adding one needs its own image
 measurement.
+
+**The boundary had to be pinned, not assumed.** Both byte scanners initially allowed depth 1000
+where the AST refuses it, so a strict-JSON-shaped document could be accepted on the direct route and
+rejected on the fallback; both now bail at `depth >= 1000`, matching the AST's 999-accepted /
+1000-refused contract. The route test obtains its oracle by injecting an escape the scanner must
+bail on into the *same document*, so the comparison reaches the real AST settlement. An earlier
+`from_json5` + `safe_load` oracle was falsified: it turned `-0x1F` into the string `-0x1F` and hit
+the YAML recursion limit one layer early, so it could not have caught either defect.
