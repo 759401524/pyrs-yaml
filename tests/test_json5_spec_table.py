@@ -268,6 +268,22 @@ def test_json5_direct_route_matches_the_ast_settlement(label, doc):
     assert repr(direct) == repr(fallback), label
 
 
+def assert_nested_lists_equal(left, right, depth):
+    """Compare two single-chain nested lists without recursive `repr()`.
+
+    Python 3.8-3.11 overflow their default recursion limit while formatting the
+    `repr()` of a 999-level list, even when both readers returned equal values.
+    Walking both chains iteratively checks the same shape and leaf on every
+    supported interpreter without depending on that limit.
+    """
+    for _ in range(depth):
+        assert isinstance(left, list) and isinstance(right, list)
+        assert len(left) == len(right) == 1
+        left, right = left[0], right[0]
+    assert not isinstance(left, list) and not isinstance(right, list)
+    assert left == right == "A"
+
+
 @pytest.mark.parametrize("depth, accepted", [(999, True), (1000, False), (1001, False)])
 def test_json5_depth_boundary_agrees_with_the_ast_fallback(depth, accepted):
     """The scanner and the AST must share the 1000-container limit exactly.
@@ -279,7 +295,7 @@ def test_json5_depth_boundary_agrees_with_the_ast_fallback(depth, accepted):
     direct_doc = "[" * depth + '"A"' + "]" * depth
     fallback_doc = "[" * depth + '"' + UESC + '0041"' + "]" * depth
     if accepted:
-        assert repr(pyrs_yaml.load_json5(direct_doc)) == repr(pyrs_yaml.load_json5(fallback_doc))
+        assert_nested_lists_equal(pyrs_yaml.load_json5(direct_doc), pyrs_yaml.load_json5(fallback_doc), depth)
     else:
         for doc in (direct_doc, fallback_doc):
             with pytest.raises(pyrs_yaml.YamlParseError):
