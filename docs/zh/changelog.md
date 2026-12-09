@@ -20,6 +20,12 @@ status: new
 
 #### 变更
 
+- **流事件现在在容器开始处携带源码的 flow 记法** —— 决策 7a（从暂缓的 YAML `from_events` 一半中拆
+  分）：`MappingStart` 与 `SequenceStart` 带有 `flow` 标志，YAML 生产者直接从 granit 的
+  `StructureStyle` 映射，TOML 对内联表与数组报告该值，JSON 因语法无此区分而始终报告 `false`。Python
+  事件字典在每个事件上都带有该键。新的逐方言层级测试检查流与树在树序上的记法一致（含嵌套），
+  event-stream 设计文档记录拆分，ledger 记录暂缓的另一半。本次未添加 YAML `from_events`。
+
 - **每个翻译文档页现在都在 front matter 中声明自己的语言** —— 四语 `site-i18n.md` 一直要求
   `lang` 字段，但 `docs/{zh,ja,ko}` 下的 123 页无一携带：该字段只出现在规范自己的代码示例里。
   现在每个翻译页都带有 `lang: zh-CN`、`lang: ja-JP` 或 `lang: ko-KR`；`check_doc_metadata.py`

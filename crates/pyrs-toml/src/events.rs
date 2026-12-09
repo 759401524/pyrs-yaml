@@ -104,6 +104,7 @@ pub fn parse_stream_with_dialect_to<'a, S: EventSink<'a>>(
         StreamEventType::MappingStart {
             anchor: None,
             tag: None,
+            flow: false,
         },
     );
     for (name, entry) in root.entries.iter() {
@@ -308,6 +309,7 @@ impl<'a, 's, S: EventSink<'a> + ?Sized> Events<'a, 's, S> {
                             StreamEventType::SequenceStart {
                                 anchor: None,
                                 tag: None,
+                                flow: false,
                             },
                         );
                         if self.stopped {
@@ -339,6 +341,7 @@ impl<'a, 's, S: EventSink<'a> + ?Sized> Events<'a, 's, S> {
             StreamEventType::MappingStart {
                 anchor: None,
                 tag: None,
+                flow: false,
             },
         );
         if self.stopped {
@@ -371,6 +374,7 @@ impl<'a, 's, S: EventSink<'a> + ?Sized> Events<'a, 's, S> {
                     StreamEventType::SequenceStart {
                         anchor: None,
                         tag: None,
+                        flow: true,
                     },
                 );
                 if self.stopped {
@@ -402,6 +406,7 @@ impl<'a, 's, S: EventSink<'a> + ?Sized> Events<'a, 's, S> {
                     StreamEventType::MappingStart {
                         anchor: None,
                         tag: None,
+                        flow: true,
                     },
                 );
                 if self.stopped {

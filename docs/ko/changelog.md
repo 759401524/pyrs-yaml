@@ -18,6 +18,14 @@ status: new
 
 #### 변경
 
+- **스트림 이벤트가 컨테이너 시작에서 원본의 flow 표기를 전달하도록** — 결정 7a(보류된 YAML
+  `from_events` 절반에서 분리): `MappingStart`와 `SequenceStart`에 `flow` 플래그가 있으며, YAML
+  생성자는 granit의 `StructureStyle`을 그대로 옮기고, TOML은 인라인 테이블과 배열에, JSON은 문법에
+  구분이 없어 항상 `false`를 보고합니다. Python 이벤트 딕셔너리는 모든 이벤트에 이 키를 가집니다.
+  방언별 계층 테스트는 중첩을 포함해 트리 순서의 표기가 스트림과 트리에서 일치하는지 확인하고,
+  event-stream 설계에 분리를, ledger에 보류된 절반을 기록했습니다. YAML `from_events`는 추가하지
+  않았습니다.
+
 - **모든 번역 문서 페이지가 front matter에서 언어를 선언하도록** — 4개 언어의 `site-i18n.md`는 항상
   `lang` 필드를 요구했지만 `docs/{zh,ja,ko}`의 123개 페이지에는 모두 없었고, 이 필드는 명세 자체의
   코드 예제에만 있었습니다. 이제 각 번역 페이지에 `lang: zh-CN`, `lang: ja-JP`, `lang: ko-KR`을

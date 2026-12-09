@@ -209,6 +209,11 @@ pub enum StreamEventType<'a> {
         anchor: Option<String>,
         /// The YAML tag, if present.
         tag: Option<Tag>,
+        /// Whether the source opened the mapping with flow notation (`{...}`).
+        ///
+        /// A producer whose grammar has no block/flow distinction reports `false`:
+        /// this is a fact the producer was handed, not a style the vocabulary invents.
+        flow: bool,
     },
     /// The end of a mapping node.
     MappingEnd,
@@ -218,6 +223,8 @@ pub enum StreamEventType<'a> {
         anchor: Option<String>,
         /// The YAML tag, if present.
         tag: Option<Tag>,
+        /// Whether the source opened the sequence with flow notation (`[...]`).
+        flow: bool,
     },
     /// The end of a sequence node.
     SequenceEnd,
@@ -266,11 +273,11 @@ impl StreamEventType<'_> {
                 anchor,
                 tag,
             },
-            StreamEventType::MappingStart { anchor, tag } => {
-                StreamEventType::MappingStart { anchor, tag }
+            StreamEventType::MappingStart { anchor, tag, flow } => {
+                StreamEventType::MappingStart { anchor, tag, flow }
             }
-            StreamEventType::SequenceStart { anchor, tag } => {
-                StreamEventType::SequenceStart { anchor, tag }
+            StreamEventType::SequenceStart { anchor, tag, flow } => {
+                StreamEventType::SequenceStart { anchor, tag, flow }
             }
             StreamEventType::Alias { name } => StreamEventType::Alias { name },
             StreamEventType::Comment {
@@ -696,6 +703,7 @@ mod tests {
                 StreamEventType::MappingStart {
                     anchor: Some(String::from("m")),
                     tag: Some(tag.clone()),
+                    flow: false,
                 },
             ),
             event(1, 8, StreamEventType::MappingEnd),
@@ -705,6 +713,7 @@ mod tests {
                 StreamEventType::SequenceStart {
                     anchor: None,
                     tag: Some(tag),
+                    flow: false,
                 },
             ),
             event(2, 8, StreamEventType::SequenceEnd),
@@ -1004,10 +1013,12 @@ mod tests {
                 StreamEventType::MappingStart {
                     anchor,
                     tag: Some(Tag::local("str")),
+                    flow: false,
                 },
                 StreamEventType::SequenceStart {
                     anchor: None,
                     tag: None,
+                    flow: false,
                 },
                 StreamEventType::Alias { name: text.clone() },
                 StreamEventType::Comment {

@@ -597,3 +597,27 @@ fn a_stopped_emission_still_reports_a_document_that_was_refused() {
     assert!(outcome.is_err(), "an invalid document was accepted");
     assert!(got.is_empty(), "an event was reported before the verdict");
 }
+
+#[test]
+fn flow_reports_inline_notation_and_only_inline_notation() {
+    // TOML's inline tables and arrays are flow notation; the document's root,
+    // named tables and arrays of tables are not. The flag is the producer's
+    // own answer, so a replay can tell `{ a = 1 }` from `[a]` with no second
+    // pass over the source.
+    let src: &'static str = "a = { b = [1, 2] }\n[c]\nd = 3\n[[e]]\nf = 4\n";
+    let mut got = Vec::new();
+    let mut sink = |event: pyrs_toml::StreamEvent<'static>| {
+        let flow = match &event.event_type {
+            pyrs_toml::StreamEventType::MappingStart { flow, .. }
+            | pyrs_toml::StreamEventType::SequenceStart { flow, .. } => Some(*flow),
+            _ => None,
+        };
+        if let Some(flow) = flow {
+            got.push(flow);
+        }
+        std::ops::ControlFlow::Continue(())
+    };
+    pyrs_toml::parse_stream_with_dialect_to(src, TomlDialect::V1_1, &mut sink).expect("valid TOML");
+    // root mapping, inline table, inline array, named table, array of tables, its element
+    assert_eq!(got, vec![false, true, true, false, false, false]);
+}

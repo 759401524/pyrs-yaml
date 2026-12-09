@@ -105,7 +105,11 @@ pub(crate) fn stream_event_to_py_dict<'a>(
                 tag_str.as_deref(),
             )?;
         }
-        StreamEventType::MappingStart { anchor, tag } => {
+        StreamEventType::MappingStart {
+            anchor,
+            tag,
+            flow: _,
+        } => {
             let anchor_str = anchor.as_deref();
             let tag_str = tag.as_ref().map(|t| t.to_string());
             fill_event_dict(
@@ -121,7 +125,11 @@ pub(crate) fn stream_event_to_py_dict<'a>(
         StreamEventType::MappingEnd => {
             fill_event_dict(&dict, py, "mapping_end", None, None, None, None)?;
         }
-        StreamEventType::SequenceStart { anchor, tag } => {
+        StreamEventType::SequenceStart {
+            anchor,
+            tag,
+            flow: _,
+        } => {
             let anchor_str = anchor.as_deref();
             let tag_str = tag.as_ref().map(|t| t.to_string());
             fill_event_dict(
@@ -162,5 +170,15 @@ pub(crate) fn stream_event_to_py_dict<'a>(
         }
     }
 
+    // The flow flag is a container fact, but every event dict carries the key
+    // so a consumer never has to ask whether this event was the kind that
+    // could have one - the same convention `value`/`style`/`anchor`/`tag`
+    // already follow.
+    let flow = match &event.event_type {
+        StreamEventType::MappingStart { flow, .. }
+        | StreamEventType::SequenceStart { flow, .. } => *flow,
+        _ => false,
+    };
+    dict.set_item(intern!(py, "flow"), flow)?;
     Ok(dict)
 }

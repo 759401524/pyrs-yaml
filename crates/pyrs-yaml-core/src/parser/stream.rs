@@ -5,6 +5,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use granit_parser::{
     Event, Parser as SaphyrParser, ScalarStyle as SaphyrScalarStyle, Span, SpannedEventReceiver,
+    StructureStyle,
 };
 
 pub use pyrs_event::{EventSink, NoteOwner, StreamEvent, StreamEventType};
@@ -545,21 +546,25 @@ where
                 tag: tag_obj,
             }
         }
-        Event::MappingStart(_, anchor_id, tag) => {
+        Event::MappingStart(style, anchor_id, tag) => {
             let anchor = resolve_anchor_name(anchor_id, anchor_map, resolve_anchor);
             let tag_obj = convert_tag(tag.as_deref());
             StreamEventType::MappingStart {
                 anchor,
                 tag: tag_obj,
+                // granit hands the source's notation to this producer; the
+                // event reports it rather than re-deriving it from the tree.
+                flow: matches!(style, StructureStyle::Flow),
             }
         }
         Event::MappingEnd => StreamEventType::MappingEnd,
-        Event::SequenceStart(_, anchor_id, tag) => {
+        Event::SequenceStart(style, anchor_id, tag) => {
             let anchor = resolve_anchor_name(anchor_id, anchor_map, resolve_anchor);
             let tag_obj = convert_tag(tag.as_deref());
             StreamEventType::SequenceStart {
                 anchor,
                 tag: tag_obj,
+                flow: matches!(style, StructureStyle::Flow),
             }
         }
         Event::SequenceEnd => StreamEventType::SequenceEnd,

@@ -2084,7 +2084,11 @@ pub fn from_events(events: &[StreamEvent<'_>]) -> Result<CustomNode, ParseError>
 
     for event in events {
         match &event.event_type {
-            StreamEventType::MappingStart { anchor, tag } => {
+            StreamEventType::MappingStart {
+                anchor,
+                tag,
+                flow: _,
+            } => {
                 if anchor.is_some() || tag.is_some() {
                     return Err(refuse(
                         "an anchored or tagged mapping is not JSON's to report",
@@ -2111,7 +2115,11 @@ pub fn from_events(events: &[StreamEvent<'_>]) -> Result<CustomNode, ParseError>
                     noted: false,
                 });
             }
-            StreamEventType::SequenceStart { anchor, tag } => {
+            StreamEventType::SequenceStart {
+                anchor,
+                tag,
+                flow: _,
+            } => {
                 if anchor.is_some() || tag.is_some() {
                     return Err(refuse(
                         "an anchored or tagged sequence is not JSON's to report",
@@ -2428,6 +2436,7 @@ impl<'a> Parser<'a> {
             StreamEventType::MappingStart {
                 anchor: None,
                 tag: None,
+                flow: false,
             },
         );
         if out.stopped {
@@ -2521,6 +2530,7 @@ impl<'a> Parser<'a> {
             StreamEventType::SequenceStart {
                 anchor: None,
                 tag: None,
+                flow: false,
             },
         );
         if out.stopped {
@@ -3818,11 +3828,19 @@ mod tests {
             StreamEventType::StreamEnd => "stream-end".into(),
             StreamEventType::DocumentStart => "document-start".into(),
             StreamEventType::DocumentEnd => "document-end".into(),
-            StreamEventType::MappingStart { anchor, tag } => {
+            StreamEventType::MappingStart {
+                anchor,
+                tag,
+                flow: _,
+            } => {
                 format!("mapping-start[{anchor:?},{tag:?}]")
             }
             StreamEventType::MappingEnd => "mapping-end".into(),
-            StreamEventType::SequenceStart { anchor, tag } => {
+            StreamEventType::SequenceStart {
+                anchor,
+                tag,
+                flow: _,
+            } => {
                 format!("sequence-start[{anchor:?},{tag:?}]")
             }
             StreamEventType::SequenceEnd => "sequence-end".into(),
@@ -4562,6 +4580,7 @@ mod tests {
             event(StreamEventType::MappingStart {
                 anchor: anchor.then(|| "a".to_string()),
                 tag: None,
+                flow: false,
             })
         };
         let plain = |text: &str| scalar(text, ScalarStyle::Plain);

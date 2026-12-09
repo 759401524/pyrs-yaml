@@ -24,7 +24,7 @@ for event in YAML().load_stream_file("huge.yaml"):
 ```mermaid title="스트리밍 파싱 아키텍처"
 graph LR
     A["YAML 파일 / 문자열"] --> B["지연 이벤트 반복자<br/>O(앵커 + 64KB 청크)"]
-    B --> C["이벤트 dict<br/>type, value, style, anchor, tag, line, column, offset, end"]
+    B --> C["이벤트 dict<br/>type, value, style, anchor, tag, line, column, offset, end, flow"]
     C --> D["소비자<br/>스트리밍 처리"]
 ```
 
@@ -129,6 +129,7 @@ def __next__() -> dict | None: ...
 | `column` | `int` | 열 번호(0 기반) |
 | `offset` | `int` | 이벤트 자체 토큰의 바이트 오프셋(소스 시작 기준) |
 | `end` | `int` | 해당 토큰의 마지막 바이트 다음 위치 |
+| `flow` | `bool` | 컨테이너가 flow 표기(`{...}` / `[...]`)로 열렸는지; 다른 이벤트에서는 false |
 
 `offset`/`end`는 하위 트리가 아니라 토큰 자체를 가리킵니다. 인용된 스칼라의 범위는 소스에 적힌
 따옴표를 포함하고, 주석의 범위는 구분 기호를 포함하며, 플로 컨테이너의 범위는 구분 기호 1바이트
