@@ -218,3 +218,33 @@ def test_non_finite_words_agree_on_value_and_the_tree_route_spells_them_the_hubs
     assert pyrs_yaml.from_json5("{a: NaN}") == "a: .nan\n"
     assert math.isnan(pyrs_yaml.load_json5("{a: NaN}")["a"])
     assert math.isnan(json5.loads("{a: NaN}")["a"])
+
+
+DIRECT_ROUTE_DOCS = [
+    ("config-shaped dialect", "{server: {host: '0.0.0.0', port: 8080}, items: [{name: 'a', value: .5}]}"),
+    ("line and block comments", "{// c\n a: 1, /*b*/ b: [2]}"),
+    ("trailing commas", "{a: 1,}"),
+    ("hex and signed integers", "{h: 0x1F, p: +7, z: -0}"),
+    ("leading and trailing dots", "{f: .5, g: 5.}"),
+    ("non-finite words", "{a: Infinity, b: -Infinity, c: NaN}"),
+    ("both quote styles", "{a: 'single', b: " + DQ + "double" + DQ + "}"),
+    ("duplicate key keeps the last value", "{a: 1, a: 2}"),
+    ("bom before a dialect document", "\ufeff{a: 1}"),
+    ("strict json keeps its own fast path", '{"a": 1}'),
+]
+
+
+@pytest.mark.parametrize("label, doc", DIRECT_ROUTE_DOCS)
+def test_json5_direct_route_matches_the_ast_settlement(label, doc):
+    """Force the guard off and compare reprs, document by document.
+
+    `json5_route_is_fast` is feature-gated like `json_route_is_fast`, so it is
+    absent from the wheel pytest imports. The AST settlement the guard falls
+    back to is reachable in Python as `from_json5` + `safe_load`; comparing its
+    repr with `load_json5`'s pins the whole-document bail contract without
+    adding a Python-visible probe to the shipped surface. `repr` rather than
+    `==` so a NaN still has to land in the same slot.
+    """
+    direct = repr(pyrs_yaml.load_json5(doc))
+    fallback = repr(pyrs_yaml.safe_load(pyrs_yaml.from_json5(doc)))
+    assert direct == fallback, label

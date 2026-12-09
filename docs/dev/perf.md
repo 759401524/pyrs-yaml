@@ -1666,3 +1666,34 @@ numbers quoted as floors come from the refresh artifact; the ratios come from on
 carriage dearer on the read path moves a floor the CI gate reads; the level of that floor is the
 whole read of a note-bearing flow document, and the control above is the only measurement that
 separates the notes from the braces inside it.
+
+## What a bounded JSON5 reader saved (2026-12-09)
+<!-- landed: crates/pyrs-yaml/src/py/json5_fast.rs -->
+<!-- landed: crates/pyrs-yaml/src/py/functions.rs::load_json5 -->
+<!-- landed: tests/test_json5_spec_table.py::test_json5_direct_route_matches_the_ast_settlement -->
+
+The 83-byte JSON5 config fixture used to reach `pyrs_json::from_json5` and then a second AST walk
+that settles Python values: 1.855 µs in the controlled run. The byte scanner now covers the ASCII
+configuration subset directly, at 0.527 µs on the same fixture and build; an 84-byte mate with one
+trailing comma goes from 1.732 µs to 0.571 µs. The paired protocol is `scripts/bench_snapshot.py`'s
+nine batches (nine rounds, 0.1 s target per batch, fastest batch reported) on Python 3.12.16, the
+interpreter the committed snapshot records.
+
+**Ratios, not absolute clocks, are the claim.** The forced-guard control rebuilt the same wheel
+with the scanner call disabled, so both columns come from one session and one host: **3.52x** and
+**3.03x** against the AST fallback. `pyjson5` measured 0.788 / 0.730 µs in the final run, making the
+direct route **1.50x / 1.28x faster**; the committed 2026-11-04 snapshot had pyrs 2.9x behind it.
+Repeated runs of the same binary placed the dialect fixture between 0.459 and 0.533 µs and
+`pyjson5` between 0.649 and 0.803 µs — roughly a 10% clock drift — so only same-session comparisons
+are quoted. The canonical strict-JSON fast path on the same content measured 0.454 / 0.448 µs: the
+dialect tax is now close to the AST-free floor.
+
+**The subset is deliberate.** Two quote styles, ASCII identifier keys, line/block comments, trailing
+commas, and `.5` / `5.` / `+7` / hex / `Infinity` / `NaN` go direct. `\u` escapes, surrogate pairs,
+line continuations, non-ASCII keys and exotic whitespace (NBSP, Zs, LS, PS, BOM) bail to the AST, as
+do decimal integers outside `i64` (the JSON5 schema resolves those to strings). A `None` at any step
+falls back for the whole document, so the grammar and its errors stay on the existing path. The
+per-document repr test compares the direct route against that fallback, including the cases that
+must bail. No IR scenario was added: the enforcing baseline prices `from_json5_*`, `load_json_*` and
+`to_json5_*`, but has no `load_json5_*` row to re-pin, and adding one needs its own image
+measurement.

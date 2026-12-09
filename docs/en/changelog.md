@@ -19,6 +19,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **load_json5 now reads config-shaped JSON5 without building an AST** — a bounded byte scanner
+  handles comments, both quote styles, ASCII identifier keys, trailing commas and the JSON5 number
+  spellings directly, while every other form (`\u`, surrogate pairs, line continuations, non-ASCII
+  text, exotic whitespace, out-of-`i64` integers) falls back to the whole-document AST route. Values
+  and errors are unchanged; a controlled nine-batch measurement put the 83-byte config fixture at
+  0.527 µs against 1.855 µs for the fallback (3.52x) and 0.788 µs for `pyjson5` (1.50x faster).
+
 - **Stream events now carry the source's flow notation on container opens** — decision 7a
   (split from the deferred YAML `from_events` half): `MappingStart` and `SequenceStart` carry a
   `flow` flag, which the YAML producer maps straight from granit's `StructureStyle`, TOML reports

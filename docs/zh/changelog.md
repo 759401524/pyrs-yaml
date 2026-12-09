@@ -20,6 +20,11 @@ status: new
 
 #### 变更
 
+- **load_json5 现在可以直接读取配置型 JSON5，无需构建 AST** —— 有界字节扫描器直接处理注释、两种
+  引号、ASCII 标识符键、尾逗号以及 JSON5 数值拼写；其余形式（`\u`、代理对、行续行、非 ASCII 文本、
+  特殊空白、超出 `i64` 的整数）整篇回退到 AST 路线。值与错误语义不变；受控九批测量中，83 字节配置
+  文档从回退的 1.855 µs 降到 0.527 µs（3.52 倍），比 `pyjson5` 的 0.788 µs 快 1.50 倍。
+
 - **流事件现在在容器开始处携带源码的 flow 记法** —— 决策 7a（从暂缓的 YAML `from_events` 一半中拆
   分）：`MappingStart` 与 `SequenceStart` 带有 `flow` 标志，YAML 生产者直接从 granit 的
   `StructureStyle` 映射，TOML 对内联表与数组报告该值，JSON 因语法无此区分而始终报告 `false`。Python
