@@ -1,5 +1,6 @@
 ---
 title: Installation
+lang: ko-KR
 description: pyrs-yaml의 시스템 요구사항, 소스 설치, 프리-스레디드 빌드 및 설치 확인 방법
 tags:
   - docs

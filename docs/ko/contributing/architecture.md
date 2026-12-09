@@ -1,5 +1,6 @@
 ---
 title: 아키텍처
+lang: ko-KR
 description: pyrs-yaml의 10개 크레이트 워크스페이스, 4개 의존 계층, YAML 허브를 중심으로 한 5개 엔진, 그리고 설명의 노후화를 막는 게이트.
 tags:
   - docs

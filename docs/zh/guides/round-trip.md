@@ -1,5 +1,6 @@
 ---
 title: 往返
+lang: zh-CN
 description: pyrs-yaml 核心特性——往返（Round-Trip）解析的详细介绍，保留注释、锚点、标签等所有格式元数据。
 tags:
   - docs

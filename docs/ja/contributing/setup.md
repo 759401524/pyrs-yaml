@@ -1,5 +1,6 @@
 ---
 title: 開発環境のセットアップ
+lang: ja-JP
 description: pyrs-yaml に貢献するための開発環境のセットアップ手順を説明します。
 tags:
   - docs

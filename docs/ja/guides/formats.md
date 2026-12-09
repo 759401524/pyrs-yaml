@@ -1,5 +1,6 @@
 ---
 title: TOML・JSON・CSV/TSV・INI 形式
+lang: ja-JP
 description: pyrs-yaml で TOML・JSON・CSV/TSV・INI をやり取りし、編集可能な表現は YAML のままにするガイド。
 tags:
   - docs

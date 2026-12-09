@@ -19,6 +19,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **Stream events now carry the source's flow notation on container opens** — decision 7a
+  (split from the deferred YAML `from_events` half): `MappingStart` and `SequenceStart` carry a
+  `flow` flag, which the YAML producer maps straight from granit's `StructureStyle`, TOML reports
+  for inline tables and arrays, and JSON reports `false` because its grammar has no such
+  distinction. Python event dicts carry the key on every event. A per-dialect tier checks that the
+  stream and tree agree on notation in tree order, including nesting, and the event-stream design
+  records the split while the ledger carries the deferred half. No YAML `from_events` was added.
+
+- **Every translated doc page now declares its locale in front matter** — the four-language
+  `site-i18n.md` has always required a `lang` field, but none of the 123 pages under
+  `docs/{zh,ja,ko}` carried one; the field was verbatim in the spec's own examples and nowhere else.
+  Each translated page now carries `lang: zh-CN`, `lang: ja-JP` or `lang: ko-KR`, and
+  `check_doc_metadata.py` refuses a missing or wrong tag on a translated page or a `lang` field on a
+  canonical English page, with the four spec pages stating the same rule. The check is a
+  source-level gate: the site's alternate links are keyed by directory, so a rendered page cannot
+  reveal a wrong tag.
+
 - **safe_dump can now preserve the identity of genuinely shared containers, opt-in** — with
   `safe_dump(graph, share_aliases=True)`, a dict, list or tuple the object graph reaches more than
   once is written as `&id001` at its first appearance and `*id001` afterwards, the shape PyYAML and

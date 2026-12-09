@@ -1,5 +1,6 @@
 ---
 title: Pydantic 集成
+lang: zh-CN
 description: 将 YAML 解析为 Pydantic v2 模型、将模型序列化为 YAML，并使用 pyrs-yaml 作为解析器通过 pydantic-settings 加载 BaseSettings。
 tags:
   - docs

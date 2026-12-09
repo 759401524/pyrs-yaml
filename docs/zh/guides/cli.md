@@ -1,5 +1,6 @@
 ---
 title: 命令行工具
+lang: zh-CN
 description: 使用 pyrs-yaml CLI 在终端中格式化、查询、编辑、校验和转换 YAML 文件，并保持往返保真。
 tags:
   - docs

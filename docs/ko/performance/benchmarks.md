@@ -1,5 +1,6 @@
 ---
 title: Benchmarks
+lang: ko-KR
 description: pyrs-yaml의 성능 벤치마크 — 파싱, 직렬화, 순환 성능, Rust 측 divan 벤치마크
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: NumPy ndarray 序列化指南
+lang: zh-CN
 description: 将 NumPy 数组序列化为 YAML 格式的完整指南，支持零拷贝 Rust 处理。
 tags:
   - docs

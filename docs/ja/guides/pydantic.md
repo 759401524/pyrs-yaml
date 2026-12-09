@@ -1,5 +1,6 @@
 ---
 title: Pydantic 統合
+lang: ja-JP
 description: YAML を Pydantic v2 モデルにパースし、モデルを YAML にシリアライズし、pyrs-yaml をパーサーとして BaseSettings を読み込みます。
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: 异常
+lang: zh-CN
 description: pyrs-yaml 自定义异常类的完整参考，包括 YamlParseError、YamlEditError 等及其错误处理最佳实践。
 tags:
   - docs

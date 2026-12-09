@@ -1,5 +1,6 @@
 ---
 title: 基准测试
+lang: zh-CN
 description: pyrs-yaml 的性能基准测试结果，包括解析、序列化和往返性能对比。
 tags:
   - docs

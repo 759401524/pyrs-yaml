@@ -1,5 +1,6 @@
 ---
 title: pyq - Rust 原生 CLI
+lang: zh-CN
 description: 基于 pyrs-yaml-core 的 jq/yq 风格 Rust 命令行工具，支持 YAML、JSON、TOML 与 INI，运行时无需 Python。
 tags:
   - docs

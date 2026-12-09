@@ -1,5 +1,6 @@
 ---
 title: 사이트 전체 i18n
+lang: ko-KR
 description: 사이트 전체 i18n — 작동 원리, 디렉토리 구조, 프론트메타데이터, 링크 규칙, 검증, 문제 해결
 tags:
   - docs
@@ -44,9 +45,13 @@ docs/ko/  (or docs/ko-KR)
 ```yaml title="번역 파일 프론트매터"
 ---
 title: 文档标题
-lang: zh-CN
+lang: ko-KR
 ---
 ```
+
+태그는 디렉터리별로 `zh-CN`, `ja-JP`, `ko-KR` 중 하나이며, `docs/en/`의 표준 페이지는 `lang`
+필드를 갖지 않습니다. `scripts/check_doc_metadata.py`는 태그가 없거나 잘못된 번역 페이지와 이
+필드를 가진 영어 페이지를 거부합니다 — 판정은 이 명세를 읽는 사람이 아니라 게이트가 합니다.
 
 ### Link Rules
 

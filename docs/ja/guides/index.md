@@ -1,5 +1,6 @@
 ---
 title: ユーザーガイド
+lang: ja-JP
 description: pyrs-yaml を使用した YAML のパース、シリアライズ、編集、統合のガイド。
 tags:
   - docs

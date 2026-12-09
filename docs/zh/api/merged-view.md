@@ -1,5 +1,6 @@
 ---
 title: MergedView 类
+lang: zh-CN
 description: pyrs-yaml 中 MergedView 类的 API 参考文档，提供合并键解析后的只读字典视图。
 tags:
   - docs

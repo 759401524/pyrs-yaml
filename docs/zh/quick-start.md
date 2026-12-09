@@ -1,5 +1,6 @@
 ---
 title: 快速开始
+lang: zh-CN
 description: 帮助您在几分钟内快速上手 pyrs-yaml，涵盖安装、解析、序列化、往返保留和就地编辑。
 tags:
   - docs

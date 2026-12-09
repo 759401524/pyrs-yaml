@@ -43,7 +43,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 LOCALES = ("en", "ja", "ko", "zh")
+# The spec in `docs/*/contributing/site-i18n.md` names the BCP 47 tags a
+# translated page carries: `zh-CN`, `ja-JP`, `ko-KR`. The site's alternate
+# links use the short directory codes (`/zh/`, `/ja/`, `/ko/`) instead, so a
+# page's `lang:` is not consumed by the build today — which is exactly why
+# the rule has to be checked here rather than observed in a rendered page.
+LOCALE_LANG = {"zh": "zh-CN", "ja": "ja-JP", "ko": "ko-KR"}
 KEY = re.compile(r"^\s*([A-Za-z_][\w-]*):")
+LANG_VALUE = re.compile(r"^\s*lang:\s*(\S+)")
 # A second `key:` after the first value starts is the join this damage produces. Hyphenated words
 # inside a sentence (`well-known:`) are excluded by requiring the colon to close a value-ish run, and
 # a false positive costs only a message a human can read.
@@ -130,6 +137,17 @@ def findings(rel: str, text: str) -> list:
                 seen.append(key)
         if "title" not in seen:
             out.append((rel, 1, "the metadata block has no `title`, so the page renders without one"))
+        if rel.startswith("docs/"):
+            locale = rel.split("/")[1]
+            value = next((match.group(1) for line in block if (match := LANG_VALUE.match(line))), None)
+            if locale in LOCALE_LANG:
+                expected = LOCALE_LANG[locale]
+                if value is None:
+                    out.append((rel, 1, f"a translated page must carry `lang: {expected}` in its front matter"))
+                elif value != expected:
+                    out.append((rel, 1, f"`lang: {value}` is not the {locale} locale's tag (`{expected}`)"))
+            elif locale == "en" and "lang" in seen:
+                out.append((rel, 1, "the canonical English page must not carry `lang` - only translations do"))
     body_start = after - 1 if block is not None else 0
     for offset, line in enumerate(lines[body_start:], start=body_start + 1):
         if FOLD.match(line):

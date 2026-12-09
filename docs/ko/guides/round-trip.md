@@ -1,5 +1,6 @@
 ---
 title: 순환 보존
+lang: ko-KR
 description: pyrs-yaml의 핵심 기능 — 주석, 앵커, 태그, 서식을 보존하는 순환 파싱과 성능 비교
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: Quick Start
+lang: ja-JP
 description: pyrs-yaml を数分で使い始めるためのガイド。パース、シリアライズ、ラウンドトリップ、インプレース編集をカバーします。
 tags:
   - docs

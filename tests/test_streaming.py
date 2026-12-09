@@ -442,8 +442,9 @@ class TestMultiFormatStream:
         assert _notes("a = { x = 1, # shared\n  y = 2 }\n", "toml") == [("shared", "inline", "following_leading")]
 
     def test_the_owner_key_is_only_on_a_comment(self):
-        # The vocabulary is one shape with a per-event field: the other seven keys are untouched,
-        # and a consumer that reads `owner` off a scalar would find nothing.
+        # The vocabulary is one shape with a per-event field: the other eight keys are untouched,
+        # and a consumer that reads `owner` off a scalar would find nothing. `flow` is on every
+        # event too, false for every event that cannot open a container (decision 7a).
         events = list(pyrs_yaml.parse_stream("# above\na: 1\n", format="yaml"))
         assert [e["type"] for e in events if "owner" in e] == ["comment"]
         assert set(events[0]) == {
@@ -456,6 +457,7 @@ class TestMultiFormatStream:
             "column",
             "offset",
             "end",
+            "flow",
         }
 
     def test_json5_reports_single_quoted_and_bare_forms_verbatim(self):
@@ -646,3 +648,24 @@ class TestMultiFormatStream:
         with pytest.raises(pyrs_yaml.YamlParseError):
             pyrs_yaml.parse_stream("a: [", on_event=lambda e: seen.append(e) or False, format="yaml")
         assert seen == []
+
+
+class TestFlowNotation:
+    """The container events carry the source's notation, not a tree-derived guess."""
+
+    def test_yaml_block_and_flow_notation(self):
+        events = list(pyrs_yaml.parse_stream("a: 1\nb: {c: [2]}\n"))
+        flows = [e["flow"] for e in events if e["type"] in ("mapping_start", "sequence_start")]
+        assert flows == [False, True, True]
+
+    def test_json_always_reports_false(self):
+        # JSON has no block/flow distinction: the producer answers False on
+        # every container rather than inventing a notation its grammar lacks.
+        events = list(pyrs_yaml.parse_stream('{"a": [1, 2]}', format="json"))
+        flows = [e["flow"] for e in events if e["type"] in ("mapping_start", "sequence_start")]
+        assert flows == [False, False]
+
+    def test_toml_inline_table_and_array(self):
+        events = list(pyrs_yaml.parse_stream("a = { b = [1] }\n", format="toml"))
+        flows = [e["flow"] for e in events if e["type"] in ("mapping_start", "sequence_start")]
+        assert flows == [False, True, True]

@@ -1,5 +1,6 @@
 ---
 title: コマンドラインインターフェース
+lang: ja-JP
 description: pyrs-yaml CLI を使って、ターミナルから YAML ファイルのフォーマット、クエリ、編集、バリデーション、変換をラウンドトリップ品質で行います。
 tags:
   - docs

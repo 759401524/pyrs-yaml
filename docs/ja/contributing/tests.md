@@ -1,5 +1,6 @@
 ---
 title: テスト実行
+lang: ja-JP
 description: pyrs-yaml の Rust ユニットテストと Python 統合テストの実行方法を説明します。
 tags:
   - docs

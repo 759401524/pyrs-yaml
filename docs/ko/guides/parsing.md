@@ -1,5 +1,6 @@
 ---
 title: YAML 파싱
+lang: ko-KR
 description: pyrs-yaml로 YAML을 파싱하는 모든 방법 — 기본 파싱, PyYAML 호환 파싱, 입력 타입, 오류 처리
 tags:
   - docs

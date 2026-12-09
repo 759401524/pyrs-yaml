@@ -1,5 +1,6 @@
 ---
 title: Markdown Front Matter
+lang: ja-JP
 description: Markdown ファイルや文字列から YAML Front Matter を抽出する方法を説明します。
 tags:
   - docs

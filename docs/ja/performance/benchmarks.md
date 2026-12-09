@@ -1,5 +1,6 @@
 ---
 title: ベンチマーク
+lang: ja-JP
 description: pyrs-yaml のパフォーマンスベンチマーク。パース、シリアライズ、ラウンドトリップの各指標を掲載します。
 tags:
   - docs

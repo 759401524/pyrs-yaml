@@ -721,10 +721,34 @@ again.
    and register the loss as an accepted hole.
 7. Whether the vocabulary grows the notation facts a YAML replay needs — `flow` on the container
    events, which its producer is handed today — and whether a replay is owed to YAML at all when two
-   of the three facts (chomping, indentation indicator) are not in granit's event surface. **Asked
-   2026-10-16; unanswered.** The section "What a YAML replay asks the vocabulary for" is the
-   finding, and it is on the table with decision 6 because that decision's fold criterion is what
-   made the question measurable.
+   of the three facts (chomping, indentation indicator) are not in granit's event surface. **Split
+   and answered 2026-12-09 (maintainer): (a) yes — `flow` goes on both container events, as a fact
+   the producer already has, not a derivation; (b) no YAML `from_events` in this change — the fold
+   stays a claim about the notation-free writers, and the deferred half is recorded in the ledger's
+   (ef) entry.** The section "What a YAML replay asks the vocabulary for" is the finding; the split
+   follows decision 6's pattern of taking the cheap fact now and carrying the expensive question
+   forward with its evidence intact.
+
+## What decision 7a added (2026-12-09, decision 7a landed)
+<!-- landed: crates/pyrs-event/src/lib.rs::flow -->
+<!-- landed: crates/pyrs-yaml-core/src/parser/stream.rs::StructureStyle -->
+<!-- landed: crates/pyrs-yaml-core/tests/event_flow.rs -->
+<!-- landed: crates/pyrs-yaml/src/py/stream_events.rs::flow -->
+
+The split's (a) half shipped as designed. `StreamEventType::MappingStart` and `SequenceStart` now
+carry `flow: bool`: the YAML producer maps granit's `StructureStyle` directly into it, the TOML
+producer reports `true` for its inline tables and arrays (and `false` for named tables and arrays
+of tables), and the JSON producer reports `false`, because its grammar has no block/flow
+distinction to report. Nothing is derived from a tree or from a second pass over the source, and
+Python event dicts carry the field on every event so a consumer never asks whether the event was
+one that could have it.
+
+The per-dialect invariant is a new `event_flow.rs` tier: for four documents the stream's opening
+events and the tree's containers agree on notation in tree order, including nested flow inside
+block and block inside flow, and the TOML replay tier pins inline-only `true`. The JSON replay gate
+keeps its shape unchanged — a field its producer always answers `false` is not a new claim about
+JSON's notation — and no `from_events` was added to YAML: half (b) stays open, with the reasons in
+the (ef) ledger entry and in the finding above.
 
 ## What the borrowed scalar is worth (2026-10-14, decision 3 landed)
 <!-- landed: crates/pyrs-event/src/lib.rs::Cow -->

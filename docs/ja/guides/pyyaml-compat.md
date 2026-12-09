@@ -1,5 +1,6 @@
 ---
 title: PyYAML 互換性
+lang: ja-JP
 description: pyrs-yaml の PyYAML 互換性について説明します。移行方法、API の違い、注意点をカバーします。
 tags:
   - docs

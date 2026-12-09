@@ -1,5 +1,6 @@
 ---
 title: 사용자 가이드
+lang: ko-KR
 description: pyrs-yaml로 YAML 파싱, 직렬화, 편집 및 통합 가이드.
 tags:
   - docs

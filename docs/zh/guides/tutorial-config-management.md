@@ -1,5 +1,6 @@
 ---
 title: 使用 pyrs-yaml 进行配置管理
+lang: zh-CN
 description: 端到端教程，展示如何解析、编辑、校验并重新序列化 YAML 配置文件，完整保留所有元数据。
 tags:
   - docs

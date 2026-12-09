@@ -1,5 +1,6 @@
 ---
 title: アーキテクチャ
+lang: ja-JP
 description: pyrs-yaml の 10 クレートから成るワークスペース、4 つの依存レイヤー、YAML ハブを中心とする 5 つのエンジン、そして記述の陳腐化を防ぐゲート。
 tags:
   - docs

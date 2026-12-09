@@ -1,5 +1,6 @@
 ---
 title: 流式解析
+lang: zh-CN
 description: 使用 pyrs-yaml 进行流式解析和流式写入的指南，支持常量内存处理大文件。
 tags:
   - docs
@@ -23,7 +24,7 @@ for event in YAML().load_stream_file("huge.yaml"):
 ```mermaid title="流式解析架构"
 graph LR
     A["YAML 文件 / 字符串"] --> B["惰性事件迭代器<br/>O(锚点数 + 64KB 块)"]
-    B --> C["事件字典<br/>type, value, style, anchor, tag, line, column, offset, end"]
+    B --> C["事件字典<br/>type, value, style, anchor, tag, line, column, offset, end, flow"]
     C --> D["消费者<br/>流式处理"]
 ```
 
@@ -128,6 +129,7 @@ def __next__() -> dict | None: ...
 | `column` | `int` | 列号（0 起始） |
 | `offset` | `int` | 事件自身 token 的字节偏移，从源文本开头起算 |
 | `end` | `int` | 该 token 最后一个字节之后的位置 |
+| `flow` | `bool` | 容器是否以 flow 记法（`{...}` / `[...]`）打开；其他事件均为 false |
 
 `offset`/`end` 命名的是 token 本身而不是子树：带引号的标量范围包含源码写下的引号，注释范围
 包含其定界符，流式容器的范围就是那个定界符字节。若生产者只记录位置——TOML 的每个事件、YAML

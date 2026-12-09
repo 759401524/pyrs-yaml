@@ -1,5 +1,6 @@
 ---
 title: 站点级 i18n
+lang: zh-CN
 description: pyrs-yaml 文档站点级国际化的配置说明，包括目录结构、Frontmatter 要求和链接规则。
 tags:
   - docs
@@ -47,6 +48,10 @@ title: 文档标题
 lang: zh-CN
 ---
 ```
+
+标签按目录分别为 `zh-CN`、`ja-JP`、`ko-KR`；`docs/en/` 下的规范英文页不带 `lang` 字段。
+`scripts/check_doc_metadata.py` 会拒绝缺失或写错标签的翻译页，也会拒绝带该字段的英文页——判定权
+在门禁，而不是本规范的读者。
 
 ### Link Rules
 

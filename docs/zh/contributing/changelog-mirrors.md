@@ -1,5 +1,6 @@
 ---
 title: 更新日志镜像
+lang: zh-CN
 description: pyrs-yaml 更新日志镜像的维护指南，确保多语言版本间的结构一致性。
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: PyYAML 兼容性
+lang: zh-CN
 description: pyrs-yaml 与 PyYAML 的兼容性说明，包含迁移指南和 API 差异对比。
 tags:
   - docs

@@ -6260,6 +6260,14 @@ rather than probed at runtime; a `|` against `|-` probe needs the extension rebu
 same question. `docs/dev/event-stream.md` carries the finding and the three-part question as "What a
 YAML replay asks the vocabulary for".
 
+**Ruling 2026-12-09 (split decision 7).** Half (a) landed: `flow` is a field on both container
+events, answered by granit's `StructureStyle` in YAML, by inline-notation shape in TOML and by
+`false` in JSON; the per-dialect evidence is `crates/pyrs-yaml-core/tests/event_flow.rs` and the
+TOML replay tier. Half (b) — a YAML `from_events` — is **deferred, not answered**: granit's scalar
+events still carry no `chomping` or indentation indicator, so a fold would rebuild a tree the
+writer calls a different document. Recording the deferral here is the point of this entry: the
+three facts above stay the reason, and the next proposal has to say which of them it closes.
+
 ### (eg) The edit layer got a fuzz tier, and it found the anchor's three doors before it was merged (2026-10-18)
 
 The defence matrix had a cell nobody had filled: eight targets, all of them handing the engine a

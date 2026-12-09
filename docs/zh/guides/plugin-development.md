@@ -1,5 +1,6 @@
 ---
 title: 插件开发
+lang: zh-CN
 description: 使用 Community Plugins API 为 pyrs-yaml 创建第三方插件。
 tags:
   - docs

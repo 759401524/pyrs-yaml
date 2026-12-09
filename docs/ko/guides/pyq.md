@@ -1,5 +1,6 @@
 ---
 title: pyq - Rust 네이티브 CLI
+lang: ko-KR
 description: pyrs-yaml-core 기반의 jq/yq 스타일 Rust CLI. 런타임 Python 없이 YAML·JSON·TOML·INI를 처리합니다.
 tags:
   - docs

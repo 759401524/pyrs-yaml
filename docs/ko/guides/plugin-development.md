@@ -1,5 +1,6 @@
 ---
 title: 플러그인 개발
+lang: ko-KR
 description: Community Plugins API로 pyrs-yaml 서드파티 플러그인을 만듭니다.
 tags:
   - docs

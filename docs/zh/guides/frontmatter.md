@@ -1,5 +1,6 @@
 ---
 title: Markdown Front Matter
+lang: zh-CN
 description: 使用 pyrs-yaml 从 Markdown 文件和字符串中提取 YAML Front Matter 的指南。
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: pyrs-yaml
+lang: ko-KR
 description: 높은 성능의 Python 라이브러리, YAML, TOML, JSON, JSONC, JSON5, CSV/TSV 및 읽기 전용 XML 지원, 완벽한 순환 지원, Rust 및 PyO3로 구축됨
 tags:
   - docs

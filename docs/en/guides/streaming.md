@@ -29,7 +29,7 @@ for event in YAML().load_stream_file("huge.yaml"):
 ```mermaid title="Streaming parse architecture"
 graph LR
     A["YAML file / string"] --> B["Lazy event iterator<br/>O(anchors + 64KB chunk)"]
-    B --> C["Event dicts<br/>type, value, style, anchor, tag, line, column, offset, end"]
+    B --> C["Event dicts<br/>type, value, style, anchor, tag, line, column, offset, end, flow"]
     C --> D["Consumer<br/>streaming processing"]
 ```
 
@@ -145,6 +145,7 @@ Each event dict contains the following keys:
 | `column` | `int` | Column number (0-indexed) |
 | `offset` | `int` | Byte offset of the event's own token, counted from the start of the source |
 | `end` | `int` | One past the last byte of that token |
+| `flow` | `bool` | Whether a container opened with flow notation (`{...}` / `[...]`); false on every other event |
 
 `offset`/`end` name the token, not the subtree: a quoted scalar's range covers the quotes the
 source typed, a comment's range covers its delimiters, and a flow container's range is its

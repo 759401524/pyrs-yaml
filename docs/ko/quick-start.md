@@ -1,5 +1,6 @@
 ---
 title: Quick Start
+lang: ko-KR
 description: pyrs-yaml을 빠르게 시작하기 위한 설치, 파싱, 직렬화, 순환 보존 및 제자리 편집 가이드
 tags:
   - docs

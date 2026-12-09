@@ -1,5 +1,6 @@
 ---
 title: 사용자 정의 스키마
+lang: ko-KR
 description: 사용자 정의 YAML 스키마를 정의하고 사용하여 타입 해석을 제어합니다.
 tags:
   - docs

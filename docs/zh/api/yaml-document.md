@@ -1,5 +1,6 @@
 ---
 title: YamlDocument 类
+lang: zh-CN
 description: pyrs-yaml 核心类 YamlDocument 的完整文档，包括解析、编辑、序列化和特殊方法。
 tags:
   - docs

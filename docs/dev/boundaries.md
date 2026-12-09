@@ -245,20 +245,29 @@ rather than blended.
 
 A qualifier the first draft lacked, because the table over-reads: `cargo tree -e normal` counts the
 closure a consumer *builds*, not what ends up linked. Part of `pyrs-yaml-core`'s 75 is host-only.
-The concrete case is a second `granit-parser`, 1.3.0, arriving through
+The concrete case is a second `granit-parser`, 1.3.0, arriving through the locale loader's
+compile-time feature chain (measured with `cargo tree -i serde-saphyr` and
+`cargo tree -i granit-parser@1.3.0` on this workspace):
 
 ```text
-granit-parser v1.3.0 <- serde-saphyr <- rust-i18n-support (feature "codegen")
-  <- rust-i18n-macro (proc-macro) <- rust-i18n <- pyrs-yaml-core
+granit-parser v1.3.0 <- serde-saphyr v1.3.0 (default feature "deserialize")
+  <- rust-i18n-support v4.2.4 (optional dep, feature "codegen")
+  <- rust-i18n-macro v4.2.4 (proc-macro) <- rust-i18n v4.2.4 <- pyrs-yaml-core
 ```
 
+The direction matters: `serde-saphyr` pulls `granit-parser` 1.3.0, not the other way round —
+both 1.3.0 and the engine's `granit-parser` 2.0.0 depend only on `arraydeque` and `smallvec`.
 `rust_i18n::i18n!("src/i18n/locales")` (`crates/pyrs-yaml-core/src/lib.rs:27`) parses the locale
-YAML at compile time, and `rust-i18n-macro` requests `rust-i18n-support/codegen` unconditionally, so
-that parser is neither dead weight nor removable by a narrower feature selection - and a
-proc-macro's dependencies are host artifacts loaded by rustc, not something the wheel or the `pyq`
-binary links. What it does cost is compile time, which is a real column of this pillar but a
-different one, and the honest form of the claim is: twelve crates to build for a JSON5 consumer
-against seventy-five for the YAML engine, of which some build only.
+YAML at compile time, and `rust-i18n-macro` requests `rust-i18n-support/codegen` unconditionally,
+so that parser is neither dead weight nor removable by a narrower feature selection —
+`codegen` is optional on the support crate, but this macro is its only caller here and always
+asks for it. `serde-saphyr` v1.3.0's own subtree (`annotate-snippets`, `base64`,
+`encoding_rs`/`simdutf8`, `serde`, …) is part of that chain. A proc-macro's dependencies are
+host artifacts loaded by rustc, not something the wheel or the `pyq` binary links; the engine's
+`granit-parser` 2.0.0 arrives separately, straight from `pyrs-yaml-core` and `pyrs-yaml`. What
+it all costs is compile time, which is a real column of this pillar but a different one, and the
+honest form of the claim is: twelve crates to build for a JSON5 consumer against seventy-five
+for the YAML engine, of which some build only.
 
 So a project that only needs to read JSON5 carries twelve crates, not seventy-five: the YAML
 engine's parser, its schema resolver, `granit-parser`, `rust-i18n`, `regex`, `proptest`-adjacent

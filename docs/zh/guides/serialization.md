@@ -1,5 +1,6 @@
 ---
 title: 序列化
+lang: zh-CN
 description: 将 Python 对象和 YamlDocument 实例转换为 YAML 字符串的完整指南。
 tags:
   - docs

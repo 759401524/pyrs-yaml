@@ -1,5 +1,6 @@
 ---
 title: 체인지로그 미러
+lang: ko-KR
 description: 체인지로그 미러 관리 — 구조적 일관성(Structural Parity), 워크플로, 규칙
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: パフォーマンス
+lang: ja-JP
 description: pyrs-yaml のベンチマークと他 YAML ライブラリとの比較。
 tags:
   - docs

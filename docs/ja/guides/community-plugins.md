@@ -1,5 +1,6 @@
 ---
 title: コミュニティプラグイン
+lang: ja-JP
 description: Community Plugins API で pyrs-yaml を拡張し、カスタムノード型を登録します。
 tags:
   - docs

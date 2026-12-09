@@ -1,5 +1,6 @@
 ---
 title: 解析 YAML
+lang: zh-CN
 description: 使用 pyrs-yaml 解析 YAML 的完整指南，涵盖基本解析、文件解析、多文档解析和 PyYAML 兼容解析。
 tags:
   - docs

@@ -1,5 +1,6 @@
 ---
 title: 自定义 Schema
+lang: zh-CN
 description: 定义和使用自定义 YAML schema 来控制类型解析行为。
 tags:
   - docs

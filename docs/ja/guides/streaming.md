@@ -1,5 +1,6 @@
 ---
 title: ストリーム解析
+lang: ja-JP
 description: pyrs-yaml のストリーム解析機能を説明します。load_stream、parse_stream、StreamIterator、リソース管理をカバーします。
 tags:
   - docs
@@ -23,7 +24,7 @@ for event in YAML().load_stream_file("huge.yaml"):
 ```mermaid title="ストリーム解析のアーキテクチャ"
 graph LR
     A["YAML ファイル / 文字列"] --> B["遅延イベントイテレータ<br/>O(アンカー + 64KB チャンク)"]
-    B --> C["イベント dict<br/>type, value, style, anchor, tag, line, column, offset, end"]
+    B --> C["イベント dict<br/>type, value, style, anchor, tag, line, column, offset, end, flow"]
     C --> D["消費者<br/>ストリーム処理"]
 ```
 
@@ -128,6 +129,7 @@ def __next__() -> dict | None: ...
 | `column` | `int` | 列番号（0 始まり） |
 | `offset` | `int` | イベント自身のトークンのバイトオフセット（ソース先頭から） |
 | `end` | `int` | そのトークンの最後のバイトの次 |
+| `flow` | `bool` | コンテナが flow 表記（`{...}` / `[...]`）で開いたか。他のイベントでは false |
 
 `offset`/`end` が指すのは部分木ではなくトークンそのものです。引用符付きスカラーの範囲は
 ソースに書かれた引用符を含み、コメントの範囲はその区切り記号を含み、フローコンテナの範囲は
