@@ -1,7 +1,8 @@
 //! Module-level Python-facing functions for `pyrs_yaml`.
 
 use crate::py::duplicate_policy;
-use pyrs_yaml_core::parser::DuplicateKeys;
+use pyrs_json::JsonDuplicateKeys;
+use pyrs_yaml_core::parser::{DuplicateKeys, ParseError};
 use std::ops::ControlFlow;
 
 use pyo3::prelude::*;
@@ -18,6 +19,7 @@ use crate::py::stream_iterator::StreamIterator;
 use crate::py::tag_registry;
 use crate::py::type_registry;
 
+use crate::YamlDuplicateKeyError;
 use crate::YamlMaxDepthError;
 use crate::YamlParseError;
 use crate::YamlSerializeError;
@@ -708,6 +710,34 @@ pub(crate) fn from_jsonc(py: Python, json_str: &str) -> PyResult<String> {
     })
 }
 
+/// Map one engine failure onto the JSON loaders' stable Python errors.
+///
+/// Only a repeated key gets `YamlDuplicateKeyError`; every other failure —
+/// including depth exhaustion — stays `YamlParseError`. The generic
+/// `parse_error_to_py_err` is deliberately not used: it would route depth
+/// exhaustion to `YamlMaxDepthError`, which is not this family's contract.
+fn json_load_error(e: ParseError) -> PyErr {
+    match e {
+        ParseError::DuplicateKey(key) => {
+            YamlDuplicateKeyError::new_err(format_i18n_error("duplicate-key", &[("key", &key)]))
+        }
+        other => YamlParseError::new_err(format_i18n_error(
+            "json-parse-error",
+            &[("detail", &other.to_string())],
+        )),
+    }
+}
+
+/// Translate the shared reader policy into the JSON engine's local enum.
+fn json_duplicate_keys(policy: DuplicateKeys) -> JsonDuplicateKeys {
+    match policy {
+        DuplicateKeys::AsIs => JsonDuplicateKeys::AsIs,
+        DuplicateKeys::Error => JsonDuplicateKeys::Error,
+        DuplicateKeys::LastWins => JsonDuplicateKeys::LastWins,
+        DuplicateKeys::FirstWins => JsonDuplicateKeys::FirstWins,
+    }
+}
+
 #[pyfunction]
 #[pyo3(signature = (json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str, Any] | list[Any]")]
 /// Parse a strict JSON document directly into Python values (dict / list /
@@ -721,42 +751,37 @@ pub(crate) fn from_jsonc(py: Python, json_str: &str) -> PyResult<String> {
 /// out-of-range ints) falls back to the strict AST parser that produces the
 /// identical value or the proper `json-parse-error`.
 ///
-/// Pass `duplicate_keys="error"` to reject a repeated member name with
-/// `YamlDuplicateKeyError` in one strict parse; the name is compared after
-/// escape decoding and inside every nested object. Every other value keeps
-/// the historical last-wins behavior. The opt-in route skips the fast path
-/// entirely rather than scanning the document a second time.
+/// `duplicate_keys` chooses what to do when one object repeats a member name,
+/// compared after escape decoding and inside every nested object. `None` and
+/// `"as_is"` are the dialect default: the last value wins at the first
+/// position and nothing is refused. `"last_wins"` states that same behavior
+/// explicitly; `"first_wins"` keeps the first value at that first position
+/// and re-homes the dropped pair's comments; `"error"` raises
+/// `YamlDuplicateKeyError`. `error` and `first_wins` skip the byte fast path
+/// and finish in one AST parse rather than scanning the document twice.
 pub(crate) fn load_json(
     py: Python,
     json_str: &str,
     duplicate_keys: Option<&str>,
 ) -> PyResult<Py<PyAny>> {
-    let policy = duplicate_policy(None, duplicate_keys)?;
-    let reject = policy == DuplicateKeys::Error;
-    // The fast path never inspects key identity, so an opt-in for duplicate
-    // rejection goes through the AST parser once instead of scanning twice.
-    if !reject && let Some(v) = crate::py::json_fast::try_load(py, json_str) {
+    let engine_policy = json_duplicate_keys(duplicate_policy(None, duplicate_keys)?);
+    // The byte reader never inspects key identity. Only the two policies that
+    // need to see every member go through the AST parser, once.
+    let fast_eligible = !matches!(
+        engine_policy,
+        JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
+    );
+    if fast_eligible && let Some(v) = crate::py::json_fast::try_load(py, json_str) {
         return Ok(v);
     }
     let mut ast = pyrs_json::from_json_with_options(
         json_str,
         pyrs_json::JsonParseOptions {
-            reject_duplicate_keys: reject,
+            duplicate_keys: engine_policy,
             ..pyrs_json::JsonParseOptions::STRICT
         },
     )
-    .map_err(|e| match e {
-        pyrs_yaml_core::parser::ParseError::DuplicateKey(k) => {
-            crate::YamlDuplicateKeyError::new_err(format_i18n_error(
-                "duplicate-key",
-                &[("key", &k)],
-            ))
-        }
-        other => YamlParseError::new_err(format_i18n_error(
-            "json-parse-error",
-            &[("detail", &other.to_string())],
-        )),
-    })?;
+    .map_err(json_load_error)?;
     crate::py::document::resolve_tags(&mut ast, py)?;
     crate::py::convert::node_to_pyobject_resolving_anchors(&ast, py, &parse_schema("json")?, false)
 }
@@ -775,25 +800,48 @@ pub(crate) fn load_json_lines(_py: Python, json_str: &str) -> crate::py::json_li
 }
 
 #[pyfunction]
-#[pyo3(signature = (json_str: "str") -> "dict[str, Any] | list[Any]")]
+#[pyo3(signature = (json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str, Any] | list[Any]")]
 /// Parse a JSONC document directly into Python values (dict / list /
 /// scalar). Handy for TypeScript `tsconfig.json`, VS Code
 /// `settings.json`, and similar dialects without a pre-processing step.
-pub(crate) fn load_jsonc(py: Python, json_str: &str) -> PyResult<Py<PyAny>> {
+///
+/// `duplicate_keys` chooses what to do when one object repeats a member name
+/// after escape decoding, at any nesting depth. `None` and `"as_is"` are the
+/// JSONC dialect default: the last value wins at the first position and
+/// nothing is refused. `"last_wins"` says that same behavior explicitly;
+/// `"first_wins"` keeps the first value at its first position and re-homes
+/// the dropped pair's comments; `"error"` raises `YamlDuplicateKeyError`.
+/// `error` and `first_wins` skip the byte fast paths and finish in one AST
+/// parse. Comments and trailing commas keep their existing grammar behavior
+/// under every policy.
+pub(crate) fn load_jsonc(
+    py: Python,
+    json_str: &str,
+    duplicate_keys: Option<&str>,
+) -> PyResult<Py<PyAny>> {
+    let engine_policy = json_duplicate_keys(duplicate_policy(None, duplicate_keys)?);
+    // The byte reader never inspects key identity. Only the two policies that
+    // need to see every member go through the AST parser, once.
+    let fast_eligible = !matches!(
+        engine_policy,
+        JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
+    );
     // Fast path: canonical strict JSON (arrays/objects, i64 integers, booleans,
     // null, unescaped strings) builds Python objects directly, skipping the
     // `CustomNode` round-trip. Anything non-canonical (floats, escapes,
     // comments, trailing commas, out-of-range ints, bad grammar) bails and the
     // AST path below produces the identical value or the proper error.
-    if let Some(v) = crate::py::json_fast::try_load(py, json_str) {
+    if fast_eligible && let Some(v) = crate::py::json_fast::try_load(py, json_str) {
         return Ok(v);
     }
-    let mut ast = pyrs_json::from_jsonc(json_str).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "json-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
+    let mut ast = pyrs_json::from_json_with_options(
+        json_str,
+        pyrs_json::JsonParseOptions {
+            duplicate_keys: engine_policy,
+            ..pyrs_json::JsonParseOptions::JSONC
+        },
+    )
+    .map_err(json_load_error)?;
     crate::py::document::resolve_tags(&mut ast, py)?;
     crate::py::convert::node_to_pyobject_resolving_anchors(&ast, py, &parse_schema("json")?, false)
 }
@@ -817,35 +865,57 @@ pub(crate) fn from_json5(py: Python, json_str: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
-#[pyo3(signature = (json_str: "str") -> "dict[str, Any] | list[Any]")]
+#[pyo3(signature = (json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str, Any] | list[Any]")]
 /// Parse a JSON5 document directly into Python values (dict / list /
 /// scalar). Accepts the full JSON5 grammar without a pre-processing
 /// step, mirroring `load_jsonc` on the wider dialect. Canonical strict
 /// JSON takes the same AST-free fast path `load_json` and `load_jsonc`
 /// use; every JSON5-only form falls through to the AST parser that owns
 /// the dialect's number and string semantics.
-pub(crate) fn load_json5(py: Python, json_str: &str) -> PyResult<Py<PyAny>> {
+///
+/// `duplicate_keys` chooses what to do when one object repeats a member name
+/// after full JSON5 escape decoding (Unicode and hex escapes, line
+/// continuations), including unquoted identifier keys and single-quoted keys.
+/// `None` and `"as_is"` are the JSON5 dialect default: the last value wins at the first
+/// position and nothing is refused. `"last_wins"` says the same explicitly;
+/// `"first_wins"` keeps the first value at its first position; `"error"`
+/// raises `YamlDuplicateKeyError`. Both `error` and `first_wins` skip every
+/// byte fast path and finish in one AST parse, with JSON5's grammar unchanged.
+pub(crate) fn load_json5(
+    py: Python,
+    json_str: &str,
+    duplicate_keys: Option<&str>,
+) -> PyResult<Py<PyAny>> {
+    let engine_policy = json_duplicate_keys(duplicate_policy(None, duplicate_keys)?);
+    // Neither byte reader inspects key identity. Only the two policies that
+    // need to see every member go through the AST parser, once.
+    let fast_eligible = !matches!(
+        engine_policy,
+        JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
+    );
     // The fast path accepts only the canonical strict-JSON subset, which is a
     // legal JSON5 document with the same resolved value, so routing through it
     // cannot widen or shift the grammar: single-quoted strings, unquoted keys,
     // `.5`, `0x…`, `+1`, `Infinity`/`NaN`, comments and trailing commas are all
     // outside what it accepts, and it bails on the whole document — never
     // partway — leaving the path below to resolve them.
-    if let Some(value) = crate::py::json_fast::try_load(py, json_str) {
+    if fast_eligible && let Some(value) = crate::py::json_fast::try_load(py, json_str) {
         return Ok(value);
     }
     // The JSON5 byte scanner accepts only the bounded ASCII subset it can
     // resolve exactly like the AST settlement below; any other form bails on
     // the whole document, so the grammar and its errors stay unchanged.
-    if let Some(value) = crate::py::json5_fast::try_load(py, json_str) {
+    if fast_eligible && let Some(value) = crate::py::json5_fast::try_load(py, json_str) {
         return Ok(value);
     }
-    let mut ast = pyrs_json::from_json5(json_str).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
-            "json-parse-error",
-            &[("detail", &e.to_string())],
-        ))
-    })?;
+    let mut ast = pyrs_json::from_json_with_options(
+        json_str,
+        pyrs_json::JsonParseOptions {
+            duplicate_keys: engine_policy,
+            ..pyrs_json::JsonParseOptions::JSON5
+        },
+    )
+    .map_err(json_load_error)?;
     crate::py::document::resolve_tags(&mut ast, py)?;
     // JSON5 numeric grammar (hex, leading `+`, `Infinity`/`NaN`) resolves
     // to real numbers under the Json5 schema; strict JSON/JSONC keep the

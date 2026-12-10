@@ -20,6 +20,13 @@ status: new
 
 #### 变更
 
+- **JSON / JSONC / JSON5 加载器现在完整支持四种重复键策略** —— `load_json`、`load_jsonc` 与
+  `load_json5` 均接受 `duplicate_keys` 的四个取值：`"as_is"`、`"error"`、`"last_wins"` 与
+  `"first_wins"`。`as_is` 为方言默认：后一个值胜出、键位保持首次出现位置，绝不拒绝；
+  `first_wins` 保留首次的值并把被折叠侧的注释迁到存活值；`error` 抛出带解码后键名的
+  `YamlDuplicateKeyError`，包括此前被注释分键折叠掩盖的重复。两个 opt-in 策略跳过全部字节快路径，
+  只做一次 AST 解析；默认值与文法均未改变。
+
 - **load_json 现在可以在一次严格解析中拒绝重复键** —— `load_json(text, duplicate_keys="error")`
   对重复成员名抛出 `YamlDuplicateKeyError`，键名按转义解码后比较并检查嵌套对象；默认值和其余取值
   保持 last-wins。opt-in 跳过 AST-free 快路径，只做一次严格解析；事件流不变，非重复的语法错误

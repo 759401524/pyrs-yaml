@@ -564,14 +564,17 @@ def load_json(json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str
     out-of-range ints) falls back to the strict AST parser that produces the
     identical value or the proper `json-parse-error`.
 
-    Pass `duplicate_keys="error"` to reject a repeated member name with
-    `YamlDuplicateKeyError` in one strict parse; the name is compared after
-    escape decoding and inside every nested object. Every other value keeps
-    the historical last-wins behavior. The opt-in route skips the fast path
-    entirely rather than scanning the document a second time.
+    `duplicate_keys` chooses what to do when one object repeats a member name,
+    compared after escape decoding and inside every nested object. `None` and
+    `"as_is"` are the dialect default: the last value wins at the first
+    position and nothing is refused. `"last_wins"` states that same behavior
+    explicitly; `"first_wins"` keeps the first value at that first position
+    and re-homes the dropped pair's comments; `"error"` raises
+    `YamlDuplicateKeyError`. `error` and `first_wins` skip the byte fast path
+    and finish in one AST parse rather than scanning the document twice.
     """
 
-def load_json5(json_str: "str") -> "dict[str, Any] | list[Any]":
+def load_json5(json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str, Any] | list[Any]":
     """
     Parse a JSON5 document directly into Python values (dict / list /
     scalar). Accepts the full JSON5 grammar without a pre-processing
@@ -579,6 +582,15 @@ def load_json5(json_str: "str") -> "dict[str, Any] | list[Any]":
     JSON takes the same AST-free fast path `load_json` and `load_jsonc`
     use; every JSON5-only form falls through to the AST parser that owns
     the dialect's number and string semantics.
+
+    `duplicate_keys` chooses what to do when one object repeats a member name
+    after full JSON5 escape decoding (Unicode and hex escapes, line
+    continuations), including unquoted identifier keys and single-quoted keys.
+    `None` and `"as_is"` are the JSON5 dialect default: the last value wins at the first
+    position and nothing is refused. `"last_wins"` says the same explicitly;
+    `"first_wins"` keeps the first value at its first position; `"error"`
+    raises `YamlDuplicateKeyError`. Both `error` and `first_wins` skip every
+    byte fast path and finish in one AST parse, with JSON5's grammar unchanged.
     """
 
 def load_json_lines(json_str: "str") -> "JsonLines":
@@ -592,11 +604,21 @@ def load_json_lines(json_str: "str") -> "JsonLines":
     iteration stops.
     """
 
-def load_jsonc(json_str: "str") -> "dict[str, Any] | list[Any]":
+def load_jsonc(json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str, Any] | list[Any]":
     """
     Parse a JSONC document directly into Python values (dict / list /
     scalar). Handy for TypeScript `tsconfig.json`, VS Code
     `settings.json`, and similar dialects without a pre-processing step.
+
+    `duplicate_keys` chooses what to do when one object repeats a member name
+    after escape decoding, at any nesting depth. `None` and `"as_is"` are the
+    JSONC dialect default: the last value wins at the first position and
+    nothing is refused. `"last_wins"` says that same behavior explicitly;
+    `"first_wins"` keeps the first value at its first position and re-homes
+    the dropped pair's comments; `"error"` raises `YamlDuplicateKeyError`.
+    `error` and `first_wins` skip the byte fast paths and finish in one AST
+    parse. Comments and trailing commas keep their existing grammar behavior
+    under every policy.
     """
 
 def load_schema(name: "str", path: "str") -> "None":

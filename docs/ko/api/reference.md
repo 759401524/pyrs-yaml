@@ -192,12 +192,39 @@ from_json(json_str: str) -> str
 
 ### `load_json()`
 
-엄격 JSON을 Python 값으로 구문 분석합니다. `duplicate_keys="error"`를 전달하면(이스케이프
-해독 후 이름으로 비교) 중복 멤버 이름을 `YamlDuplicateKeyError`로 거부하고, 그 밖의 값은
-last-wins 동작을 유지합니다.
+엄격 JSON을 Python 값으로 구문 분석합니다. `duplicate_keys`는 이스케이프 해독 후 이름으로 비교하며
+중첩 객체까지 검사해 중복 멤버를 어떻게 처리할지 정합니다. `None`과 `"as_is"`는 JSON 방언 기본값
+(마지막 값이 첫 위치에서 이기며 거부하지 않음), `"last_wins"`는 그 동작의 명시, `"first_wins"`는
+첫 값과 그 위치를 지키고 버려진 쪽의 주석을 남는 값으로 옮기며, `"error"`는
+`YamlDuplicateKeyError`를 던집니다. `error`와 `first_wins`는 바이트 빠른 경로를 건너뛰고 AST
+구문 분석을 한 번만 수행하며, 이벤트 스트림은 이 선택을 읽지 않습니다.
 
 ```python
 load_json(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+### `load_jsonc()`
+
+JSONC(`//` 및 `/* … */` 주석이 있는 JSON)를 Python 값으로 구문 분석합니다. `duplicate_keys`는
+같은 네 값을 받으며 JSON 계열과 같은 뜻입니다. `None` / `"as_is"`는 방언 기본값(뒤 값이 이기고
+거부하지 않음), `"last_wins"`는 명시, `"first_wins"`는 앞 값을 지키고 접힌 쪽의 주석을 옮기며,
+`"error"`는 해독된 키 이름이 담긴 `YamlDuplicateKeyError`를 던집니다. `error`와 `first_wins`만
+바이트 빠른 경로를 건너뛰고, 모든 값에서 주석은 그대로 허용되고 후행 쉼표는 거부됩니다.
+
+```python
+load_jsonc(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+### `load_json5()`
+
+JSON5를 Python 값으로 구문 분석합니다. `duplicate_keys`는 같은 네 값을 받습니다. `None` /
+`"as_is"`는 방언 기본값(뒤 값이 이기고 거부하지 않음), `"last_wins"`는 명시, `"first_wins"`는 첫
+값을 지키며, `"error"`는 `YamlDuplicateKeyError`를 던집니다. 키 이름은 JSON5 이스케이프 해독 후
+비교하므로 `key`, `'\x6bey'`, `"\u006bey"`는 같은 키이며 식별자 키와 홑따옴표 키도 대상입니다.
+`error`와 `first_wins`는 두 바이트 빠른 경로를 모두 건너뛰고, JSON5 문법 확장은 기존대로 동작합니다.
+
+```python
+load_json5(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
 ```
 
 ### `dump_file()`

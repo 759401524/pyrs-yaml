@@ -1720,3 +1720,47 @@ unique keys measured 671.399 µs for the default reader and 3,871.368 µs for th
 slower single AST parse on this host. Both routes returned the same object. The measurement is a
 bound on the opt-in's cost, not a new floor: no IR scenario exists for `load_json` with duplicate
 rejection, and adding one would need an enforcing-image measurement of its own.
+
+## What four duplicate-key policies cost on JSON loaders (2026-12-10)
+
+<!-- landed: crates/pyrs-json/src/parser.rs::collapse_noted_map_with_policy -->
+<!-- landed: crates/pyrs-yaml/src/py/functions.rs::json_load_error -->
+
+`load_json` / `load_jsonc` / `load_json5` now accept `as_is`, `error`, `last_wins` and
+`first_wins`. `as_is` is the dialect default (last value wins at the first position), so only
+`error` and `first_wins` leave the byte readers; both finish in one AST parse. `first_wins`
+restores the first value from `insert_full`'s replacement slot instead of walking the map a
+second time. A comment between two same-named keys splits them in `insert_full`'s equality, so
+the close-time fold now has a policy-aware twin; `Error` reports the name there and
+`FirstWins` keeps the earlier value. The original fold is untouched for the stream route.
+
+**A/B (one-off, not a resident gate).** On a 147,780-byte strict document with 10,000 unique
+keys, Python 3.12.16: default 782.667 µs, `first_wins` 4,011.800 µs, `error` 4,204.100 µs,
+fastest of three batches of three calls each. That is a 5.12x / 5.37x bound on the AST route on
+this host, consistent with the earlier `error`-only bound; all three routes returned the same
+object. No new IR scenario was added, so this stays a bound rather than a floor.
+
+**IR decision: measured, not assumed.** `ir_gate.py --report-only` on WSL with
+`RUSTUP_TOOLCHAIN=1.97.1`, using this crate's own uv cache, over the eight JSON rows
+(three samples each, 0.000% spread; baseline generated on a different runner image):
+
+| scenario | baseline | now | delta |
+| --- | ---: | ---: | ---: |
+| `from_json_medium` | 78,961,347 | 79,095,318 | +0.170% |
+| `from_jsonc_medium` | 92,234,501 | 92,039,502 | −0.211% |
+| `from_json5_medium` | 88,686,438 | 88,655,437 | −0.035% |
+| `from_json_long_strings` | 114,013,159 | 113,983,140 | −0.026% |
+| `from_jsonc_long_strings` | 142,143,790 | 142,097,847 | −0.032% |
+| `from_json5_long_strings` | 101,655,790 | 101,607,847 | −0.047% |
+| `from_jsonc_notes` | 51,124,293 | 51,034,264 | −0.176% |
+| `from_json5_notes` | 51,304,293 | 51,214,264 | −0.176% |
+
+Seven of eight rows moved down or stayed within noise; `from_json_medium` moved +0.170%, inside
+the 0.5% gate tolerance but against the hoped-for negative direction. A control run of the
+unmodified parent commit on the same host measured 78,951,296 on that row, so the movement is
+code, not host drift. A/B isolation showed the cost is LLVM's inlining threshold in `object()`:
+restoring that function's exact original body (and moving FirstWins into the existing duplicate
+helper) returned the row to 78,951,316 — but left no place for the close-time `Error` finding,
+which is the P0 fix for comment-split keys. Keeping the required close-time branch and the
+`insert_full` call shape verbatim was judged worth +0.170%; no baseline was rewritten and no
+tolerance was widened.
