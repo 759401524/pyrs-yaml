@@ -20,6 +20,11 @@ status: new
 
 #### 变更
 
+- **load_json 现在可以在一次严格解析中拒绝重复键** —— `load_json(text, duplicate_keys="error")`
+  对重复成员名抛出 `YamlDuplicateKeyError`，键名按转义解码后比较并检查嵌套对象；默认值和其余取值
+  保持 last-wins。opt-in 跳过 AST-free 快路径，只做一次严格解析；事件流不变，非重复的语法错误
+  仍使用 `json-parse-error`。
+
 - **load_json5 现在可以直接读取配置型 JSON5，无需构建 AST** —— 有界字节扫描器直接处理注释、两种
   引号、ASCII 标识符键、尾逗号以及 JSON5 数值拼写；其余形式（`\u`、代理对、行续行、非 ASCII 文本、
   特殊空白、超出 `i64` 的整数）整篇回退到 AST 路线。值与错误语义不变；受控九批测量中，83 字节配置

@@ -350,7 +350,7 @@ pub fn toml_route_is_direct() -> bool {
 #[doc(hidden)]
 pub fn bench_load_json(json: &str) -> Result<usize, pyo3::PyErr> {
     pyo3::Python::attach(|py| {
-        let value = load_json(py, json)?;
+        let value = load_json(py, json, None)?;
         Ok(usize::from(!value.as_ptr().is_null()))
     })
 }
@@ -709,7 +709,7 @@ pub(crate) fn from_jsonc(py: Python, json_str: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
-#[pyo3(signature = (json_str: "str") -> "dict[str, Any] | list[Any]")]
+#[pyo3(signature = (json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str, Any] | list[Any]")]
 /// Parse a strict JSON document directly into Python values (dict / list /
 /// scalar), mirroring the `load_jsonc` / `load_json5` / `load_toml` family.
 /// Unlike `load_jsonc` this REJECTS the JSONC/JSON5 extensions — `//` and
@@ -720,18 +720,42 @@ pub(crate) fn from_jsonc(py: Python, json_str: &str) -> PyResult<String> {
 /// any non-canonical shape (floats with exotic spellings, `\u` escapes,
 /// out-of-range ints) falls back to the strict AST parser that produces the
 /// identical value or the proper `json-parse-error`.
-pub(crate) fn load_json(py: Python, json_str: &str) -> PyResult<Py<PyAny>> {
-    // Fast path is a strict-JSON-only subset (comments/escapes/trailing
-    // commas make it bail), so routing through it never widens the accepted
-    // grammar beyond what `from_json` itself allows.
-    if let Some(v) = crate::py::json_fast::try_load(py, json_str) {
+///
+/// Pass `duplicate_keys="error"` to reject a repeated member name with
+/// `YamlDuplicateKeyError` in one strict parse; the name is compared after
+/// escape decoding and inside every nested object. Every other value keeps
+/// the historical last-wins behavior. The opt-in route skips the fast path
+/// entirely rather than scanning the document a second time.
+pub(crate) fn load_json(
+    py: Python,
+    json_str: &str,
+    duplicate_keys: Option<&str>,
+) -> PyResult<Py<PyAny>> {
+    let policy = duplicate_policy(None, duplicate_keys)?;
+    let reject = policy == DuplicateKeys::Error;
+    // The fast path never inspects key identity, so an opt-in for duplicate
+    // rejection goes through the AST parser once instead of scanning twice.
+    if !reject && let Some(v) = crate::py::json_fast::try_load(py, json_str) {
         return Ok(v);
     }
-    let mut ast = pyrs_json::from_json(json_str).map_err(|e| {
-        YamlParseError::new_err(format_i18n_error(
+    let mut ast = pyrs_json::from_json_with_options(
+        json_str,
+        pyrs_json::JsonParseOptions {
+            reject_duplicate_keys: reject,
+            ..pyrs_json::JsonParseOptions::STRICT
+        },
+    )
+    .map_err(|e| match e {
+        pyrs_yaml_core::parser::ParseError::DuplicateKey(k) => {
+            crate::YamlDuplicateKeyError::new_err(format_i18n_error(
+                "duplicate-key",
+                &[("key", &k)],
+            ))
+        }
+        other => YamlParseError::new_err(format_i18n_error(
             "json-parse-error",
-            &[("detail", &e.to_string())],
-        ))
+            &[("detail", &other.to_string())],
+        )),
     })?;
     crate::py::document::resolve_tags(&mut ast, py)?;
     crate::py::convert::node_to_pyobject_resolving_anchors(&ast, py, &parse_schema("json")?, false)

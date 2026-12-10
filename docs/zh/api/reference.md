@@ -194,6 +194,15 @@ from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 from_json(json_str: str) -> str
 ```
 
+### `load_json()`
+
+将严格 JSON 解析为 Python 值。传入 `duplicate_keys="error"` 时，重复成员名（按转义解码后比较）
+会抛出 `YamlDuplicateKeyError`；其他取值保持 last-wins 行为。
+
+```python
+load_json(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
 ### `dump_file()`
 
 将 Python 对象序列化为 YAML 并写入文件。接受 `dict`、`list` 或 `numpy.ndarray`。

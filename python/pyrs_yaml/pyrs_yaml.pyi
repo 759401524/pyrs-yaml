@@ -551,7 +551,7 @@ def load_csv(csv_str: "str", delimiter: "str" = ",", header: "bool" = True) -> "
     no header row.
     """
 
-def load_json(json_str: "str") -> "dict[str, Any] | list[Any]":
+def load_json(json_str: "str", duplicate_keys: "str | None" = None) -> "dict[str, Any] | list[Any]":
     """
     Parse a strict JSON document directly into Python values (dict / list /
     scalar), mirroring the `load_jsonc` / `load_json5` / `load_toml` family.
@@ -563,6 +563,12 @@ def load_json(json_str: "str") -> "dict[str, Any] | list[Any]":
     any non-canonical shape (floats with exotic spellings, `\\u` escapes,
     out-of-range ints) falls back to the strict AST parser that produces the
     identical value or the proper `json-parse-error`.
+
+    Pass `duplicate_keys="error"` to reject a repeated member name with
+    `YamlDuplicateKeyError` in one strict parse; the name is compared after
+    escape decoding and inside every nested object. Every other value keeps
+    the historical last-wins behavior. The opt-in route skips the fast path
+    entirely rather than scanning the document a second time.
     """
 
 def load_json5(json_str: "str") -> "dict[str, Any] | list[Any]":

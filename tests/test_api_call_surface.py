@@ -134,3 +134,10 @@ def test_the_two_names_this_gate_found_now_answer(name: str) -> None:
     """The finding, pinned as a row: these were the 2 unreached callables of 74 on 2026-10-31."""
     short = name.split(".")[-1]
     assert short in call_sites(TESTS_DIR), f"{name} is back to being called by nothing"
+
+
+def test_load_json_is_called_with_the_named_duplicate_keys_argument() -> None:
+    """The new keyword is exercised by name, not just accepted by the stub."""
+    import pyrs_yaml
+
+    assert pyrs_yaml.load_json('{"a": 1}', duplicate_keys="error") == {"a": 1}

@@ -53,6 +53,15 @@ pub struct JsonParseOptions {
     /// `Infinity` / `NaN` literals. Off for STRICT and JSONC so those
     /// dialects keep rejecting them exactly as before; on for JSON5.
     pub allow_json5_numbers: bool,
+    /// Reject a repeated key while building the tree instead of folding it.
+    ///
+    /// This is an engine-local switch, not a dialect change: STRICT / JSONC /
+    /// JSON5 all leave it off, and turning it on does not widen or narrow the
+    /// grammar. It is consulted only by the tree route's `object()`; the
+    /// event/stream route still folds repeats and does not expose this option.
+    /// Detection reuses the replacement returned by `insert_full`, so it adds
+    /// no second hash and cannot change comment folding or node identity.
+    pub reject_duplicate_keys: bool,
     pub max_depth: usize,
 }
 
@@ -64,6 +73,7 @@ impl JsonParseOptions {
         allow_single_quoted: false,
         allow_unquoted_keys: false,
         allow_json5_numbers: false,
+        reject_duplicate_keys: false,
         max_depth: DEFAULT_MAX_DEPTH,
     };
     /// JSONC: allows `//` and `/* ... */` comments. Everything else strict.
@@ -73,6 +83,7 @@ impl JsonParseOptions {
         allow_single_quoted: false,
         allow_unquoted_keys: false,
         allow_json5_numbers: false,
+        reject_duplicate_keys: false,
         max_depth: DEFAULT_MAX_DEPTH,
     };
     /// JSON5: all extensions on. Trailing commas, single-quoted
@@ -85,6 +96,7 @@ impl JsonParseOptions {
         allow_single_quoted: true,
         allow_unquoted_keys: true,
         allow_json5_numbers: true,
+        reject_duplicate_keys: false,
         max_depth: DEFAULT_MAX_DEPTH,
     };
 }
@@ -173,6 +185,7 @@ fn parser_from(text: &str, opts: JsonParseOptions) -> Parser<'_> {
         allow_single_quoted: opts.allow_single_quoted,
         allow_unquoted_keys: opts.allow_unquoted_keys,
         allow_json5_numbers: opts.allow_json5_numbers,
+        reject_duplicate_keys: opts.reject_duplicate_keys,
         pending_comment: Vec::new(),
         inline_comments: 0,
     }
@@ -189,6 +202,7 @@ struct Parser<'a> {
     allow_single_quoted: bool,
     allow_unquoted_keys: bool,
     allow_json5_numbers: bool,
+    reject_duplicate_keys: bool,
     /// The JSONC comments consumed by `ws()` that have not met a node yet, in
     /// source order. `own_line` records whether the comment started on a line of
     /// its own (i.e. no non-whitespace token on the current line before it), which
@@ -1064,6 +1078,17 @@ impl<'a> Parser<'a> {
             } else {
                 return Err(self.err(self.key_expectation()));
             };
+            // Capture the decoded name before `key_str` moves into the node,
+            // but only when rejection is on: an unconditional `to_string()`
+            // allocated once per key on the default route and moved the JSON
+            // hot paths past their allocation ceilings. `"key"` and
+            // "\u006bey" then compare equal here, where the source spelling
+            // is still available.
+            let decoded_key = if self.reject_duplicate_keys {
+                Some(key_str.to_string())
+            } else {
+                None
+            };
             let mut key_node = quoted_or_plain(key_str);
             // A key's notes arrive through `key_pending` and nowhere else, so an empty list already
             // answers "this node owns nothing worth rescuing" without reading its slots.
@@ -1088,6 +1113,9 @@ impl<'a> Parser<'a> {
             // collapsed when this map closes, and only if a note reached one of its keys - asking
             // about the note per key measured +0.8% on `from_json_medium`.
             let (index, replaced) = pairs.insert_full(key_node, value);
+            if self.reject_duplicate_keys && replaced.is_some() {
+                return Err(ParseError::DuplicateKey(decoded_key.unwrap_or_default()));
+            }
             if let Some(displaced) = replaced {
                 file_duplicate(
                     &mut pairs,
@@ -3314,6 +3342,7 @@ mod tests {
             allow_single_quoted: opts.allow_single_quoted,
             allow_unquoted_keys: opts.allow_unquoted_keys,
             allow_json5_numbers: opts.allow_json5_numbers,
+            reject_duplicate_keys: opts.reject_duplicate_keys,
             pending_comment: Vec::new(),
             inline_comments: 0,
         }
@@ -4837,5 +4866,36 @@ mod tests {
             agree::<true>(&body, &what);
             body[offset..offset + 3].fill(b'a');
         }
+    }
+
+    #[test]
+    fn tree_route_rejects_duplicate_keys_by_decoded_name() {
+        let opts = JsonParseOptions {
+            reject_duplicate_keys: true,
+            ..JsonParseOptions::STRICT
+        };
+        for doc in ["{\"key\":1,\"key\":2}", "{\"key\":1,\"\\u006bey\":2}"] {
+            match from_json_with_options(doc, opts) {
+                Err(ParseError::DuplicateKey(key)) => assert_eq!(key, "key", "{doc}"),
+                other => panic!("expected DuplicateKey(\"key\"), got {other:?} for {doc}"),
+            }
+        }
+        // A repeated name in two sibling objects is not a duplicate in either.
+        from_json_with_options("{\"a\":{\"k\":1},\"b\":{\"k\":2}}", opts).unwrap();
+        // The default stays last-wins even when the same name repeats.
+        from_json("{\"key\":1,\"key\":2}").unwrap();
+    }
+
+    #[test]
+    fn stream_route_still_folds_duplicate_keys() {
+        // `file_member` is shared with the stream route, so this flag is
+        // deliberately not consulted there. Pin the public stream contract:
+        // accepting repeats is not an accident of today's implementation.
+        let opts = JsonParseOptions {
+            reject_duplicate_keys: true,
+            ..JsonParseOptions::STRICT
+        };
+        let events = parse_stream_with_options("{\"k\":1,\"k\":2}", opts).unwrap();
+        assert!(!events.is_empty());
     }
 }

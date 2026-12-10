@@ -178,6 +178,16 @@ Convert a JSON string to YAML string.
 from_json(json_str: str) -> str
 ```
 
+#### `load_json()`
+
+Parse strict JSON into Python values. Pass `duplicate_keys="error"` to reject a repeated member
+name (compared after escape decoding) with `YamlDuplicateKeyError`; every other value keeps
+last-wins behavior.
+
+```python
+load_json(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
 #### `dump_file()`
 
 Serialize a Python object to YAML and write to file. Accepts `dict`, `list`, or `numpy.ndarray`.

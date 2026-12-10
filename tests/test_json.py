@@ -2,6 +2,7 @@
 
 import json
 import math
+import pathlib
 
 import pytest
 
@@ -743,3 +744,52 @@ class TestLoadJsonLines:
     def test_one_line_is_the_whole_document(self):
         doc = '{"a": [1, 2.5, true], "b": "café"}'
         assert list(pyrs_yaml.load_json_lines(doc)) == [pyrs_yaml.load_json(doc)]
+
+
+class TestLoadJsonDuplicateKeys:
+    """The opt-in rejection lives in the strict parser, not in a second scan."""
+
+    def test_repeated_member_name_is_rejected(self):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError, match="key"):
+            pyrs_yaml.load_json('{"key":1,"key":2}', duplicate_keys="error")
+
+    def test_names_are_compared_after_escape_decoding(self):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError, match="key"):
+            pyrs_yaml.load_json('{"key":1,"\\u006bey":2}', duplicate_keys="error")
+        assert pyrs_yaml.load_json('{"key":1,"other":2}', duplicate_keys="error") == {
+            "key": 1,
+            "other": 2,
+        }
+
+    def test_nested_objects_are_checked_but_sibling_objects_are_not(self):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError, match="k"):
+            pyrs_yaml.load_json('{"a":1,"outer":{"k":1,"k":2}}', duplicate_keys="error")
+        doc = '{"a":{"k":1},"b":{"k":2}}'
+        assert pyrs_yaml.load_json(doc, duplicate_keys="error") == {"a": {"k": 1}, "b": {"k": 2}}
+
+    @pytest.mark.parametrize("doc", ["{key:1}", '{"key":1,}', '{"key":1} // c'])
+    def test_only_the_error_policy_is_asked_to_reject(self, doc):
+        # These are grammar failures, not duplicate-key findings: the contract
+        # keeps `json-parse-error` wrapping for every non-duplicate ParseError.
+        with pytest.raises(pyrs_yaml.YamlParseError) as caught:
+            pyrs_yaml.load_json(doc, duplicate_keys="error")
+        assert type(caught.value) is pyrs_yaml.YamlParseError
+        assert "duplicate key" not in str(caught.value)
+
+    def test_default_and_other_policies_keep_last_wins(self):
+        doc = '{"a":1,"b":2,"a":3}'
+        expected = {"a": 3, "b": 2}
+        for policy in (None, "as_is", "last_wins", "first_wins"):
+            result = pyrs_yaml.load_json(doc, duplicate_keys=policy)
+            assert result == expected
+            assert list(result) == ["a", "b"]
+
+    def test_the_opt_in_route_is_one_parse_without_an_event_walk(self):
+        source = (pathlib.Path(__file__).resolve().parent.parent / "crates/pyrs-yaml/src/py/functions.rs").read_text(
+            encoding="utf-8"
+        )
+        start = source.index("pub(crate) fn load_json(")
+        body = source[start : source.index("\n#[pyfunction]", start)]
+        assert "if !reject" in body, "the fast path must be skipped only when rejecting"
+        assert body.count("from_json_with_options(") == 1, "one strict parse, no second scan"
+        assert "parse_stream" not in body, "duplicate rejection must not use the event stream"

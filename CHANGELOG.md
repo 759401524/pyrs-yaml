@@ -9,6 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **load_json can now reject duplicate keys in one strict parse** —
+  `load_json(text, duplicate_keys="error")` raises `YamlDuplicateKeyError` for a repeated member
+  name, compared after escape decoding and inside nested objects; the default and every other
+  policy keep last-wins. The opt-in skips the AST-free fast path and uses a single strict parse;
+  the event stream is unchanged and non-duplicate syntax errors keep `json-parse-error`.
+
 - **load_json5 now reads config-shaped JSON5 without building an AST** — a bounded byte scanner
   handles comments, both quote styles, ASCII identifier keys, trailing commas and the JSON5 number
   spellings directly, while every other form (`\u`, surrogate pairs, line continuations, non-ASCII

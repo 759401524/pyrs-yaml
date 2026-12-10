@@ -190,6 +190,16 @@ JSON 문자열을 YAML 문자열로 변환합니다.
 from_json(json_str: str) -> str
 ```
 
+### `load_json()`
+
+엄격 JSON을 Python 값으로 구문 분석합니다. `duplicate_keys="error"`를 전달하면(이스케이프
+해독 후 이름으로 비교) 중복 멤버 이름을 `YamlDuplicateKeyError`로 거부하고, 그 밖의 값은
+last-wins 동작을 유지합니다.
+
+```python
+load_json(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
 ### `dump_file()`
 
 Python 객체를 YAML로 직렬화하여 파일에 씁니다. `dict`, `list` 또는 `numpy.ndarray`를 허용합니다.
