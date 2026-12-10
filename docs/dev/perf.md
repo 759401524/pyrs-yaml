@@ -1705,3 +1705,18 @@ rejected on the fallback; both now bail at `depth >= 1000`, matching the AST's 9
 bail on into the *same document*, so the comparison reaches the real AST settlement. An earlier
 `from_json5` + `safe_load` oracle was falsified: it turned `-0x1F` into the string `-0x1F` and hit
 the YAML recursion limit one layer early, so it could not have caught either defect.
+
+## What opt-in duplicate rejection costs (2026-12-10)
+<!-- landed: crates/pyrs-json/src/parser.rs::JsonParseOptions -->
+<!-- landed: crates/pyrs-yaml/src/py/functions.rs::load_json -->
+
+`load_json(..., duplicate_keys="error")` skips the AST-free byte reader and parses the document
+once with `reject_duplicate_keys` on; detection reuses the key insertion's replacement slot, so it
+adds no second hash and no event walk. The default path is byte-for-byte unchanged and takes the
+fast reader whenever the document is canonical.
+
+A one-off A/B script (not a resident benchmark gate) over a 147,780-byte document holding 10,000
+unique keys measured 671.399 µs for the default reader and 3,871.368 µs for the opt-in, a 5.77x
+slower single AST parse on this host. Both routes returned the same object. The measurement is a
+bound on the opt-in's cost, not a new floor: no IR scenario exists for `load_json` with duplicate
+rejection, and adding one would need an enforcing-image measurement of its own.

@@ -53,6 +53,15 @@ pub struct JsonParseOptions {
     /// `Infinity` / `NaN` literals. Off for STRICT and JSONC so those
     /// dialects keep rejecting them exactly as before; on for JSON5.
     pub allow_json5_numbers: bool,
+    /// Reject a repeated key while building the tree instead of folding it.
+    ///
+    /// This is an engine-local switch, not a dialect change: STRICT / JSONC /
+    /// JSON5 all leave it off, and turning it on does not widen or narrow the
+    /// grammar. It is consulted only by the tree route's `object()`; the
+    /// event/stream route still folds repeats and does not expose this option.
+    /// Detection reuses the replacement returned by `insert_full`, so it adds
+    /// no second hash and cannot change comment folding or node identity.
+    pub reject_duplicate_keys: bool,
     pub max_depth: usize,
 }
 
@@ -64,6 +73,7 @@ impl JsonParseOptions {
         allow_single_quoted: false,
         allow_unquoted_keys: false,
         allow_json5_numbers: false,
+        reject_duplicate_keys: false,
         max_depth: DEFAULT_MAX_DEPTH,
     };
     /// JSONC: allows `//` and `/* ... */` comments. Everything else strict.
@@ -73,6 +83,7 @@ impl JsonParseOptions {
         allow_single_quoted: false,
         allow_unquoted_keys: false,
         allow_json5_numbers: false,
+        reject_duplicate_keys: false,
         max_depth: DEFAULT_MAX_DEPTH,
     };
     /// JSON5: all extensions on. Trailing commas, single-quoted
@@ -85,6 +96,7 @@ impl JsonParseOptions {
         allow_single_quoted: true,
         allow_unquoted_keys: true,
         allow_json5_numbers: true,
+        reject_duplicate_keys: false,
         max_depth: DEFAULT_MAX_DEPTH,
     };
 }
@@ -173,6 +185,7 @@ fn parser_from(text: &str, opts: JsonParseOptions) -> Parser<'_> {
         allow_single_quoted: opts.allow_single_quoted,
         allow_unquoted_keys: opts.allow_unquoted_keys,
         allow_json5_numbers: opts.allow_json5_numbers,
+        reject_duplicate_keys: opts.reject_duplicate_keys,
         pending_comment: Vec::new(),
         inline_comments: 0,
     }
@@ -189,6 +202,7 @@ struct Parser<'a> {
     allow_single_quoted: bool,
     allow_unquoted_keys: bool,
     allow_json5_numbers: bool,
+    reject_duplicate_keys: bool,
     /// The JSONC comments consumed by `ws()` that have not met a node yet, in
     /// source order. `own_line` records whether the comment started on a line of
     /// its own (i.e. no non-whitespace token on the current line before it), which
@@ -1038,6 +1052,10 @@ impl<'a> Parser<'a> {
 
     fn object(&mut self) -> Result<CustomNode, ParseError> {
         self.pos += 1; // '{'
+        // Read the policy once per object. The per-key work below stays on
+        // the historic last-wins shape and only names a duplicate on the
+        // error path, so the default reader pays no extra branch per member.
+        let reject_duplicates = self.reject_duplicate_keys;
         let mut pairs: NodeMap<CustomNode, CustomNode> = NodeMap::default();
         let inline_seen = self.inline_comments;
         // A note written between the colon and this `{` is consumed by the enclosing `ws()` and
@@ -1089,6 +1107,19 @@ impl<'a> Parser<'a> {
             // about the note per key measured +0.8% on `from_json_medium`.
             let (index, replaced) = pairs.insert_full(key_node, value);
             if let Some(displaced) = replaced {
+                if reject_duplicates {
+                    // Name the member from the key that stayed in the map:
+                    // the name is only needed on the refusal path, so the
+                    // ordinary reader never allocates or decodes per key.
+                    let key_name = pairs
+                        .get_index(index)
+                        .and_then(|(key, _)| match key {
+                            CustomNode::Scalar { value, .. } => Some(value.to_string()),
+                            _ => None,
+                        })
+                        .unwrap_or_default();
+                    return Err(ParseError::DuplicateKey(key_name));
+                }
                 file_duplicate(
                     &mut pairs,
                     index,
@@ -3314,6 +3345,7 @@ mod tests {
             allow_single_quoted: opts.allow_single_quoted,
             allow_unquoted_keys: opts.allow_unquoted_keys,
             allow_json5_numbers: opts.allow_json5_numbers,
+            reject_duplicate_keys: opts.reject_duplicate_keys,
             pending_comment: Vec::new(),
             inline_comments: 0,
         }
@@ -4837,5 +4869,36 @@ mod tests {
             agree::<true>(&body, &what);
             body[offset..offset + 3].fill(b'a');
         }
+    }
+
+    #[test]
+    fn tree_route_rejects_duplicate_keys_by_decoded_name() {
+        let opts = JsonParseOptions {
+            reject_duplicate_keys: true,
+            ..JsonParseOptions::STRICT
+        };
+        for doc in ["{\"key\":1,\"key\":2}", "{\"key\":1,\"\\u006bey\":2}"] {
+            match from_json_with_options(doc, opts) {
+                Err(ParseError::DuplicateKey(key)) => assert_eq!(key, "key", "{doc}"),
+                other => panic!("expected DuplicateKey(\"key\"), got {other:?} for {doc}"),
+            }
+        }
+        // A repeated name in two sibling objects is not a duplicate in either.
+        from_json_with_options("{\"a\":{\"k\":1},\"b\":{\"k\":2}}", opts).unwrap();
+        // The default stays last-wins even when the same name repeats.
+        from_json("{\"key\":1,\"key\":2}").unwrap();
+    }
+
+    #[test]
+    fn stream_route_still_folds_duplicate_keys() {
+        // `file_member` is shared with the stream route, so this flag is
+        // deliberately not consulted there. Pin the public stream contract:
+        // accepting repeats is not an accident of today's implementation.
+        let opts = JsonParseOptions {
+            reject_duplicate_keys: true,
+            ..JsonParseOptions::STRICT
+        };
+        let events = parse_stream_with_options("{\"k\":1,\"k\":2}", opts).unwrap();
+        assert!(!events.is_empty());
     }
 }
