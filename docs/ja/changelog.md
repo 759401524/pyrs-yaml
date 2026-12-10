@@ -18,6 +18,14 @@ status: new
 
 #### 変更
 
+- **`load_json5_medium` 命令数ゲートを追加し、#843 が `load_json5` に加えた
+  `json5_fast` の AST 不使用経路を固定** — 二段の AST 解決へのフォールバックやキーごとの
+  コスト増は床を動かす。複合ガードは `json5_fast` が文書を受け付け `json_fast` が撤退
+  することを要求し、誤った経路の計測を拒む。binding ハーネスは新シーム
+  `bench_load_json5` で共有 `MEDIUM_JSON5` fixture を測定し、enforcing image の権威ある
+  床は 63,873,270 命令。許容差は 0.5% のまま、`session.rs` は不変。この床は経路を守る
+  もので、同一セッションの wall-clock 3.52 倍を再現する主張ではない。
+
 - **JSON / JSONC / JSON5 ローダーが四つの重複キー方針すべてに対応** — `load_json`、`load_jsonc`、
   `load_json5` は `duplicate_keys` の `"as_is"`、`"error"`、`"last_wins"`、`"first_wins"` を
   受け取ります。`as_is` は方言既定で、後の値が最初の位置で勝ち、拒否はしません。`first_wins`

@@ -18,6 +18,14 @@ status: new
 
 #### 변경
 
+- **`load_json5_medium` 명령 수 게이트를 추가해 #843이 `load_json5`에 넣은 `json5_fast`
+  AST 없는 경로를 고정** — 2단 AST 폴백이나 키당 비용 증가가 바닥을 움직입니다. 복합 가드는
+  `json5_fast`가 문서를 받고 `json_fast`가 철회해야 통과하므로 잘못된 경로의 측정을 거부합니다.
+  binding 하네스는 새 심 `bench_load_json5`로 공유 `MEDIUM_JSON5` 픽스처를 측정하며,
+  enforcing image 권위 바닥은 63,873,270명령입니다. 허용 오차는 0.5%로 유지하고
+  `session.rs`는 변경하지 않았습니다. 이 바닥은 경로를 지키며, 같은 세션 wall-clock
+  3.52배를 재현한다고 주장하지 않습니다.
+
 - **JSON / JSONC / JSON5 로더가 네 가지 중복 키 정책을 모두 지원** — `load_json`, `load_jsonc`,
   `load_json5`가 `duplicate_keys`의 `"as_is"`, `"error"`, `"last_wins"`, `"first_wins"`를 받습니다.
   `as_is`는 방언 기본값으로 마지막 값이 첫 위치에서 이기며 거부하지 않습니다. `first_wins`는 첫

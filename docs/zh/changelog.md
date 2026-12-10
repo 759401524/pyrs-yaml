@@ -20,6 +20,13 @@ status: new
 
 #### 变更
 
+- **新增 `load_json5_medium` 指令数门禁，锁定 #843 加入 `load_json5` 的
+  `json5_fast` AST-free 路线** —— 回退到二遍 AST 结算或每键成本膨胀都会推动该地板；
+  复合路线守卫要求 `json5_fast` 接受文档且 `json_fast` 必须 bail，拒绝按错误路线定价。
+  binding harness 通过新 seam `bench_load_json5` 复用共享 `MEDIUM_JSON5` fixture 测量；
+  enforcing image 权威地板为 63,873,270 条指令；容差仍为 0.5%，`session.rs` 不变。
+  该地板锁定路线，不宣称复现 3.52 倍的同 session wall-clock 比值。
+
 - **JSON / JSONC / JSON5 加载器现在完整支持四种重复键策略** —— `load_json`、`load_jsonc` 与
   `load_json5` 均接受 `duplicate_keys` 的四个取值：`"as_is"`、`"error"`、`"last_wins"` 与
   `"first_wins"`。`as_is` 为方言默认：后一个值胜出、键位保持首次出现位置，绝不拒绝；
