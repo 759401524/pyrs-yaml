@@ -626,7 +626,7 @@ figure. Drift of that kind is
 not noise; each time it was a property of the method that has now been closed. Three things follow, and
 all three have now happened. `.github/workflows/ir-baseline.yml` regenerates the numbers
 with the steps the enforcing job uses, which is where every value in `.ci/ir-baseline.json` comes
-from — fifty-seven of them, since the binding harness joined, since each cross-format
+from — fifty-eight of them, since the binding harness joined, since each cross-format
 bridge grew its reader, since the event path got a number of its own (`stream_medium`, added to
 price the scalar-ownership ruling in `docs/dev/event-stream.md` rather than argue it), since
 those bridges grew a long-value twin at both ends, since the long-value shape then reached the
@@ -643,10 +643,11 @@ since the JSON loader's fast route joined the same way (`load_json_medium` and `
 through `bench_load_json` on that same row at 57,368,032<!-- ir-floor: load_json_medium @ 20261023.334.3 -->
 and 94,851,484<!-- ir-floor: load_json_long_strings @ 20261023.334.3 --> - 0.73x and 0.85x what
 `from_json_medium` and
-`from_json_long_strings` pay to build the node model that route skips), and this row is shared by
-`load_jsonc` and
-`load_json5`, because for bytes the fast reader accepts all three call exactly the same code and
-what differs between them is the fallback the engine harness already prices, since the edit layer
+`from_json_long_strings` pay to build the node model that route skips), a row `load_jsonc` shares
+but `load_json5` no longer does: since #843 the JSON5 loader has its own AST-free byte scanner,
+`json5_fast`, for dialect bytes that `json_fast` bails on, and `load_json5_medium` prices that
+separate route through `bench_load_json5`. The two rows lock two different code paths - the strict-JSON
+reader in one, the JSON5 scanner in the other - rather than one route under two names, since the edit layer
 joined with one scenario per verb (`edit_set_nested`, `edit_insert_sequence` and `edit_delete_key`) —
 the third hot computation `AGENTS.md` names had no floor at all, because no scenario reached
 `set_path`, `insert_path` or `delete_path`, and since the JSON producer grew its walk-and-stop pair

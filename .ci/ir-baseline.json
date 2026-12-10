@@ -98,6 +98,7 @@
       "to_python_small": 56921031
     },
     "github-runner ubuntu24, image 20261129.29.1": {
+      "load_json5_medium": 63962982,
       "load_json_long_strings": 94978472,
       "load_json_medium": 57326057,
       "load_toml_long_strings": 139390778,
@@ -129,6 +130,7 @@
     "from_toml_long_strings": 108226881,
     "from_toml_medium": 121091184,
     "from_toml_notes": 149304523,
+    "load_json5_medium": 63962982,
     "load_json_long_strings": 94978472,
     "load_json_medium": 57326057,
     "load_toml_long_strings": 139390778,

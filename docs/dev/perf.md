@@ -1694,9 +1694,11 @@ line continuations, non-ASCII keys and exotic whitespace (NBSP, Zs, LS, PS, BOM)
 do decimal integers outside `i64` (the JSON5 schema resolves those to strings). A `None` at any step
 falls back for the whole document, so the grammar and its errors stay on the existing path. The
 per-document repr test compares the direct route against that fallback, including the cases that
-must bail. No IR scenario was added: the enforcing baseline prices `from_json5_*`, `load_json_*` and
-`to_json5_*`, but has no `load_json5_*` row to re-pin, and adding one needs its own image
-measurement.
+must bail. The enforcing baseline now also prices `load_json5_medium` through `bench_load_json5`,
+with a guard requiring `json5_fast` to serve the bytes and `json_fast` to bail: that floor locks
+the AST-free route against removal and against per-key cost growth. The 3.52x / 3.03x wall-clock
+ratios above remain same-session measurements; the IR floor promises only that this route does not
+regress, not that it reproduces those ratios.
 
 **The boundary had to be pinned, not assumed.** Both byte scanners initially allowed depth 1000
 where the AST refuses it, so a strict-JSON-shaped document could be accepted on the direct route and

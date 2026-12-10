@@ -345,14 +345,30 @@ pub fn toml_route_is_direct() -> bool {
 /// construction together, and a floor on the engine's `from_json_*` (which stops at the node model)
 /// would let a per-key allocation inside that construction move no committed number.
 ///
-/// `load_jsonc` and `load_json5` share this row on purpose: for a document the fast path accepts they
-/// call exactly the same reader, and the only difference between them lives in the fallback, which
-/// the engine-side `from_jsonc_*` / `from_json5_*` scenarios already price.
+/// This row prices `json_fast` only: `load_jsonc` still shares it, because for bytes that reader
+/// accepts it calls the same code and only its fallback differs (priced by the engine-side
+/// `from_jsonc_*` scenario). Since #843 `load_json5` has its own AST-free route for dialect bytes
+/// that `json_fast` bails on, priced by [`bench_load_json5`] in the `load_json5_medium` scenario.
 #[cfg(feature = "ir-gate")]
 #[doc(hidden)]
 pub fn bench_load_json(json: &str) -> Result<usize, pyo3::PyErr> {
     pyo3::Python::attach(|py| {
         let value = load_json(py, json, None)?;
+        Ok(usize::from(!value.as_ptr().is_null()))
+    })
+}
+
+/// Feature-gated seam for the JSON5 dialect loader's whole route, source text to Python object.
+///
+/// `load_json5` tries [`bench_load_json`]'s reader first and, when it bails on dialect spelling,
+/// falls through to `json5_fast::try_load` before the AST. This seam prices the JSON5-specific
+/// route; the harness pins it with [`json5_route_is_fast`] and [`json_route_is_fast`] so it cannot
+/// silently price either the AST fallback or the strict-JSON reader instead.
+#[cfg(feature = "ir-gate")]
+#[doc(hidden)]
+pub fn bench_load_json5(json: &str) -> Result<usize, pyo3::PyErr> {
+    pyo3::Python::attach(|py| {
+        let value = load_json5(py, json, None)?;
         Ok(usize::from(!value.as_ptr().is_null()))
     })
 }
@@ -375,9 +391,11 @@ pub fn json_route_is_fast(json: &str) -> bool {
 ///
 /// Same guard shape as [`json_route_is_fast`]: a scenario that claims to price
 /// the direct route must ask the bytes first, because a non-ASCII or escaped
-/// document silently takes the slower AST settlement. No IR scenario uses the
-/// JSON5 reader yet, so this stays behind the same feature that builds the
-/// harness and out of the shipped wheel's Python surface.
+/// document silently takes the slower AST settlement. `load_json5_medium` pairs
+/// this with [`json_route_is_fast`] to pin the route to exactly `json5_fast`:
+/// JSON5 is a superset of JSON, so canonical bytes would be served by the strict
+/// reader instead. This stays behind the same feature that builds the harness
+/// and out of the shipped wheel's Python surface.
 #[cfg(feature = "ir-gate")]
 #[doc(hidden)]
 pub fn json5_route_is_fast(json: &str) -> bool {

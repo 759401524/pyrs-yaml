@@ -41,15 +41,17 @@
 //! counted loop and exits 4 rather than price the node model under this name. See `bench_load_toml`
 //! and `toml_route_is_direct` in `src/py/functions.rs`.
 //!
-//! The JSON family takes the same choice for a different reason. `load_json`, `load_jsonc` and
-//! `load_json5` each ask `json_fast::try_load` first, and for a canonical document that reader is
-//! the whole route - so until `load_json_*` existed, a per-key allocation inside the fast path could
-//! move no committed number at all: the engine's `from_json_*` stops at the node model, which the
-//! loaders no longer build. The premise here is per-document rather than per-process (`try_load`
-//! bails on the whole document for any non-canonical spelling), so the harness asks it of the
-//! fixture's own bytes before the counted loop and exits 4 rather than price the fallback.
-//! `load_jsonc` and `load_json5` share the row because the only thing that differs between them is
-//! that fallback. See `bench_load_json` and `json_route_is_fast` in `src/py/functions.rs`.
+//! The JSON family takes the same choice for a different reason. `load_json` and `load_jsonc` each
+//! ask `json_fast::try_load` first, and for a canonical document that reader is the whole route - so
+//! until `load_json_*` existed, a per-key allocation inside the fast path could move no committed
+//! number at all: the engine's `from_json_*` stops at the node model, which the loaders no longer
+//! build. The premise here is per-document rather than per-process (`try_load` bails on the whole
+//! document for any non-canonical spelling), so the harness asks it of the fixture's own bytes
+//! before the counted loop and exits 4 rather than price the fallback. `load_jsonc` shares that row;
+//! `load_json5` no longer does, because #843 added a second AST-free reader for JSON5 dialect bytes
+//! that `json_fast` bails on, and `load_json5_medium` prices that route under its own guard. See
+//! `bench_load_json`, `bench_load_json5`, `json_route_is_fast` and `json5_route_is_fast` in
+//! `src/py/functions.rs`.
 //!
 //! Each iteration must convert one document or write one document, or the binary exits 3. The seams
 //! return their errors rather than defaulting them, because the gate's tolerance only punishes growth:
@@ -84,11 +86,11 @@
 //! build/exec error rather than an empty scenario list, which would read as "no scenarios to measure"
 //! and pass.
 use pyrs_yaml::py::functions::{
-    bench_dump, bench_load_json, bench_load_toml, bench_to_python, bench_to_python_value,
-    json_route_is_fast, toml_route_is_direct,
+    bench_dump, bench_load_json, bench_load_json5, bench_load_toml, bench_to_python,
+    bench_to_python_value, json_route_is_fast, json5_route_is_fast, toml_route_is_direct,
 };
 use pyrs_yaml_core::bench_inputs::{
-    ANCHOR_YAML, MEDIUM_JSON, MEDIUM_TOML, MEDIUM_YAML, SMALL_YAML, long_string_json,
+    ANCHOR_YAML, MEDIUM_JSON, MEDIUM_JSON5, MEDIUM_TOML, MEDIUM_YAML, SMALL_YAML, long_string_json,
     long_string_toml,
 };
 
@@ -122,6 +124,8 @@ enum Channel {
     LoadJson,
     /// Python objects back to YAML text through `direct_dump`, the route `safe_dump` serves.
     Dump,
+    /// JSON5 dialect text to Python objects through `json5_fast`, after `json_fast` bails.
+    LoadJson5,
 }
 
 /// Every scenario the binding-side gate measures. The `to_python_*` names mirror the engine harness so
@@ -160,6 +164,10 @@ fn scenarios() -> Vec<(&'static str, &'static str, Channel)> {
             LONG_JSON.as_str(),
             Channel::LoadJson,
         ),
+        // The JSON5 dialect route #843 gave `load_json5`: comments, bare keys, single quotes,
+        // hex numbers and trailing commas make `json_fast` bail, so this prices `json5_fast`'s
+        // AST-free settlement instead. The same bytes `from_json5_medium` measures one layer down.
+        ("load_json5_medium", MEDIUM_JSON5, Channel::LoadJson5),
     ]
 }
 
@@ -203,6 +211,15 @@ fn main() {
         );
         std::process::exit(4);
     }
+    if channel == Channel::LoadJson5
+        && !std::hint::black_box(json5_route_is_fast(src) && !json_route_is_fast(src))
+    {
+        eprintln!(
+            "{name}: json5_fast must serve this bytes and json_fast must bail - \
+             refuse to price the wrong route"
+        );
+        std::process::exit(4);
+    }
 
     // Interpreter start-up is in both modes so it cancels: without this, the first measured call
     // would pay for initialising CPython and the subtraction would leave that in the number. Only
@@ -219,7 +236,9 @@ fn main() {
     // the shape - and the codegen - the seven rows already priced had.
     let object = pyo3::Python::attach(|py| match channel {
         Channel::Dump => bench_to_python_value(py, std::hint::black_box(src)),
-        Channel::ToPython | Channel::LoadToml | Channel::LoadJson => Ok(py.None()),
+        Channel::ToPython | Channel::LoadToml | Channel::LoadJson | Channel::LoadJson5 => {
+            Ok(py.None())
+        }
     })
     .unwrap_or_else(|error| {
         eprintln!(
@@ -245,6 +264,7 @@ fn main() {
                 Channel::LoadToml => bench_load_toml(std::hint::black_box(src)),
                 Channel::LoadJson => bench_load_json(std::hint::black_box(src)),
                 Channel::Dump => bench_dump(std::hint::black_box(&object)),
+                Channel::LoadJson5 => bench_load_json5(std::hint::black_box(src)),
             };
             match std::hint::black_box(converted) {
                 Ok(1) => acc += 1,
