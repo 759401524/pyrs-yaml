@@ -770,11 +770,25 @@ class TestLoadJsonDuplicateKeys:
     @pytest.mark.parametrize("doc", ["{key:1}", '{"key":1,}', '{"key":1} // c'])
     def test_only_the_error_policy_is_asked_to_reject(self, doc):
         # These are grammar failures, not duplicate-key findings: the contract
-        # keeps `json-parse-error` wrapping for every non-duplicate ParseError.
+        # keeps the JSON parse-error mapping for every non-duplicate ParseError.
         with pytest.raises(pyrs_yaml.YamlParseError) as caught:
             pyrs_yaml.load_json(doc, duplicate_keys="error")
         assert type(caught.value) is pyrs_yaml.YamlParseError
         assert "duplicate key" not in str(caught.value)
+
+    def test_non_duplicate_parse_errors_keep_the_json_mapping(self):
+        """Guard MaxDepthExceeded -> YamlParseError, not the generic mapper.
+
+        The exception *type* is the observable contract: the i18n key
+        `json-parse-error` is only a lookup key and never appears in str(exc).
+        Replacing load_json's explicit match with `parse_error_to_py_err`
+        would turn this into YamlMaxDepthError, so this assertion catches that
+        mapping drift without depending on message text.
+        """
+        deep = "[" * 1500 + "0" + "]" * 1500
+        with pytest.raises(pyrs_yaml.YamlParseError) as caught:
+            pyrs_yaml.load_json(deep, duplicate_keys="error")
+        assert type(caught.value) is pyrs_yaml.YamlParseError
 
     def test_default_and_other_policies_keep_last_wins(self):
         doc = '{"a":1,"b":2,"a":3}'
