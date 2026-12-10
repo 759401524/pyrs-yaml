@@ -1052,6 +1052,10 @@ impl<'a> Parser<'a> {
 
     fn object(&mut self) -> Result<CustomNode, ParseError> {
         self.pos += 1; // '{'
+        // Read the policy once per object. The per-key work below stays on
+        // the historic last-wins shape and only names a duplicate on the
+        // error path, so the default reader pays no extra branch per member.
+        let reject_duplicates = self.reject_duplicate_keys;
         let mut pairs: NodeMap<CustomNode, CustomNode> = NodeMap::default();
         let inline_seen = self.inline_comments;
         // A note written between the colon and this `{` is consumed by the enclosing `ws()` and
@@ -1078,17 +1082,6 @@ impl<'a> Parser<'a> {
             } else {
                 return Err(self.err(self.key_expectation()));
             };
-            // Capture the decoded name before `key_str` moves into the node,
-            // but only when rejection is on: an unconditional `to_string()`
-            // allocated once per key on the default route and moved the JSON
-            // hot paths past their allocation ceilings. `"key"` and
-            // "\u006bey" then compare equal here, where the source spelling
-            // is still available.
-            let decoded_key = if self.reject_duplicate_keys {
-                Some(key_str.to_string())
-            } else {
-                None
-            };
             let mut key_node = quoted_or_plain(key_str);
             // A key's notes arrive through `key_pending` and nowhere else, so an empty list already
             // answers "this node owns nothing worth rescuing" without reading its slots.
@@ -1113,10 +1106,20 @@ impl<'a> Parser<'a> {
             // collapsed when this map closes, and only if a note reached one of its keys - asking
             // about the note per key measured +0.8% on `from_json_medium`.
             let (index, replaced) = pairs.insert_full(key_node, value);
-            if self.reject_duplicate_keys && replaced.is_some() {
-                return Err(ParseError::DuplicateKey(decoded_key.unwrap_or_default()));
-            }
             if let Some(displaced) = replaced {
+                if reject_duplicates {
+                    // Name the member from the key that stayed in the map:
+                    // the name is only needed on the refusal path, so the
+                    // ordinary reader never allocates or decodes per key.
+                    let key_name = pairs
+                        .get_index(index)
+                        .and_then(|(key, _)| match key {
+                            CustomNode::Scalar { value, .. } => Some(value.to_string()),
+                            _ => None,
+                        })
+                        .unwrap_or_default();
+                    return Err(ParseError::DuplicateKey(key_name));
+                }
                 file_duplicate(
                     &mut pairs,
                     index,
