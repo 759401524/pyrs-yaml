@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **A new `load_json5_medium` instruction-count gate prices the `json5_fast` AST-free route** —
+  PR #843 added that route to `load_json5`, so a fallback to the two-pass AST reader or per-key
+  cost growth is caught. A composite guard refuses to price the wrong route: `json5_fast` must
+  serve the bytes and `json_fast` must bail. The binding harness uses the feature-gated
+  `bench_load_json5` seam on the shared `MEDIUM_JSON5` fixture; the enforcing-image floor is
+  63,873,270 instructions. Tolerance stays 0.5% and `session.rs` is unchanged. The floor locks
+  the route; it does not claim to reproduce the 3.52x same-session wall-clock ratio.
+
 - **JSON / JSONC / JSON5 loaders now honour all four duplicate-key policies** —
   `load_json`, `load_jsonc` and `load_json5` accept `duplicate_keys` with `"as_is"`, `"error"`,
   `"last_wins"` and `"first_wins"`. `as_is` is the dialect default: the last value wins at the
