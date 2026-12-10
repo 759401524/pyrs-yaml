@@ -196,11 +196,38 @@ from_json(json_str: str) -> str
 
 ### `load_json()`
 
-将严格 JSON 解析为 Python 值。传入 `duplicate_keys="error"` 时，重复成员名（按转义解码后比较）
-会抛出 `YamlDuplicateKeyError`；其他取值保持 last-wins 行为。
+将严格 JSON 解析为 Python 值。`duplicate_keys` 决定重复成员名（按转义解码后比较、包含任意嵌套
+层级）如何处置：`None` 与 `"as_is"` 采用 JSON 方言默认（后一个值胜出，位置为首次出现位置，绝不
+拒绝）；`"last_wins"` 显式表达同一行为；`"first_wins"` 保留首次出现的值与其位置，并把被丢弃那侧
+的注释迁到存活值；`"error"` 抛出 `YamlDuplicateKeyError`。`error` 与 `first_wins` 跳过字节快路径，
+只做一次 AST 解析；事件流始终不读取本选项。
 
 ```python
 load_json(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+### `load_jsonc()`
+
+将 JSONC（带 `//` 与 `/* … */` 注释的 JSON）解析为 Python 值。`duplicate_keys` 接受同样的四个
+取值，语义与 JSON 家族一致：`None` / `"as_is"` 为方言默认（后值胜出、不拒绝），`"last_wins"`
+显式表达，`"first_wins"` 保留先前的值并迁移被折叠侧的注释，`"error"` 抛出带解码后键名的
+`YamlDuplicateKeyError`。仅 `error` 与 `first_wins` 跳过字节快路径；四种策略下注释依旧接受、
+尾逗号依旧拒绝。
+
+```python
+load_jsonc(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+### `load_json5()`
+
+将 JSON5 解析为 Python 值。`duplicate_keys` 接受同样的四个取值：`None` / `"as_is"` 为方言默认
+（后值胜出、不拒绝），`"last_wins"` 显式表达，`"first_wins"` 保留首次的值，`"error"` 抛出
+`YamlDuplicateKeyError`。键名按完整 JSON5 转义解码后比较，因此 `key`、`'\x6bey'` 与
+`"\u006bey"` 是同一个键，未加引号的标识符键与单引号键同样参与判定。`error` 与 `first_wins`
+跳过两条字节快路径；JSON5 的文法扩展保持既有行为。
+
+```python
+load_json5(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
 ```
 
 ### `dump_file()`

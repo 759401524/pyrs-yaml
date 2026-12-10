@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **JSON / JSONC / JSON5 loaders now honour all four duplicate-key policies** —
+  `load_json`, `load_jsonc` and `load_json5` accept `duplicate_keys` with `"as_is"`, `"error"`,
+  `"last_wins"` and `"first_wins"`. `as_is` is the dialect default: the last value wins at the
+  first position and nothing is refused. `first_wins` keeps the first value and re-homes the
+  dropped pair's comments; `error` raises `YamlDuplicateKeyError` with the decoded key name,
+  including comment-split keys that the close-time fold previously hid. The two opt-in policies
+  skip every byte fast path and finish in one AST parse; defaults and grammar are unchanged.
+
 - **load_json can now reject duplicate keys in one strict parse** —
   `load_json(text, duplicate_keys="error")` raises `YamlDuplicateKeyError` for a repeated member
   name, compared after escape decoding and inside nested objects; the default and every other

@@ -192,12 +192,39 @@ from_json(json_str: str) -> str
 
 ### `load_json()`
 
-厳密 JSON を Python 値として解析します。`duplicate_keys="error"` を渡すと（エスケープ復号後の
-名前で比較した）重複メンバー名を `YamlDuplicateKeyError` で拒否し、それ以外の値では last-wins
-の動作を維持します。
+厳密 JSON を Python 値として解析します。`duplicate_keys` は（エスケープ復号後の名前で比較し、
+入れ子オブジェクトも調べる）重複メンバー名の扱いを決めます。`None` と `"as_is"` は JSON
+方言の既定（後の値が最初の位置で勝ち、拒否しない）、`"last_wins"` はその動作の明示、
+`"first_wins"` は最初の値とその位置を保ち、捨てられた側のコメントを残る値へ移し、
+`"error"` は `YamlDuplicateKeyError` を投げます。`error` と `first_wins` はバイト高速路を
+飛ばして AST 解析を一度だけ行い、イベントストリームはこの選択を読みません。
 
 ```python
 load_json(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+### `load_jsonc()`
+
+JSONC（`//` と `/* … */` のコメントを持つ JSON）を Python 値として解析します。`duplicate_keys`
+は同じ四つの値を受け取り、JSON ファミリーと同じ意味です。`None` / `"as_is"` は方言既定（後勝ち、
+拒否しない）、`"last_wins"` は明示、`"first_wins"` は先の値を保って捨てる側のコメントを移し、
+`"error"` は復号後のキー名を含む `YamlDuplicateKeyError` を投げます。`error` と `first_wins`
+だけがバイト高速路を飛ばし、どの値でもコメントは受理され尾のカンマは拒否されます。
+
+```python
+load_jsonc(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+### `load_json5()`
+
+JSON5 を Python 値として解析します。`duplicate_keys` は同じ四つの値を受け取ります。`None` /
+`"as_is"` は方言既定（後勝ち、拒否しない）、`"last_wins"` は明示、`"first_wins"` は先の値を保ち、
+`"error"` は `YamlDuplicateKeyError` を投げます。キー名は JSON5 のエスケープ復号後に比較される
+ため `key`、`'\x6bey'`、`"\u006bey"` は同じキーで、識別子キーと単引用符キーも対象です。
+`error` と `first_wins` は二つのバイト高速路を飛ばし、JSON5 の文法拡張は従来どおりです。
+
+```python
+load_json5(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
 ```
 
 ### `dump_file()`

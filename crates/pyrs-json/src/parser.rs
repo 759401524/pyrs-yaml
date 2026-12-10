@@ -30,6 +30,36 @@ use pyrs_schema::types::{Schema, YamlType};
 /// Default nesting limit, matching the YAML pipeline's `parse` default.
 pub const DEFAULT_MAX_DEPTH: usize = 1000;
 
+/// How a tree-route object answers a repeated member name after escape decoding.
+///
+/// JSON keys have no identity classes (no null / merge keys, no tags), so
+/// `AsIs` is the dialect default: the later value wins and the first insertion
+/// position is kept. Unlike the YAML engine's enum of the same shape, this one
+/// deliberately has no refusal predicate — only `Error` refuses, and treating
+/// `AsIs` as a refusal would break the default. The event/stream route never
+/// consults this policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum JsonDuplicateKeys {
+    /// The dialect default: last value wins, first position kept. Never refuses.
+    #[default]
+    AsIs,
+    /// Refuse the repeated name with `ParseError::DuplicateKey`.
+    Error,
+    /// Keep the last value at the first insertion position. Never refuses.
+    LastWins,
+    /// Keep the first value at its insertion position, re-homing the dropped
+    /// pair's notes onto the survivor. Never refuses.
+    FirstWins,
+}
+
+impl JsonDuplicateKeys {
+    /// Whether the value already in the map keeps its slot on a collision.
+    #[inline]
+    fn keeps_first(self) -> bool {
+        matches!(self, Self::FirstWins)
+    }
+}
+
 /// Dialect knobs for [`from_json_with_options`].
 ///
 /// The default [`JsonParseOptions::STRICT`] implements RFC 8259 exactly:
@@ -53,15 +83,16 @@ pub struct JsonParseOptions {
     /// `Infinity` / `NaN` literals. Off for STRICT and JSONC so those
     /// dialects keep rejecting them exactly as before; on for JSON5.
     pub allow_json5_numbers: bool,
-    /// Reject a repeated key while building the tree instead of folding it.
+    /// How to answer a repeated member name while building the tree.
     ///
     /// This is an engine-local switch, not a dialect change: STRICT / JSONC /
-    /// JSON5 all leave it off, and turning it on does not widen or narrow the
-    /// grammar. It is consulted only by the tree route's `object()`; the
-    /// event/stream route still folds repeats and does not expose this option.
-    /// Detection reuses the replacement returned by `insert_full`, so it adds
-    /// no second hash and cannot change comment folding or node identity.
-    pub reject_duplicate_keys: bool,
+    /// JSON5 all leave it at the dialect default ([`JsonDuplicateKeys::AsIs`]),
+    /// and choosing another value does not widen or narrow the grammar. It is
+    /// consulted only by the tree route's `object()`; the event/stream route
+    /// still folds repeats and does not expose this option. Detection reuses
+    /// the replacement returned by `insert_full`, so the default reader keeps
+    /// its historic per-key shape.
+    pub duplicate_keys: JsonDuplicateKeys,
     pub max_depth: usize,
 }
 
@@ -73,7 +104,7 @@ impl JsonParseOptions {
         allow_single_quoted: false,
         allow_unquoted_keys: false,
         allow_json5_numbers: false,
-        reject_duplicate_keys: false,
+        duplicate_keys: JsonDuplicateKeys::AsIs,
         max_depth: DEFAULT_MAX_DEPTH,
     };
     /// JSONC: allows `//` and `/* ... */` comments. Everything else strict.
@@ -83,7 +114,7 @@ impl JsonParseOptions {
         allow_single_quoted: false,
         allow_unquoted_keys: false,
         allow_json5_numbers: false,
-        reject_duplicate_keys: false,
+        duplicate_keys: JsonDuplicateKeys::AsIs,
         max_depth: DEFAULT_MAX_DEPTH,
     };
     /// JSON5: all extensions on. Trailing commas, single-quoted
@@ -96,7 +127,7 @@ impl JsonParseOptions {
         allow_single_quoted: true,
         allow_unquoted_keys: true,
         allow_json5_numbers: true,
-        reject_duplicate_keys: false,
+        duplicate_keys: JsonDuplicateKeys::AsIs,
         max_depth: DEFAULT_MAX_DEPTH,
     };
 }
@@ -185,7 +216,7 @@ fn parser_from(text: &str, opts: JsonParseOptions) -> Parser<'_> {
         allow_single_quoted: opts.allow_single_quoted,
         allow_unquoted_keys: opts.allow_unquoted_keys,
         allow_json5_numbers: opts.allow_json5_numbers,
-        reject_duplicate_keys: opts.reject_duplicate_keys,
+        duplicate_keys: opts.duplicate_keys,
         pending_comment: Vec::new(),
         inline_comments: 0,
     }
@@ -202,7 +233,7 @@ struct Parser<'a> {
     allow_single_quoted: bool,
     allow_unquoted_keys: bool,
     allow_json5_numbers: bool,
-    reject_duplicate_keys: bool,
+    duplicate_keys: JsonDuplicateKeys,
     /// The JSONC comments consumed by `ws()` that have not met a node yet, in
     /// source order. `own_line` records whether the comment started on a line of
     /// its own (i.e. no non-whitespace token on the current line before it), which
@@ -427,6 +458,113 @@ fn collapse_noted_map(pairs: &mut NodeMap<CustomNode, CustomNode>) {
         let carried = notes_of(&key_node);
         park_notes(pairs, earlier, displaced, carried);
         // The entry now at this index was never examined.
+    }
+}
+
+/// The policy-aware twin of [`collapse_noted_map`], used only by `object()`
+/// after an opt-in to `Error` or `FirstWins`.
+///
+/// The original stays untouched because the stream route still folds repeats
+/// with no policy. This copy keeps the same scan and note re-homing, but on a
+/// same-name split it either records the decoded key name (so `object()` can
+/// raise `DuplicateKey`) or leaves the earlier value in place. `inline(never)`
+/// keeps the whole scan out of the default reader's measured path.
+#[inline(never)]
+fn collapse_noted_map_with_policy(
+    pairs: &mut NodeMap<CustomNode, CustomNode>,
+    policy: JsonDuplicateKeys,
+) -> Option<String> {
+    let mut duplicate_name = None;
+    let mut index = 0;
+    while index < pairs.len() {
+        let noted = match pairs.get_index(index) {
+            Some((key, _)) => key.comment().is_some(),
+            None => break,
+        };
+        if !noted {
+            index += 1;
+            continue;
+        }
+        let later = (index + 1..pairs.len()).find(|&candidate| {
+            match (pairs.get_index(index), pairs.get_index(candidate)) {
+                (Some((first, _)), Some((other, _))) => same_key_name(first, other),
+                _ => false,
+            }
+        });
+        if let Some(later) = later {
+            let Some((key_node, value_node)) = pairs.shift_remove_index(later) else {
+                break;
+            };
+            let name = match pairs.get_index(index) {
+                Some((survivor_key, _))
+                    if policy == JsonDuplicateKeys::Error && duplicate_name.is_none() =>
+                {
+                    Some(decoded_key_name(survivor_key))
+                }
+                _ => None,
+            };
+            if name.is_some() {
+                duplicate_name = name;
+            }
+            let carried = notes_of(&key_node);
+            if policy.keeps_first() {
+                // The incoming value loses: only its notes move to the survivor.
+                park_notes(pairs, index, value_node, carried);
+            } else {
+                let displaced = {
+                    let (_, slot) = pairs.get_index_mut(index).unwrap();
+                    core::mem::replace(slot, value_node)
+                };
+                park_notes(pairs, index, displaced, carried);
+            }
+            continue;
+        }
+        // No later duplicate, so this noted entry may belong to an earlier clean key.
+        let earlier = match pairs.get_index(index) {
+            Some((key, _)) => pairs
+                .keys()
+                .take(index)
+                .position(|seen| same_key_name(seen, key)),
+            None => break,
+        };
+        let Some(earlier) = earlier else {
+            index += 1;
+            continue;
+        };
+        let Some((key_node, value_node)) = pairs.shift_remove_index(index) else {
+            break;
+        };
+        let name = match pairs.get_index(earlier) {
+            Some((survivor_key, _))
+                if policy == JsonDuplicateKeys::Error && duplicate_name.is_none() =>
+            {
+                Some(decoded_key_name(survivor_key))
+            }
+            _ => None,
+        };
+        if name.is_some() {
+            duplicate_name = name;
+        }
+        let carried = notes_of(&key_node);
+        if policy.keeps_first() {
+            park_notes(pairs, earlier, value_node, carried);
+        } else {
+            let displaced = {
+                let (_, slot) = pairs.get_index_mut(earlier).unwrap();
+                core::mem::replace(slot, value_node)
+            };
+            park_notes(pairs, earlier, displaced, carried);
+        }
+        // The entry now at this index was never examined.
+    }
+    duplicate_name
+}
+
+/// Decode a surviving key node's scalar name. Only the error path pays here.
+fn decoded_key_name(node: &CustomNode) -> String {
+    match node {
+        CustomNode::Scalar { value, .. } => value.to_string(),
+        _ => String::new(),
     }
 }
 
@@ -1055,7 +1193,7 @@ impl<'a> Parser<'a> {
         // Read the policy once per object. The per-key work below stays on
         // the historic last-wins shape and only names a duplicate on the
         // error path, so the default reader pays no extra branch per member.
-        let reject_duplicates = self.reject_duplicate_keys;
+        let policy = self.duplicate_keys;
         let mut pairs: NodeMap<CustomNode, CustomNode> = NodeMap::default();
         let inline_seen = self.inline_comments;
         // A note written between the colon and this `{` is consumed by the enclosing `ws()` and
@@ -1107,26 +1245,36 @@ impl<'a> Parser<'a> {
             // about the note per key measured +0.8% on `from_json_medium`.
             let (index, replaced) = pairs.insert_full(key_node, value);
             if let Some(displaced) = replaced {
-                if reject_duplicates {
+                if policy == JsonDuplicateKeys::Error {
                     // Name the member from the key that stayed in the map:
                     // the name is only needed on the refusal path, so the
                     // ordinary reader never allocates or decodes per key.
                     let key_name = pairs
                         .get_index(index)
-                        .and_then(|(key, _)| match key {
-                            CustomNode::Scalar { value, .. } => Some(value.to_string()),
-                            _ => None,
-                        })
+                        .map(|(key, _)| decoded_key_name(key))
                         .unwrap_or_default();
                     return Err(ParseError::DuplicateKey(key_name));
                 }
-                file_duplicate(
-                    &mut pairs,
-                    index,
-                    displaced,
-                    collapsed_key_notes(&key_pending),
-                    inherited_note || self.inline_comments != inline_seen,
-                );
+                if policy.keeps_first() {
+                    let incoming = {
+                        let (_, slot) = pairs.get_index_mut(index).unwrap();
+                        core::mem::replace(slot, displaced)
+                    };
+                    park_notes(
+                        &mut pairs,
+                        index,
+                        incoming,
+                        collapsed_key_notes(&key_pending),
+                    );
+                } else {
+                    file_duplicate(
+                        &mut pairs,
+                        index,
+                        displaced,
+                        collapsed_key_notes(&key_pending),
+                        inherited_note || self.inline_comments != inline_seen,
+                    );
+                }
             }
             match self.peek() {
                 Some(b',') => {
@@ -1136,7 +1284,18 @@ impl<'a> Parser<'a> {
                         self.pos += 1;
                         if inherited_note || self.inline_comments != inline_seen {
                             self.inline_comments = inline_seen;
-                            collapse_noted_map(&mut pairs);
+                            if matches!(
+                                policy,
+                                JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
+                            ) {
+                                if let Some(key) =
+                                    collapse_noted_map_with_policy(&mut pairs, policy)
+                                {
+                                    return Err(ParseError::DuplicateKey(key));
+                                }
+                            } else {
+                                collapse_noted_map(&mut pairs);
+                            }
                         }
                         return Ok(CustomNode::plain_mapping(pairs));
                     }
@@ -1145,7 +1304,16 @@ impl<'a> Parser<'a> {
                     self.pos += 1;
                     if inherited_note || self.inline_comments != inline_seen {
                         self.inline_comments = inline_seen;
-                        collapse_noted_map(&mut pairs);
+                        if matches!(
+                            policy,
+                            JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
+                        ) {
+                            if let Some(key) = collapse_noted_map_with_policy(&mut pairs, policy) {
+                                return Err(ParseError::DuplicateKey(key));
+                            }
+                        } else {
+                            collapse_noted_map(&mut pairs);
+                        }
                     }
                     return Ok(CustomNode::plain_mapping(pairs));
                 }
@@ -3345,7 +3513,7 @@ mod tests {
             allow_single_quoted: opts.allow_single_quoted,
             allow_unquoted_keys: opts.allow_unquoted_keys,
             allow_json5_numbers: opts.allow_json5_numbers,
-            reject_duplicate_keys: opts.reject_duplicate_keys,
+            duplicate_keys: opts.duplicate_keys,
             pending_comment: Vec::new(),
             inline_comments: 0,
         }
@@ -4871,22 +5039,112 @@ mod tests {
         }
     }
 
+    /// The (key, value) shape of a flat mapping with scalar values, in source order.
+    fn flat_pairs(node: &CustomNode) -> Vec<(String, String)> {
+        let CustomNode::Mapping { pairs, .. } = node else {
+            panic!("expected mapping, got {node:?}");
+        };
+        pairs
+            .iter()
+            .map(|(key, value)| match (key, value) {
+                (CustomNode::Scalar { value: key, .. }, CustomNode::Scalar { value, .. }) => {
+                    (key.to_string(), value.to_string())
+                }
+                _ => unreachable!("expected a scalar key and value"),
+            })
+            .collect()
+    }
+
+    fn with_policy(
+        dialect: JsonParseOptions,
+        duplicate_keys: JsonDuplicateKeys,
+    ) -> JsonParseOptions {
+        JsonParseOptions {
+            duplicate_keys,
+            ..dialect
+        }
+    }
+
     #[test]
     fn tree_route_rejects_duplicate_keys_by_decoded_name() {
-        let opts = JsonParseOptions {
-            reject_duplicate_keys: true,
-            ..JsonParseOptions::STRICT
-        };
+        let opts = with_policy(JsonParseOptions::STRICT, JsonDuplicateKeys::Error);
         for doc in ["{\"key\":1,\"key\":2}", "{\"key\":1,\"\\u006bey\":2}"] {
             match from_json_with_options(doc, opts) {
                 Err(ParseError::DuplicateKey(key)) => assert_eq!(key, "key", "{doc}"),
                 other => panic!("expected DuplicateKey(\"key\"), got {other:?} for {doc}"),
             }
         }
-        // A repeated name in two sibling objects is not a duplicate in either.
+        // JSON5's unquoted and `\xNN` spellings decode to the same name.
+        let json5 = with_policy(JsonParseOptions::JSON5, JsonDuplicateKeys::Error);
+        match from_json_with_options("{key:1,'\\x6bey':2}", json5) {
+            Err(ParseError::DuplicateKey(key)) => assert_eq!(key, "key"),
+            other => panic!("expected DuplicateKey(\"key\"), got {other:?}"),
+        }
+        // Nested objects are checked; siblings never are.
+        match from_json_with_options("{\"a\":1,\"outer\":{\"k\":1,\"k\":2}}", opts) {
+            Err(ParseError::DuplicateKey(key)) => assert_eq!(key, "k"),
+            other => panic!("expected DuplicateKey(\"k\"), got {other:?}"),
+        }
         from_json_with_options("{\"a\":{\"k\":1},\"b\":{\"k\":2}}", opts).unwrap();
         // The default stays last-wins even when the same name repeats.
-        from_json("{\"key\":1,\"key\":2}").unwrap();
+        assert_eq!(
+            flat_pairs(&from_json("{\"key\":1,\"key\":2}").unwrap()),
+            vec![("key".to_string(), "2".to_string())]
+        );
+    }
+
+    #[test]
+    fn tree_route_first_wins_keeps_the_first_value_and_first_position() {
+        let opts = with_policy(JsonParseOptions::STRICT, JsonDuplicateKeys::FirstWins);
+        let tree = from_json_with_options("{\"a\":1,\"b\":2,\"a\":3}", opts).unwrap();
+        assert_eq!(
+            flat_pairs(&tree),
+            vec![
+                ("a".to_string(), "1".to_string()),
+                ("b".to_string(), "2".to_string()),
+            ]
+        );
+        let tree = from_json_with_options("{\"key\":1,\"\\u006bey\":2}", opts).unwrap();
+        assert_eq!(
+            flat_pairs(&tree),
+            vec![("key".to_string(), "1".to_string())]
+        );
+    }
+
+    #[test]
+    fn as_is_and_last_wins_keep_last_wins_without_refusing() {
+        for policy in [JsonDuplicateKeys::AsIs, JsonDuplicateKeys::LastWins] {
+            let opts = with_policy(JsonParseOptions::STRICT, policy);
+            let tree = from_json_with_options("{\"a\":1,\"b\":2,\"a\":3}", opts).unwrap();
+            assert_eq!(
+                flat_pairs(&tree),
+                vec![
+                    ("a".to_string(), "3".to_string()),
+                    ("b".to_string(), "2".to_string()),
+                ],
+                "{policy:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn noted_key_split_is_seen_by_error_and_first_wins() {
+        // The comment makes the two key nodes unequal, so `insert_full` cannot
+        // see the repeat and the close-time fold is the only place to catch it.
+        let doc = "{\"a\":1, /*c*/ \"a\":2}";
+        let error = with_policy(JsonParseOptions::JSONC, JsonDuplicateKeys::Error);
+        match from_json_with_options(doc, error) {
+            Err(ParseError::DuplicateKey(key)) => assert_eq!(key, "a"),
+            other => panic!("expected DuplicateKey(\"a\"), got {other:?}"),
+        }
+        let first = with_policy(JsonParseOptions::JSONC, JsonDuplicateKeys::FirstWins);
+        let tree = from_json_with_options(doc, first).unwrap();
+        assert_eq!(flat_pairs(&tree), vec![("a".to_string(), "1".to_string())]);
+        // The dialect default still folds to the last value, quietly.
+        assert_eq!(
+            flat_pairs(&from_jsonc(doc).unwrap()),
+            vec![("a".to_string(), "2".to_string())]
+        );
     }
 
     #[test]
@@ -4894,10 +5152,7 @@ mod tests {
         // `file_member` is shared with the stream route, so this flag is
         // deliberately not consulted there. Pin the public stream contract:
         // accepting repeats is not an accident of today's implementation.
-        let opts = JsonParseOptions {
-            reject_duplicate_keys: true,
-            ..JsonParseOptions::STRICT
-        };
+        let opts = with_policy(JsonParseOptions::STRICT, JsonDuplicateKeys::Error);
         let events = parse_stream_with_options("{\"k\":1,\"k\":2}", opts).unwrap();
         assert!(!events.is_empty());
     }

@@ -180,12 +180,41 @@ from_json(json_str: str) -> str
 
 #### `load_json()`
 
-Parse strict JSON into Python values. Pass `duplicate_keys="error"` to reject a repeated member
-name (compared after escape decoding) with `YamlDuplicateKeyError`; every other value keeps
-last-wins behavior.
+Parse strict JSON into Python values. `duplicate_keys` answers a repeated member name, compared
+after escape decoding and inside every nested object: `None` and `"as_is"` use the JSON dialect
+default (last value wins at the first position, nothing is refused); `"last_wins"` states that
+same behavior explicitly; `"first_wins"` keeps the first value at its first position and re-homes
+the dropped pair's comments; `"error"` raises `YamlDuplicateKeyError`. `error` and `first_wins`
+skip the byte fast path and finish in one AST parse; the event stream never consults this option.
 
 ```python
 load_json(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+#### `load_jsonc()`
+
+Parse JSONC (JSON with `//` and `/* … */` comments) into Python values. It accepts the same four
+`duplicate_keys` values with the same JSON-family meaning: `None` / `"as_is"` are the dialect
+default (last wins, no refusal), `"last_wins"` is explicit, `"first_wins"` keeps the earlier value
+and re-homes the dropped comments, and `"error"` raises `YamlDuplicateKeyError` with the decoded
+key name. Only `error` and `first_wins` skip the byte fast path. Comments remain accepted and
+trailing commas remain rejected under every policy.
+
+```python
+load_jsonc(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
+```
+
+#### `load_json5()`
+
+Parse JSON5 into Python values. `duplicate_keys` takes the same four values: `None` / `"as_is"`
+are the dialect default (last wins, no refusal), `"last_wins"` is explicit, `"first_wins"` keeps
+the first value, and `"error"` raises `YamlDuplicateKeyError`. Names are compared after full JSON5
+decoding, so `key`, `'\x6bey'` and `"\u006bey"` are one name; unquoted and single-quoted keys are
+included. `error` and `first_wins` skip both byte fast readers; all JSON5 grammar extensions keep
+their existing behavior.
+
+```python
+load_json5(json_str: str, duplicate_keys: str | None = None) -> dict[str, Any] | list[Any]
 ```
 
 #### `dump_file()`

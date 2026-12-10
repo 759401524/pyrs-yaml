@@ -18,6 +18,13 @@ status: new
 
 #### 変更
 
+- **JSON / JSONC / JSON5 ローダーが四つの重複キー方針すべてに対応** — `load_json`、`load_jsonc`、
+  `load_json5` は `duplicate_keys` の `"as_is"`、`"error"`、`"last_wins"`、`"first_wins"` を
+  受け取ります。`as_is` は方言既定で、後の値が最初の位置で勝ち、拒否はしません。`first_wins`
+  は先の値を保ち、畳まれた側のコメントを残る値へ移します。`error` は復号後のキー名を含む
+  `YamlDuplicateKeyError` を投げ、コメントで分かれたキーの重複も捉えます。二つの opt-in は
+  バイト高速路をすべて飛ばして AST 解析を一度だけ行い、既定値と文法は不変です。
+
 - **load_json が 1 回の厳密解析で重複キーを拒否できるように** —
   `load_json(text, duplicate_keys="error")` は重複メンバー名に対して `YamlDuplicateKeyError` を
   投げます。名前はエスケープ復号後に比較し、入れ子オブジェクトも検査します。既定値とその他は

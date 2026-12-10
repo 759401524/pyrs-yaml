@@ -792,11 +792,14 @@ class TestLoadJsonDuplicateKeys:
 
     def test_default_and_other_policies_keep_last_wins(self):
         doc = '{"a":1,"b":2,"a":3}'
-        expected = {"a": 3, "b": 2}
-        for policy in (None, "as_is", "last_wins", "first_wins"):
+        for policy in (None, "as_is", "last_wins"):
             result = pyrs_yaml.load_json(doc, duplicate_keys=policy)
-            assert result == expected
+            assert result == {"a": 3, "b": 2}
             assert list(result) == ["a", "b"]
+        # `first_wins` is the one value that changes: same first position, first value.
+        result = pyrs_yaml.load_json(doc, duplicate_keys="first_wins")
+        assert result == {"a": 1, "b": 2}
+        assert list(result) == ["a", "b"]
 
     def test_the_opt_in_route_is_one_parse_without_an_event_walk(self):
         source = (pathlib.Path(__file__).resolve().parent.parent / "crates/pyrs-yaml/src/py/functions.rs").read_text(
@@ -804,6 +807,163 @@ class TestLoadJsonDuplicateKeys:
         )
         start = source.index("pub(crate) fn load_json(")
         body = source[start : source.index("\n#[pyfunction]", start)]
-        assert "if !reject" in body, "the fast path must be skipped only when rejecting"
+        assert "fast_eligible" in body, "the fast path is policy-gated, not flag-gated"
         assert body.count("from_json_with_options(") == 1, "one strict parse, no second scan"
         assert "parse_stream" not in body, "duplicate rejection must not use the event stream"
+
+
+class TestJsonFamilyDuplicateKeys:
+    """AC1-AC8: the three loaders answer all four policies after one parse."""
+
+    LOADERS = (pyrs_yaml.load_json, pyrs_yaml.load_jsonc, pyrs_yaml.load_json5)
+    QUIET = (None, "as_is", "last_wins")
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    @pytest.mark.parametrize("policy", QUIET)
+    def test_last_wins_is_the_dialect_default(self, loader, policy):
+        result = loader('{"a":1,"b":2,"a":3}', duplicate_keys=policy)
+        assert result == {"a": 3, "b": 2}
+        assert list(result) == ["a", "b"]
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    def test_first_wins_keeps_the_first_value_at_the_first_position(self, loader):
+        result = loader('{"a":1,"b":2,"a":3}', duplicate_keys="first_wins")
+        assert result == {"a": 1, "b": 2}
+        assert list(result) == ["a", "b"]
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    def test_error_reports_the_decoded_name(self, loader):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as caught:
+            loader('{"key":1,"\\u006bey":2}', duplicate_keys="error")
+        assert type(caught.value) is pyrs_yaml.YamlDuplicateKeyError
+        assert "key" in str(caught.value)
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    def test_as_is_never_refuses_and_matches_last_wins(self, loader):
+        doc = '{"k":1,"k":2}'
+        assert loader(doc, duplicate_keys="as_is") == loader(doc, duplicate_keys="last_wins")
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    @pytest.mark.parametrize(
+        "policy,expected",
+        [
+            ("error", None),
+            ("first_wins", {"key": 1}),
+            ("last_wins", {"key": 2}),
+            ("as_is", {"key": 2}),
+        ],
+    )
+    def test_escaped_names_are_compared_after_decoding(self, loader, policy, expected):
+        doc = '{"key":1,"\\u006bey":2}'
+        if policy == "error":
+            with pytest.raises(pyrs_yaml.YamlDuplicateKeyError):
+                loader(doc, duplicate_keys=policy)
+        else:
+            assert loader(doc, duplicate_keys=policy) == expected
+
+    @pytest.mark.parametrize("policy", ["error", "first_wins", "last_wins"])
+    def test_json5_escape_and_identifier_forms_name_one_key(self, policy):
+        docs = [
+            "{key:1,'\\x6bey':2}",
+            '{key:1,"\\u006bey":2}',
+            "{'key':1,key:2}",
+        ]
+        for doc in docs:
+            if policy == "error":
+                with pytest.raises(pyrs_yaml.YamlDuplicateKeyError):
+                    pyrs_yaml.load_json5(doc, duplicate_keys=policy)
+            else:
+                expected = {"key": 1 if policy == "first_wins" else 2}
+                assert pyrs_yaml.load_json5(doc, duplicate_keys=policy) == expected, doc
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    def test_nested_objects_are_checked_but_siblings_are_not(self, loader):
+        nested = '{"a":1,"outer":{"k":1,"k":2}}'
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError, match="k"):
+            loader(nested, duplicate_keys="error")
+        assert loader(nested, duplicate_keys="first_wins") == {"a": 1, "outer": {"k": 1}}
+        assert loader(nested, duplicate_keys="last_wins") == {"a": 1, "outer": {"k": 2}}
+        siblings = '{"a":{"k":1},"b":{"k":2}}'
+        for policy in ("error", "first_wins", "last_wins", "as_is"):
+            assert loader(siblings, duplicate_keys=policy) == {"a": {"k": 1}, "b": {"k": 2}}
+
+    @pytest.mark.parametrize("policy", [None, "as_is", "error", "last_wins", "first_wins"])
+    @pytest.mark.parametrize("doc", ["{key:1}", '{"a":1,}', '{"a":1} // c'])
+    def test_strict_grammar_is_unchanged_by_any_policy(self, doc, policy):
+        with pytest.raises(pyrs_yaml.YamlParseError) as caught:
+            pyrs_yaml.load_json(doc, duplicate_keys=policy)
+        assert type(caught.value) is pyrs_yaml.YamlParseError
+
+    @pytest.mark.parametrize("policy", [None, "as_is", "error", "last_wins", "first_wins"])
+    def test_jsonc_keeps_its_comment_and_trailing_comma_boundary(self, policy):
+        assert pyrs_yaml.load_jsonc('{"a":1, /* c */ "b":2}', duplicate_keys=policy) == {
+            "a": 1,
+            "b": 2,
+        }
+        with pytest.raises(pyrs_yaml.YamlParseError):
+            pyrs_yaml.load_jsonc('{"a":1,}', duplicate_keys=policy)
+
+    @pytest.mark.parametrize("policy", [None, "as_is", "error", "last_wins", "first_wins"])
+    def test_json5_extensions_are_still_accepted(self, policy):
+        assert pyrs_yaml.load_json5("{a:1,'b':2,/*c*/ d:3,}", duplicate_keys=policy) == {
+            "a": 1,
+            "b": 2,
+            "d": 3,
+        }
+        numbers = pyrs_yaml.load_json5("{hex:0x1F,plus:+7,inf:Infinity,nan:NaN,lead:.5}", duplicate_keys=policy)
+        assert numbers["hex"] == 31 and numbers["plus"] == 7 and numbers["lead"] == 0.5
+        assert numbers["inf"] == float("inf") and math.isnan(numbers["nan"])
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    @pytest.mark.parametrize("policy", [None, "as_is", "error", "last_wins", "first_wins"])
+    def test_non_duplicate_errors_keep_the_exact_parse_error_type(self, loader, policy):
+        deep = "[" * 1500 + "0" + "]" * 1500
+        with pytest.raises(pyrs_yaml.YamlParseError) as caught:
+            loader(deep, duplicate_keys=policy)
+        assert type(caught.value) is pyrs_yaml.YamlParseError
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    def test_unknown_policy_lists_all_four_values(self, loader):
+        with pytest.raises(pyrs_yaml.YamlParseError) as caught:
+            loader('{"a":1}', duplicate_keys="typo")
+        assert type(caught.value) is pyrs_yaml.YamlParseError
+        assert "as_is, error, last_wins or first_wins" in str(caught.value)
+
+    @pytest.mark.parametrize("loader", LOADERS)
+    @pytest.mark.parametrize("policy", [None, "as_is", "error", "last_wins", "first_wins"])
+    def test_fast_path_and_ast_fallback_agree(self, loader, policy):
+        canonical = loader('{"a":1,"b":2}', duplicate_keys=policy)
+        # A Unicode escape forces the AST reader even for the quiet policies.
+        fallback = loader('{"\\u0061":1,"b":2}', duplicate_keys=policy)
+        assert fallback == canonical
+
+    def test_noted_key_split_is_a_duplicate_under_error_and_first_wins(self):
+        # The comment splits the two key nodes, so only the close-time fold can
+        # see the repeat. This was silently last-wins before the policy hook.
+        doc = '{"a":1, /*c*/ "a":2}'
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError, match="a"):
+            pyrs_yaml.load_jsonc(doc, duplicate_keys="error")
+        assert pyrs_yaml.load_jsonc(doc, duplicate_keys="first_wins") == {"a": 1}
+        assert pyrs_yaml.load_jsonc(doc) == {"a": 2}
+
+    def test_source_keeps_the_policy_out_of_the_hot_path(self):
+        project = pathlib.Path(__file__).resolve().parent.parent
+        engine = (project / "crates/pyrs-json/src/parser.rs").read_text(encoding="utf-8")
+        assert "refuses()" not in engine
+        assert "JsonDuplicateKeys" in engine
+        source = (project / "crates/pyrs-yaml/src/py/functions.rs").read_text(encoding="utf-8")
+        for name in ("load_json", "load_jsonc", "load_json5"):
+            start = source.index(f"pub(crate) fn {name}(")
+            body = source[start : source.index("\n#[pyfunction]", start)]
+            assert "fast_eligible" in body, f"{name} must gate its byte fast path"
+            assert "JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins" in body
+            assert body.count("from_json_with_options(") == 1, f"{name}: one parse only"
+            assert body.count("json_load_error") == 1, f"{name}: shared error mapping"
+            assert "parse_stream" not in body
+        json5_body = source[
+            source.index("pub(crate) fn load_json5(") : source.index(
+                "\n#[pyfunction]", source.index("pub(crate) fn load_json5(")
+            )
+        ]
+        assert json5_body.count("json_fast::try_load") == 1
+        assert json5_body.count("json5_fast::try_load") == 1

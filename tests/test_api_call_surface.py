@@ -141,3 +141,20 @@ def test_load_json_is_called_with_the_named_duplicate_keys_argument() -> None:
     import pyrs_yaml
 
     assert pyrs_yaml.load_json('{"a": 1}', duplicate_keys="error") == {"a": 1}
+
+
+def test_load_jsonc_is_called_with_the_named_duplicate_keys_argument() -> None:
+    """The JSONC loader accepts the same keyword spelling as `load_json`."""
+    import pyrs_yaml
+
+    assert pyrs_yaml.load_jsonc('{"a": 1, /* note */ "b": 2}', duplicate_keys="error") == {
+        "a": 1,
+        "b": 2,
+    }
+
+
+def test_load_json5_is_called_with_the_named_duplicate_keys_argument() -> None:
+    """The JSON5 loader accepts the same keyword spelling as `load_json`."""
+    import pyrs_yaml
+
+    assert pyrs_yaml.load_json5("{a: 1, b: 2}", duplicate_keys="first_wins") == {"a": 1, "b": 2}

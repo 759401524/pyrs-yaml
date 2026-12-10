@@ -18,6 +18,13 @@ status: new
 
 #### 변경
 
+- **JSON / JSONC / JSON5 로더가 네 가지 중복 키 정책을 모두 지원** — `load_json`, `load_jsonc`,
+  `load_json5`가 `duplicate_keys`의 `"as_is"`, `"error"`, `"last_wins"`, `"first_wins"`를 받습니다.
+  `as_is`는 방언 기본값으로 마지막 값이 첫 위치에서 이기며 거부하지 않습니다. `first_wins`는 첫
+  값을 지키고 접힌 쪽의 주석을 남는 값으로 옮기며, `error`는 해독된 키 이름이 담긴
+  `YamlDuplicateKeyError`를 던져 주석으로 갈라진 키의 중복도 잡아냅니다. 두 opt-in 정책은 모든
+  바이트 빠른 경로를 건너뛰고 AST 구문 분석을 한 번만 하며, 기본값과 문법은 바뀌지 않았습니다.
+
 - **load_json이 엄격 구문 분석 한 번으로 중복 키를 거부하도록** —
   `load_json(text, duplicate_keys="error")`는 중복 멤버 이름에 `YamlDuplicateKeyError`를 던집니다.
   이름은 이스케이프 해독 후 비교하며 중첩 객체도 검사합니다. 기본값과 나머지 값은 last-wins를
