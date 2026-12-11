@@ -267,7 +267,9 @@ pub(crate) fn try_direct_load(
         return DirectOutcome::Bail; // reproduce Python-side failures via AST path
     }
     if let Some(key) = builder.duplicate_key {
-        return DirectOutcome::Fail(ParseError::DuplicateKey(key));
+        return DirectOutcome::Fail(ParseError::DuplicateKey(
+            crate::error::DuplicateKeyInfo::legacy(key),
+        ));
     }
     DirectOutcome::Done(root)
 }

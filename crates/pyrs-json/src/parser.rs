@@ -22,7 +22,7 @@ use alloc::{
 };
 use core::ops::ControlFlow;
 use pyrs_ast::ast::{CustomNode, NodeMap, ScalarStyle};
-use pyrs_ast::error::{DepthError, ParseError};
+use pyrs_ast::error::{DepthError, DuplicateKeyInfo, ParseError};
 use pyrs_event::{EventSink, LineTable, NoteOwner, StreamEvent, StreamEventType};
 use pyrs_schema::schema::needs_quotes;
 use pyrs_schema::types::{Schema, YamlType};
@@ -1253,7 +1253,7 @@ impl<'a> Parser<'a> {
                         .get_index(index)
                         .map(|(key, _)| decoded_key_name(key))
                         .unwrap_or_default();
-                    return Err(ParseError::DuplicateKey(key_name));
+                    return Err(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(key_name)));
                 }
                 if policy.keeps_first() {
                     let incoming = {
@@ -1291,7 +1291,9 @@ impl<'a> Parser<'a> {
                                 if let Some(key) =
                                     collapse_noted_map_with_policy(&mut pairs, policy)
                                 {
-                                    return Err(ParseError::DuplicateKey(key));
+                                    return Err(ParseError::DuplicateKey(
+                                        DuplicateKeyInfo::legacy(key),
+                                    ));
                                 }
                             } else {
                                 collapse_noted_map(&mut pairs);
@@ -1309,7 +1311,9 @@ impl<'a> Parser<'a> {
                             JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
                         ) {
                             if let Some(key) = collapse_noted_map_with_policy(&mut pairs, policy) {
-                                return Err(ParseError::DuplicateKey(key));
+                                return Err(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(
+                                    key,
+                                )));
                             }
                         } else {
                             collapse_noted_map(&mut pairs);

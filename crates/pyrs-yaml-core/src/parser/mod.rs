@@ -7,6 +7,7 @@ pub use crate::parser::stream::{
 };
 
 use crate::ast::{Comment, CustomNode, NodeMap, NodeMeta, ScalarStyle, Tag};
+use crate::error::DuplicateKeyInfo;
 use crate::parser::yaml::Schema;
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
@@ -1641,7 +1642,8 @@ impl<'a> AstReceiver<'a> {
                             }
                         }
                         if let Some(name) = error_name {
-                            self.duplicate_key_error = Some(ParseError::DuplicateKey(name));
+                            self.duplicate_key_error =
+                                Some(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(name)));
                         }
                     } else if self.duplicate_keys.keeps_first() {
                         fold_keeping_first(
@@ -1690,13 +1692,16 @@ impl<'a> AstReceiver<'a> {
                             Entry::Occupied(mut o) => {
                                 let key_str = shown_key(o.key());
                                 o.insert(node);
-                                self.duplicate_key_error = Some(ParseError::DuplicateKey(key_str));
+                                self.duplicate_key_error = Some(ParseError::DuplicateKey(
+                                    DuplicateKeyInfo::legacy(key_str),
+                                ));
                             }
                         };
                         if let Some(v) = value_dup
                             && self.duplicate_key_error.is_none()
                         {
-                            self.duplicate_key_error = Some(ParseError::DuplicateKey(v));
+                            self.duplicate_key_error =
+                                Some(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(v)));
                         }
                     }
                 }
@@ -2189,7 +2194,8 @@ impl<'a> AstReceiver<'a> {
                 && self.duplicate_key_error.is_none()
                 && let Some(key) = duplicate_tagged_key(&pairs)
             {
-                self.duplicate_key_error = Some(ParseError::DuplicateKey(key));
+                self.duplicate_key_error =
+                    Some(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(key)));
             }
             // A container key is what the probe needs to see: a scalars-only document
             // - both Ir fixtures among them - pays the `saw_container_key` test and
@@ -2203,7 +2209,8 @@ impl<'a> AstReceiver<'a> {
                 && self.duplicate_key_error.is_none()
                 && let Some(key) = duplicate_complex_key(&pairs, flow_style)
             {
-                self.duplicate_key_error = Some(ParseError::DuplicateKey(key));
+                self.duplicate_key_error =
+                    Some(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(key)));
             }
 
             let end = if !flow_style {

@@ -5,6 +5,8 @@
 //! With the `std` feature enabled they additionally impl `std::error::Error`.
 
 use alloc::string::String;
+use core::fmt;
+use core::ops::Deref;
 
 /// Recursion depth limit exceeded.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -23,6 +25,88 @@ pub enum NavigateError {
     /// The target node is not a mapping/sequence (cannot host children).
     #[error("create-needs-mapping")]
     NotContainer,
+}
+
+/// Full diagnostics for one refused duplicate mapping key.
+///
+/// The string semantics of this payload are deliberately identical to the old
+/// `String` carried by [`ParseError::DuplicateKey`]: [`Display`] and [`Deref`]
+/// expose only `key`, so error templates, `assert_eq!(key, "…")` comparisons and
+/// `#[error("duplicate key: {0}")]` output are byte-for-byte unchanged. The
+/// extra `path` / `line` / `col` fields are additive: readers fill them when
+/// they have the context, and leave them `None` otherwise.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicateKeyInfo {
+    /// The duplicated key's display text.
+    pub key: String,
+    /// JSONPath-style location of the duplicate, rooted at `$`
+    /// (for example `$.outer[2].name`); `None` when the route cannot provide one.
+    pub path: Option<String>,
+    /// 0-indexed line, same convention as [`ParseError::Syntax`].
+    pub line: Option<usize>,
+    /// 0-indexed column, same convention as [`ParseError::Syntax`].
+    pub col: Option<usize>,
+}
+
+impl DuplicateKeyInfo {
+    /// Construct the legacy-shaped payload: key only, no diagnostics.
+    ///
+    /// Non-user-facing routes (for example the serializer's self-read check)
+    /// keep their historical behaviour by using this constructor.
+    pub fn legacy(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            path: None,
+            line: None,
+            col: None,
+        }
+    }
+
+    /// Construct a payload carrying every diagnostic the route could recover.
+    pub fn at(
+        key: impl Into<String>,
+        path: Option<String>,
+        line: Option<usize>,
+        col: Option<usize>,
+    ) -> Self {
+        Self {
+            key: key.into(),
+            path,
+            line,
+            col,
+        }
+    }
+
+    /// Borrow just the key, matching the old `String` payload's API.
+    pub fn as_str(&self) -> &str {
+        &self.key
+    }
+}
+
+impl Deref for DuplicateKeyInfo {
+    type Target = str;
+
+    fn deref(&self) -> &Self::Target {
+        self.as_str()
+    }
+}
+
+impl fmt::Display for DuplicateKeyInfo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl PartialEq<str> for DuplicateKeyInfo {
+    fn eq(&self, other: &str) -> bool {
+        self.as_str() == other
+    }
+}
+
+impl PartialEq<&str> for DuplicateKeyInfo {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
 }
 
 /// Parse failures from any reader in the family, carrying source position where available.
@@ -44,7 +128,7 @@ pub enum ParseError {
     },
     /// Duplicate mapping key (when `allow_duplicate_keys` is false).
     #[error("duplicate key: {0}")]
-    DuplicateKey(String),
+    DuplicateKey(DuplicateKeyInfo),
     /// Recursion depth exceeded the configured maximum.
     #[error(transparent)]
     MaxDepthExceeded(DepthError),
@@ -147,6 +231,34 @@ pub enum EditError {
 mod tests {
     use super::*;
     use alloc::string::ToString;
+
+    #[test]
+    fn duplicate_key_info_keeps_the_legacy_string_contract() {
+        let info = DuplicateKeyInfo::at("key", Some(String::from("$.outer.k")), Some(3), Some(7));
+        // Historical call sites compare the payload directly to a string literal.
+        assert_eq!(info, "key");
+        assert_eq!(&info, "key");
+        assert_eq!(info.as_str(), "key");
+        assert_eq!(info.len(), 3, "Deref<Target = str> must be available");
+        // Display deliberately exposes only the key, so the thiserror template
+        // and every Python-facing message stay byte-for-byte unchanged.
+        assert_eq!(info.to_string(), "key");
+        let error = ParseError::DuplicateKey(info.clone());
+        assert_eq!(error.to_string(), "duplicate key: key");
+        assert_eq!(info.path.as_deref(), Some("$.outer.k"));
+        assert_eq!(info.line, Some(3));
+        assert_eq!(info.col, Some(7));
+
+        let legacy = DuplicateKeyInfo::legacy("plain");
+        assert_eq!(legacy, "plain");
+        assert_eq!(legacy.path, None);
+        assert_eq!(legacy.line, None);
+        assert_eq!(legacy.col, None);
+        assert_eq!(
+            ParseError::DuplicateKey(legacy).to_string(),
+            "duplicate key: plain"
+        );
+    }
 
     #[test]
     fn syntax_display_adds_no_format_label() {

@@ -19,7 +19,6 @@ use crate::py::stream_iterator::StreamIterator;
 use crate::py::tag_registry;
 use crate::py::type_registry;
 
-use crate::YamlDuplicateKeyError;
 use crate::YamlMaxDepthError;
 use crate::YamlParseError;
 use crate::YamlSerializeError;
@@ -736,9 +735,7 @@ pub(crate) fn from_jsonc(py: Python, json_str: &str) -> PyResult<String> {
 /// exhaustion to `YamlMaxDepthError`, which is not this family's contract.
 fn json_load_error(e: ParseError) -> PyErr {
     match e {
-        ParseError::DuplicateKey(key) => {
-            YamlDuplicateKeyError::new_err(format_i18n_error("duplicate-key", &[("key", &key)]))
-        }
+        ParseError::DuplicateKey(info) => crate::py::duplicate_key_error(&info),
         other => YamlParseError::new_err(format_i18n_error(
             "json-parse-error",
             &[("detail", &other.to_string())],
