@@ -115,6 +115,12 @@ MAX_DIFF_LINES = 120
 # describes; `EXPECTED_EXCEPTION_CLASSES` is the tripwire that makes a new or removed exception a review.
 EXPECTED_EXCEPTION_CLASSES = 10
 
+# `YamlDuplicateKeyError` is a `create_exception!` class, so the generator sees
+# neither its runtime attributes nor any declaration for them. The three
+# diagnostic attributes are attached only when the reader recovered them; the
+# count is the tripwire that makes a new or removed attribute a review.
+EXPECTED_EXCEPTION_ATTRIBUTE_BLOCKS = 1
+
 EXCEPTION_SUFFIXES = ("Error", "Exception")
 EXCEPTION_ALIASES = ("YamlTagSkip",)
 
@@ -401,6 +407,28 @@ def exception_block(text: str) -> tuple[str, int]:
     return "\n".join(lines) + "\n", len(entries)
 
 
+def exception_attribute_block(text: str) -> tuple[str, int]:
+    """Declare the diagnostic attributes carried by `YamlDuplicateKeyError`.
+
+    The binding attaches `path`, `line` and `col` to the exception instance on
+    the refusal path; they are not part of the generated class, so the declared
+    contract would otherwise say the runtime attributes do not exist. The
+    replacement count is checked against
+    `EXPECTED_EXCEPTION_ATTRIBUTE_BLOCKS`: a rename of the exception class or a
+    generator that starts emitting the block itself must be reviewed, not
+    silently accepted.
+
+    Args:
+        text: the stub text after the exception declarations are appended.
+
+    Returns:
+        The stub with the key-error body filled in, plus the replacement count.
+    """
+    old = "class YamlDuplicateKeyError(ValueError):\n    ...\n"
+    new = "class YamlDuplicateKeyError(ValueError):\n    path: str | None\n    line: int | None\n    col: int | None\n"
+    return text.replace(old, new), text.count(old)
+
+
 def literal_spelling(value: object) -> str:
     """Render a parameter default the way the generator writes one - a Python literal in double quotes.
 
@@ -656,6 +684,14 @@ def derived_text(generated: str) -> tuple[str, list[str]]:
             f"{EXPECTED_EXCEPTION_CLASSES}. These are read from the built extension because "
             "maturin 1.14.1 emits none of them; a count change means an exception was added "
             "or removed, and the public typing contract has to be re-checked either way."
+        )
+    text, attribute_blocks = exception_attribute_block(text)
+    if attribute_blocks != EXPECTED_EXCEPTION_ATTRIBUTE_BLOCKS:
+        problems.append(
+            f"duplicate-key exception attributes: filled {attribute_blocks} class(es), "
+            f"expected {EXPECTED_EXCEPTION_ATTRIBUTE_BLOCKS}. The generator cannot see the "
+            "attributes the binding attaches at runtime; a count change means the class was "
+            "renamed or the generator started declaring the block itself."
         )
     text, rust_sites = rewrite_rust_spellings(text)
     if rust_sites != EXPECTED_RUST_TYPE_SITES:

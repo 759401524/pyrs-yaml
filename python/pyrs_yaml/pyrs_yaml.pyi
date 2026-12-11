@@ -816,7 +816,9 @@ def validate_custom_types(obj: "Any") -> None:
 def __getattr__(name: str) -> Incomplete: ...
 
 class YamlDuplicateKeyError(ValueError):
-    ...
+    path: str | None
+    line: int | None
+    col: int | None
 
 class YamlEditError(ValueError):
     ...
