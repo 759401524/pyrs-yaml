@@ -34,6 +34,7 @@ extern crate alloc;
 extern crate std;
 
 mod documents;
+mod duplicate_diag;
 mod parser;
 mod writer;
 
