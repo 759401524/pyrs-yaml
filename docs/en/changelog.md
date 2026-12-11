@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Changed
 
+- **Duplicate-key refusals now carry a path and source position** — `ParseError::DuplicateKey`
+  holds a `DuplicateKeyInfo` payload; the tuple variant, `Display` and every localized message stay
+  byte-identical, so `str(exc)` and existing key comparisons do not change. Refusals attach
+  `exc.path`, `exc.line` and `exc.col` to `YamlDuplicateKeyError`; paths are JSONPath-style
+  (`$.outer[0].k`) and positions are 0-indexed. JSON comment-fold refusals point at the object's
+  closing brace and YAML tagged/complex keys at the container start — paths stay exact in both.
+  Default, `as_is`, `last_wins` and `first_wins` keep their per-key cost.
+
 - **A new `load_json5_medium` instruction-count gate prices the `json5_fast` AST-free route** —
   PR #843 added that route to `load_json5`, so a fallback to the two-pass AST reader or per-key
   cost growth is caught. A composite guard refuses to price the wrong route: `json5_fast` must

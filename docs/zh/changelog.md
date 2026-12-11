@@ -20,6 +20,12 @@ status: new
 
 #### 变更
 
+- **重复键拒绝现在携带键路径和源码位置** — `ParseError::DuplicateKey` 的载荷改为
+  `DuplicateKeyInfo`；元组变体、`Display` 和四语消息保持逐字节不变，`str(exc)` 与既有的键名比较不
+  变。拒绝时 `YamlDuplicateKeyError` 实例带 `exc.path`、`exc.line`、`exc.col`；路径为 JSONPath 风格
+  （`$.outer[0].k`），行列从 0 开始。JSON 注释折叠拒绝指向对象闭合处，YAML 带标签/复合键指向容器起
+  点，两条路径都保持精确。默认、`as_is`、`last_wins` 与 `first_wins` 的每键开销不变。
+
 - **新增 `load_json5_medium` 指令数门禁，锁定 #843 加入 `load_json5` 的
   `json5_fast` AST-free 路线** —— 回退到二遍 AST 结算或每键成本膨胀都会推动该地板；
   复合路线守卫要求 `json5_fast` 接受文档且 `json_fast` 必须 bail，拒绝按错误路线定价。

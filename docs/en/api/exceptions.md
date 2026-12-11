@@ -261,9 +261,21 @@ Raised when a duplicate mapping key is detected in the input.
 ```python
 class YamlDuplicateKeyError(ValueError):
     """Duplicate mapping key error (inherits from ValueError)."""
+
+    path: str | None
+    line: int | None
+    col: int | None
 ```
 
 **Inherits from:** `ValueError`
+
+The instance also carries `path`, `line` and `col` when the reader recovered them (`None` otherwise).
+`path` is JSONPath-style and rooted at `$`, for example `$.outer[0].k`; `line` and `col` are 0-indexed.
+`str(e)` remains the localized `duplicate key: key` message.
+
+Two routes report a boundary rather than the key: JSON comment-split keys point at the enclosing
+object's closing brace, and YAML tagged or complex keys at the container's start. The path stays
+exact in both; a position is not guaranteed to land on the key itself.
 
 **Example:**
 

@@ -216,9 +216,19 @@ node.set_value(99)  # RuntimeWarning + YamlDocumentError
 ```python
 class YamlDuplicateKeyError(ValueError):
     """重复映射键错误（继承自 ValueError）。"""
+
+    path: str | None
+    line: int | None
+    col: int | None
 ```
 
 **继承自:** `ValueError`
+
+读取器能恢复时，实例还带 `path`、`line`、`col` 属性（否则为 `None`）。`path` 是 JSONPath 风格、
+以 `$` 为根，例如 `$.outer[0].k`；行列从 0 开始。`str(e)` 仍是本地化的 `duplicate key: key` 消息。
+
+两处边界口径：JSON 注释分隔的键指向对象闭合处，YAML 带标签或复合键指向容器起点。两者的路径都保持精确，
+但位置不一定落在键字符上。
 
 **示例:**
 

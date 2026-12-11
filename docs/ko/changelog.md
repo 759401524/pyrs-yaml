@@ -18,6 +18,14 @@ status: new
 
 #### 변경
 
+- **중복 키 거부에 키 경로와 소스 위치가 포함됩니다** — `ParseError::DuplicateKey`의 페이로드가
+  `DuplicateKeyInfo`로 바뀌었지만 튜플 variant, `Display`, 네 언어 메시지는 바이트 단위로
+  동일합니다. 따라서 `str(exc)`와 기존 키 비교는 변하지 않습니다. 거부 시 `YamlDuplicateKeyError`에
+  `exc.path`, `exc.line`, `exc.col`이 붙습니다. 경로는 JSONPath 형식(`$.outer[0].k`)이고 행과 열은
+  0부터 시작합니다. JSON 주석 접기는 객체의 닫는 중괄호를, YAML 태그/복합 키는 컨테이너 시작을
+  가리키며 경로는 정확합니다. 기본, `as_is`, `last_wins`, `first_wins`의 키당 비용은 변하지
+  않습니다.
+
 - **`load_json5_medium` 명령 수 게이트를 추가해 #843이 `load_json5`에 넣은 `json5_fast`
   AST 없는 경로를 고정** — 2단 AST 폴백이나 키당 비용 증가가 바닥을 움직입니다. 복합 가드는
   `json5_fast`가 문서를 받고 `json_fast`가 철회해야 통과하므로 잘못된 경로의 측정을 거부합니다.
