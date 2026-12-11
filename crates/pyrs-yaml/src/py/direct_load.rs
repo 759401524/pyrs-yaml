@@ -31,12 +31,89 @@
 //! under the GIL throughout: Python-object construction is the dominant
 //! cost, so no `py.detach` here (AGENTS.md).
 
-use granit_parser::Event;
+use crate::error::DuplicateKeyInfo;
+use granit_parser::{Event, Span};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyList};
 use pyrs_yaml_core::parser::DuplicateKeys;
 use pyrs_yaml_core::parser::yaml::{DirectEvent, Schema, YamlType, replicable_events};
 use pyrs_yaml_core::parser::{DepthError, ParseError};
+
+/// One open container while rebuilding the path of a refused key.
+enum DirectFrame {
+    Mapping { key: Option<String> },
+    Sequence { index: usize },
+}
+
+/// Rebuild the JSONPath-style path of a duplicate from the events read so far.
+///
+/// This runs only after the refusal, so the hot `scanned` decision below stays
+/// untouched. `DirectEvent.span` already carries the key's line and column.
+fn diagnose(
+    events: &[DirectEvent<'_>],
+    key_pos: usize,
+    key_text: &str,
+    span: Span,
+) -> DuplicateKeyInfo {
+    let mut stack: Vec<DirectFrame> = Vec::new();
+    for event in events.iter().take(key_pos) {
+        match &event.event {
+            Event::MappingStart(..) => stack.push(DirectFrame::Mapping { key: None }),
+            Event::MappingEnd => {
+                stack.pop();
+            }
+            Event::SequenceStart(..) => stack.push(DirectFrame::Sequence { index: 0 }),
+            Event::SequenceEnd => {
+                stack.pop();
+            }
+            Event::Scalar(text, ..) => match stack.last_mut() {
+                Some(DirectFrame::Mapping { key }) => {
+                    if key.is_none() {
+                        *key = Some(text.to_string());
+                    }
+                }
+                Some(DirectFrame::Sequence { index }) => *index += 1,
+                None => {}
+            },
+            Event::Alias(..) => {
+                if let Some(DirectFrame::Sequence { index }) = stack.last_mut() {
+                    *index += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut path = String::from("$");
+    let last = stack.len().saturating_sub(1);
+    for (index, frame) in stack.iter().enumerate() {
+        if index == last {
+            continue;
+        }
+        match frame {
+            DirectFrame::Mapping { key } => {
+                if let Some(key) = key {
+                    path.push('.');
+                    path.push_str(key);
+                }
+            }
+            DirectFrame::Sequence { index } => {
+                path.push('[');
+                path.push_str(&index.to_string());
+                path.push(']');
+            }
+        }
+    }
+    path.push('.');
+    path.push_str(key_text);
+
+    DuplicateKeyInfo::at(
+        key_text.to_string(),
+        Some(path),
+        Some(span.start.line().saturating_sub(1)),
+        Some(span.start.col()),
+    )
+}
 
 /// Phase 2: recursive descent over the collected events.
 struct Builder<'py, 'a> {
@@ -44,7 +121,7 @@ struct Builder<'py, 'a> {
     schema: &'py Schema,
     pos: usize,
     events: &'a [DirectEvent<'a>],
-    duplicate_key: Option<String>,
+    duplicate_key: Option<DuplicateKeyInfo>,
     error: Option<PyErr>,
     max_depth_hit: bool,
     duplicate_keys: DuplicateKeys,
@@ -149,6 +226,7 @@ impl<'py, 'a> Builder<'py, 'a> {
     fn build_map(&mut self, depth: usize) -> Option<Py<PyAny>> {
         let dict = PyDict::new(self.py);
         loop {
+            let key_pos = self.pos;
             match self.events.get(self.pos).map(|e| &e.event) {
                 Some(Event::MappingEnd) => {
                     self.pos += 1;
@@ -172,7 +250,8 @@ impl<'py, 'a> Builder<'py, 'a> {
                         || (self.duplicate_keys.refuses() && !self.is_null_key_text(key_text));
                     let present = scanned && dict.contains(&key_object).unwrap_or(false);
                     if present && self.duplicate_keys.refuses() && self.duplicate_key.is_none() {
-                        self.duplicate_key = Some(key_text.to_string());
+                        let span = self.events[key_pos].span;
+                        self.duplicate_key = Some(diagnose(self.events, key_pos, key_text, span));
                     }
                     // Last-wins at the original position = IndexMap::insert. An
                     // unhashable conversion bails to the AST pipeline, which keeps
@@ -266,10 +345,8 @@ pub(crate) fn try_direct_load(
         let _ = e;
         return DirectOutcome::Bail; // reproduce Python-side failures via AST path
     }
-    if let Some(key) = builder.duplicate_key {
-        return DirectOutcome::Fail(ParseError::DuplicateKey(
-            crate::error::DuplicateKeyInfo::legacy(key),
-        ));
+    if let Some(info) = builder.duplicate_key {
+        return DirectOutcome::Fail(ParseError::DuplicateKey(info));
     }
     DirectOutcome::Done(root)
 }

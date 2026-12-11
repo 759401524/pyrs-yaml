@@ -1502,6 +1502,86 @@ impl<'a> AstReceiver<'a> {
         }
     }
 
+    /// 0-indexed `(line, char column)` of a byte offset, computed with the
+    /// same convention granit uses for `ParseError::Syntax`. Only called when
+    /// a duplicate has already been refused, so the line table is built once
+    /// per refusal rather than once per document.
+    #[inline(never)]
+    fn byte_position(&self, byte_offset: usize) -> (usize, usize) {
+        let offsets = compute_line_offsets(self.yaml_text);
+        let mut cut = byte_offset.min(self.yaml_text.len());
+        while cut > 0 && !self.yaml_text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        let line = match offsets.binary_search(&cut) {
+            Ok(line) => line,
+            Err(next) => next.saturating_sub(1),
+        };
+        let line_start = offsets[line];
+        (line, self.yaml_text[line_start..cut].chars().count())
+    }
+
+    /// Build the full diagnostic payload for a refused duplicate key.
+    ///
+    /// The last frame of `stack` is the mapping that holds the duplicate; its
+    /// own pending key is replaced by `name` rather than appended twice. When
+    /// the key node has no source range (tagged / complex keys settled at
+    /// mapping end), the container's start byte is the documented fallback.
+    #[inline(never)]
+    fn duplicate_info(&self, name: String, key: Option<&CustomNode>) -> DuplicateKeyInfo {
+        let start = key.and_then(|node| node.source_range().map(|range| range.start));
+        self.duplicate_info_at(name, start)
+    }
+
+    #[inline(never)]
+    fn duplicate_info_at(&self, name: String, key_start: Option<usize>) -> DuplicateKeyInfo {
+        let mut path = String::from("$");
+        let last = self.stack.len().saturating_sub(1);
+        for (index, frame) in self.stack.iter().enumerate() {
+            if index == last {
+                continue;
+            }
+            match frame {
+                ParseState::Mapping { current_key, .. } => {
+                    if let Some(key) = current_key.as_ref() {
+                        path.push('.');
+                        path.push_str(&shown_key(key));
+                    }
+                }
+                ParseState::Sequence { items, .. } => {
+                    path.push('[');
+                    path.push_str(&items.len().to_string());
+                    path.push(']');
+                }
+            }
+        }
+        path.push('.');
+        path.push_str(&name);
+
+        let start = key_start.or_else(|| {
+            self.stack.last().map(|frame| match frame {
+                ParseState::Mapping { start_byte, .. }
+                | ParseState::Sequence { start_byte, .. } => *start_byte,
+            })
+        });
+        let (line, col) = match start {
+            Some(byte) => self.byte_position(byte),
+            None => (0, 0),
+        };
+        DuplicateKeyInfo::at(name, Some(path), Some(line), Some(col))
+    }
+
+    /// `Entry::Occupied` hands us the surviving key; the incoming key has
+    /// already been consumed. Locate its next source spelling so the reported
+    /// position names the repeat rather than the original.
+    #[inline(never)]
+    fn repeat_position(&self, name: &str, first_start: usize) -> Option<usize> {
+        let tail = self.yaml_text.get(first_start..)?;
+        let mut hits = tail.match_indices(name);
+        hits.next()?;
+        hits.next().map(|(offset, _)| first_start + offset)
+    }
+
     /// Convert a saphyr span (char-indexed markers) to a byte range
     fn span_to_byte_range(&self, span: &Span) -> Range<usize> {
         match &self.char_offsets {
@@ -1512,6 +1592,10 @@ impl<'a> AstReceiver<'a> {
 
     /// Push a node to the current context
     fn push_node(&mut self, node: CustomNode) {
+        // Filled only on a refusal: the key node is consumed by the insert
+        // before the diagnostic can be built, so keep its start byte here.
+        let mut duplicate_start: Option<usize> = None;
+        let mut duplicate_is_second_spelling = false;
         match self.stack.last_mut() {
             Some(ParseState::Mapping {
                 current_key,
@@ -1631,6 +1715,7 @@ impl<'a> AstReceiver<'a> {
                                 // about it as well, and the fold still happens so the tree stays
                                 // well-formed for whoever catches the error. Read before the insert,
                                 // which consumes the key.
+                                duplicate_start = key.source_range().map(|range| range.start);
                                 Some(shown_key(&key))
                             } else {
                                 None
@@ -1684,6 +1769,11 @@ impl<'a> AstReceiver<'a> {
                             }
                             _ => None,
                         };
+                        let value_dup_start = if value_dup.is_some() {
+                            key.source_range().map(|range| range.start)
+                        } else {
+                            None
+                        };
                         use indexmap::map::Entry;
                         match pairs.entry(key) {
                             Entry::Vacant(v) => {
@@ -1691,6 +1781,8 @@ impl<'a> AstReceiver<'a> {
                             }
                             Entry::Occupied(mut o) => {
                                 let key_str = shown_key(o.key());
+                                duplicate_start = o.key().source_range().map(|range| range.start);
+                                duplicate_is_second_spelling = true;
                                 o.insert(node);
                                 self.duplicate_key_error = Some(ParseError::DuplicateKey(
                                     DuplicateKeyInfo::legacy(key_str),
@@ -1700,6 +1792,7 @@ impl<'a> AstReceiver<'a> {
                         if let Some(v) = value_dup
                             && self.duplicate_key_error.is_none()
                         {
+                            duplicate_start = value_dup_start;
                             self.duplicate_key_error =
                                 Some(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(v)));
                         }
@@ -1712,6 +1805,18 @@ impl<'a> AstReceiver<'a> {
             None => {
                 self.result = Some(node);
             }
+        }
+        // The stack borrow has ended, so the diagnostic can now read it.
+        if let Some(start) = duplicate_start
+            && let Some(ParseError::DuplicateKey(info)) = self.duplicate_key_error.take()
+        {
+            let start = if duplicate_is_second_spelling {
+                self.repeat_position(info.as_str(), start).unwrap_or(start)
+            } else {
+                start
+            };
+            let rich = self.duplicate_info_at(info.as_str().to_string(), Some(start));
+            self.duplicate_key_error = Some(ParseError::DuplicateKey(rich));
         }
     }
 
@@ -2175,6 +2280,36 @@ impl<'a> AstReceiver<'a> {
     /// Handle `MappingEnd`: finalize the mapping node and push it. Extracted
     /// from `on_event`.
     fn on_mapping_end(&mut self, span: Span) {
+        // Both probes settle over the finished pair list, i.e. after the last
+        // value has been pushed. Snapshot their diagnostics before `pop()`
+        // removes the container whose start position they need.
+        let tagged_info = if self.saw_tag
+            && self.duplicate_keys.refuses()
+            && self.duplicate_key_error.is_none()
+        {
+            let found = match self.stack.last() {
+                Some(ParseState::Mapping { pairs, .. }) => duplicate_tagged_key(pairs),
+                _ => None,
+            };
+            found.map(|key| self.duplicate_info(key, None))
+        } else {
+            None
+        };
+        let complex_info = if tagged_info.is_none()
+            && self.saw_container_key
+            && self.duplicate_keys.refuses()
+            && self.duplicate_key_error.is_none()
+        {
+            let found = match self.stack.last() {
+                Some(ParseState::Mapping {
+                    pairs, flow_style, ..
+                }) if pairs.len() >= 2 => duplicate_complex_key(pairs, *flow_style),
+                _ => None,
+            };
+            found.map(|key| self.duplicate_info(key, None))
+        } else {
+            None
+        };
         if let Some(ParseState::Mapping {
             pairs,
             anchor_id,
@@ -2189,13 +2324,8 @@ impl<'a> AstReceiver<'a> {
             // A tagged key's identity - tag plus value - is settled over the
             // finished pair list rather than per key: see `duplicate_tagged_key`.
             // A document with no tag pays the `saw_tag` test and nothing else.
-            if self.saw_tag
-                && self.duplicate_keys.refuses()
-                && self.duplicate_key_error.is_none()
-                && let Some(key) = duplicate_tagged_key(&pairs)
-            {
-                self.duplicate_key_error =
-                    Some(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(key)));
+            if let Some(info) = tagged_info {
+                self.duplicate_key_error = Some(ParseError::DuplicateKey(info));
             }
             // A container key is what the probe needs to see: a scalars-only document
             // - both Ir fixtures among them - pays the `saw_container_key` test and
@@ -2203,14 +2333,8 @@ impl<'a> AstReceiver<'a> {
             // Two keys at least are needed for any pair of them to collapse (see
             // `duplicate_complex_key`); the length test keeps a one-pair mapping -
             // the common leaf - from entering the loop at all.
-            if self.saw_container_key
-                && pairs.len() >= 2
-                && self.duplicate_keys.refuses()
-                && self.duplicate_key_error.is_none()
-                && let Some(key) = duplicate_complex_key(&pairs, flow_style)
-            {
-                self.duplicate_key_error =
-                    Some(ParseError::DuplicateKey(DuplicateKeyInfo::legacy(key)));
+            if let Some(info) = complex_info {
+                self.duplicate_key_error = Some(ParseError::DuplicateKey(info));
             }
 
             let end = if !flow_style {
@@ -2426,6 +2550,42 @@ impl<'a> AstReceiver<'a> {
 mod tests {
     use super::*;
     use crate::parser::yaml::YamlSchema;
+
+    #[test]
+    fn duplicate_key_diagnostics_carry_path_and_position() {
+        let parse_error = |src: &str| {
+            parse_with_options(src, true, YamlSchema::Core, 1000, DuplicateKeys::Error)
+                .expect_err("duplicate must be refused under the error policy")
+        };
+
+        let err = parse_error("outer:\n  k: 1\n  k: 2\n");
+        let ParseError::DuplicateKey(info) = err else {
+            panic!("expected DuplicateKey, got {err:?}");
+        };
+        assert_eq!(info.as_str(), "k");
+        assert_eq!(info.path.as_deref(), Some("$.outer.k"));
+        assert_eq!(info.line, Some(2));
+        assert_eq!(info.col, Some(2));
+
+        let err = parse_error("items:\n  - k: 1\n    k: 2\n");
+        let ParseError::DuplicateKey(info) = err else {
+            panic!("expected DuplicateKey, got {err:?}");
+        };
+        assert_eq!(info.path.as_deref(), Some("$.items[0].k"));
+        assert_eq!(info.line, Some(2));
+        assert_eq!(info.col, Some(4));
+
+        // Tagged keys are settled at mapping end after the container frame is
+        // gone: the path is still exact, the position falls back to the
+        // container's start.
+        let err = parse_error("outer:\n  !a k: 1\n  !a 'k': 2\n");
+        let ParseError::DuplicateKey(info) = err else {
+            panic!("expected DuplicateKey, got {err:?}");
+        };
+        assert_eq!(info.path.as_deref(), Some("$.outer.!a k"));
+        assert!(info.line.is_some());
+        assert!(info.col.is_some());
+    }
 
     #[test]
     fn a_declared_version_is_reported_as_declared() {
