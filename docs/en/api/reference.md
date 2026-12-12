@@ -32,6 +32,13 @@ parse(yaml: str | bytes, resolve_merges: bool = True, schema: str | dict = "core
 - `max_depth` — Maximum nesting depth (default: `1000`)
 - `allow_duplicate_keys` — Whether to allow duplicate mapping keys (default: `None`, which reads as `"as_is"`)
 - `duplicate_keys` — What the reader does when one mapping holds two keys that YAML counts as one (default: `"as_is"`). `"as_is"` answers each identity class as it always has: a scalar collision and a plain/quoted collision are refused, a second null or merge key folds onto the first slot, and a tag tells two keys apart under every value. `"error"` refuses the classes the default exempts too; `"last_wins"` folds silently to the later pair, which is what `allow_duplicate_keys=True` means; `"first_wins"` keeps the earlier pair's value and carries the folded pair's notes and anchor definitions onto the key that survives. Passing both this and `allow_duplicate_keys` is refused, not settled by precedence.
+
+When `"error"` refuses a key, the raised `YamlDuplicateKeyError` carries `path`, `line` and `col`
+as well: `path` is a JSONPath-style string rooted at `$` (`$.outer[0].k`), and the position is
+0-indexed. `str(exc)` stays the localized message with only the key name. JSON comment-split keys
+point at the object's closing brace and YAML tagged or complex keys at the container start; paths
+are exact in both cases.
+
 - `honor_version_directive` — Version negotiation for an explicit `%YAML` directive (default: `False`). With `True`, a document declaring `%YAML 1.1` is resolved under the YAML 1.1 profile and re-emits the directive; an explicit `schema` still wins.
 
 **Returns:** A `YamlDocument` containing the parsed YAML

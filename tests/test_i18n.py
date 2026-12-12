@@ -79,6 +79,21 @@ class TestErrorMessages:
         assert msg_zh == "重复的键：key"  # noqa: RUF001
         assert msg_en != msg_zh
 
+    def test_duplicate_key_error_carries_diagnostics_without_rewriting_message(self):
+        pyrs_yaml.set_language("en")
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_en:
+            pyrs_yaml.parse("outer:\n  key: 1\n  key: 2\n")
+        assert str(exc_en.value) == "duplicate key: key"
+        assert exc_en.value.path == "$.outer.key"
+        assert (exc_en.value.line, exc_en.value.col) == (2, 2)
+
+        pyrs_yaml.set_language("zh-CN")
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_zh:
+            pyrs_yaml.parse("outer:\n  key: 1\n  key: 2\n")
+        assert str(exc_zh.value) == "重复的键：key"  # noqa: RUF001
+        assert exc_zh.value.path == exc_en.value.path
+        assert (exc_zh.value.line, exc_zh.value.col) == (2, 2)
+
     def test_duplicate_key_error_ja(self):
         pyrs_yaml.set_language("ja-JP")
         with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_info:

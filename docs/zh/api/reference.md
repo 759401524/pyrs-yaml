@@ -30,6 +30,11 @@ parse(yaml: str | bytes, resolve_merges: bool = True, schema: str | dict = "core
 - `max_depth` — 最大嵌套深度（默认：`1000`）
 - `allow_duplicate_keys` — 是否允许重复映射键（默认：`None`，等同 `"as_is"`）
 - `duplicate_keys` — 一个映射里出现两个被 YAML 算作同一个的键时，读取怎么做（默认：`"as_is"`）。`"as_is"` 按身份类别给出它一直给出的答案：标量键冲突、普通写法与引号写法的冲突都被拒绝；第二个空键或合并键折叠进第一个槽位；带 tag 的两个键在任何取值下都算两个键。`"error"` 连默认被豁免的类别也拒绝；`"last_wins"` 静默折叠到后一对，这就是 `allow_duplicate_keys=True` 的意思；`"first_wins"` 保留前一对的值，并把被折叠那对的注释与锚点定义交给留下来的那个键。同时传入本项和 `allow_duplicate_keys` 会被拒绝，而不是按优先级决出。
+
+`"error"` 拒绝某个键时，抛出的 `YamlDuplicateKeyError` 还带 `path`、`line`、`col`：`path` 是以 `$` 为根的
+JSONPath 风格字符串（`$.outer[0].k`），行列从 0 开始。`str(exc)` 仍只含键名的本地化消息。JSON 注释分隔的键
+指向对象闭合处，YAML 带标签或复合键指向容器起点；两种路径都保持精确。
+
 - `honor_version_directive` — 对显式 `%YAML` 指令做版本协商（默认：`False`）。取 `True` 时，声明 `%YAML 1.1` 的文档按 YAML 1.1 档位解析并重新发射该指令；显式 `schema` 仍然优先。
 
 **返回值:** 包含解析后 YAML 的 `YamlDocument`

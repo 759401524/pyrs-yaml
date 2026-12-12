@@ -206,3 +206,52 @@ class TestThePoliciesAreOneAnotherReversed:
             emitted = kept.to_yaml()
             assert pyrs_yaml.parse(emitted, duplicate_keys=policy).to_dict() == kept.to_dict(), policy
             assert pyrs_yaml.safe_load(emitted, duplicate_keys=policy) == kept.to_dict(), policy
+
+
+class TestDuplicateKeyDiagnostics:
+    """The refusal carries a JSONPath-style path plus 0-indexed line and column."""
+
+    @pytest.mark.parametrize(
+        "loader",
+        [pyrs_yaml.parse, pyrs_yaml.safe_load],
+        ids=["ast", "direct"],
+    )
+    def test_nested_duplicate_has_path_and_position(self, loader):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_info:
+            loader("outer:\n  k: 1\n  k: 2\n")
+        exc = exc_info.value
+        assert str(exc) == "duplicate key: k"
+        assert exc.path == "$.outer.k"
+        assert exc.line == 2
+        assert exc.col == 2
+        assert type(exc) is pyrs_yaml.YamlDuplicateKeyError
+
+    def test_sequence_index_is_part_of_the_path(self):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_info:
+            pyrs_yaml.parse("items:\n  - k: 1\n    k: 2\n")
+        exc = exc_info.value
+        assert exc.path == "$.items[0].k"
+        assert exc.line == 2
+        assert exc.col == 4
+
+    @pytest.mark.parametrize(
+        ("loader", "doc", "path"),
+        [
+            (
+                pyrs_yaml.load_json,
+                '{"items":[1,2,{"k":1,"k":2}]}',
+                "$.items[2].k",
+            ),
+            (
+                pyrs_yaml.load_json5,
+                '[ {"a":1}, {"k":1,"k":2} ]',
+                "$[1].k",
+            ),
+        ],
+        ids=["json", "json5"],
+    )
+    def test_non_zero_sequence_index_is_part_of_the_path(self, loader, doc, path):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_info:
+            loader(doc, duplicate_keys="error")
+        exc = exc_info.value
+        assert exc.path == path

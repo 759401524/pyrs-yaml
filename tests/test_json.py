@@ -967,3 +967,48 @@ class TestJsonFamilyDuplicateKeys:
         ]
         assert json5_body.count("json_fast::try_load") == 1
         assert json5_body.count("json5_fast::try_load") == 1
+
+
+class TestDuplicateKeyDiagnostics:
+    """Every JSON dialect reports the same structured refusal on the error policy."""
+
+    @pytest.mark.parametrize(
+        ("loader", "doc", "path", "col"),
+        [
+            (
+                pyrs_yaml.load_json,
+                '{"outer":{"k":1,"k":2}}',
+                "$.outer.k",
+                16,
+            ),
+            (
+                pyrs_yaml.load_jsonc,
+                '{"outer":{"k":1,"k":2}}',
+                "$.outer.k",
+                16,
+            ),
+            (
+                pyrs_yaml.load_json5,
+                "{\"outer\":{k:1,'k':2}}",
+                "$.outer.k",
+                14,
+            ),
+        ],
+        ids=["json", "jsonc", "json5"],
+    )
+    def test_nested_duplicate_has_path_and_position(self, loader, doc, path, col):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_info:
+            loader(doc, duplicate_keys="error")
+        exc = exc_info.value
+        assert str(exc) == "duplicate key: k"
+        assert exc.path == path
+        assert exc.line == 0
+        assert exc.col == col
+        assert type(exc) is pyrs_yaml.YamlDuplicateKeyError
+
+    def test_comment_fold_keeps_path_and_uses_object_end_position(self):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_info:
+            pyrs_yaml.load_jsonc('{"outer":{"a":1, /*c*/ "a":2}}', duplicate_keys="error")
+        exc = exc_info.value
+        assert exc.path == "$.outer.a"
+        assert (exc.line, exc.col) == (0, 28)

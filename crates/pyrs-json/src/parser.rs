@@ -22,7 +22,7 @@ use alloc::{
 };
 use core::ops::ControlFlow;
 use pyrs_ast::ast::{CustomNode, NodeMap, ScalarStyle};
-use pyrs_ast::error::{DepthError, ParseError};
+use pyrs_ast::error::{DepthError, DuplicateKeyInfo, ParseError};
 use pyrs_event::{EventSink, LineTable, NoteOwner, StreamEvent, StreamEventType};
 use pyrs_schema::schema::needs_quotes;
 use pyrs_schema::types::{Schema, YamlType};
@@ -742,6 +742,32 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Recover the path and key position for a refusal the caller already
+    /// decided to return. The scan runs only here: the accepted route keeps
+    /// the historic per-key shape with no path bookkeeping at all.
+    fn duplicate_info(&self, key_name: String) -> DuplicateKeyInfo {
+        crate::duplicate_diag::diagnose(
+            self.text,
+            self.pos,
+            self.allow_comments,
+            self.allow_single_quoted,
+            self.allow_unquoted_keys,
+            &key_name,
+        )
+        .unwrap_or_else(|| DuplicateKeyInfo::legacy(key_name))
+    }
+
+    /// The comment-fold route has no key source range in the AST, so its
+    /// diagnostic deliberately points at the enclosing object's closing
+    /// brace while the path stays precise.
+    fn duplicate_info_at_brace(&self, key_name: String) -> DuplicateKeyInfo {
+        let mut info = self.duplicate_info(key_name);
+        let (line, col) = crate::duplicate_diag::position(self.text, self.pos.saturating_sub(1));
+        info.line = Some(line);
+        info.col = Some(col);
+        info
+    }
+
     /// Whether the byte at `self.pos` is separation this dialect can consume.
     ///
     /// One copy of the question, asked twice: `ws` guards on it and `ws_extended` answers it
@@ -1253,7 +1279,7 @@ impl<'a> Parser<'a> {
                         .get_index(index)
                         .map(|(key, _)| decoded_key_name(key))
                         .unwrap_or_default();
-                    return Err(ParseError::DuplicateKey(key_name));
+                    return Err(ParseError::DuplicateKey(self.duplicate_info(key_name)));
                 }
                 if policy.keeps_first() {
                     let incoming = {
@@ -1291,7 +1317,9 @@ impl<'a> Parser<'a> {
                                 if let Some(key) =
                                     collapse_noted_map_with_policy(&mut pairs, policy)
                                 {
-                                    return Err(ParseError::DuplicateKey(key));
+                                    return Err(ParseError::DuplicateKey(
+                                        self.duplicate_info_at_brace(key),
+                                    ));
                                 }
                             } else {
                                 collapse_noted_map(&mut pairs);
@@ -1309,7 +1337,9 @@ impl<'a> Parser<'a> {
                             JsonDuplicateKeys::Error | JsonDuplicateKeys::FirstWins
                         ) {
                             if let Some(key) = collapse_noted_map_with_policy(&mut pairs, policy) {
-                                return Err(ParseError::DuplicateKey(key));
+                                return Err(ParseError::DuplicateKey(
+                                    self.duplicate_info_at_brace(key),
+                                ));
                             }
                         } else {
                             collapse_noted_map(&mut pairs);
@@ -5091,6 +5121,44 @@ mod tests {
             flat_pairs(&from_json("{\"key\":1,\"key\":2}").unwrap()),
             vec![("key".to_string(), "2".to_string())]
         );
+    }
+
+    #[test]
+    fn duplicate_key_diagnostics_carry_path_and_position() {
+        let opts = with_policy(JsonParseOptions::STRICT, JsonDuplicateKeys::Error);
+        let doc = "{\n  \"outer\": [\n    {\"k\": 1, \"k\": 2}\n  ]\n}";
+        match from_json_with_options(doc, opts) {
+            Err(ParseError::DuplicateKey(info)) => {
+                assert_eq!(info.as_str(), "k");
+                assert_eq!(info.path.as_deref(), Some("$.outer[0].k"));
+                assert_eq!(info.line, Some(2), "{info:?}");
+                assert_eq!(info.col, Some(13), "{info:?}");
+            }
+            other => panic!("expected a duplicated k with diagnostics, got {other:?}"),
+        }
+
+        let json5 = with_policy(JsonParseOptions::JSON5, JsonDuplicateKeys::Error);
+        match from_json_with_options("{key:1,'\\x6bey':2}", json5) {
+            Err(ParseError::DuplicateKey(info)) => {
+                assert_eq!(info.as_str(), "key");
+                assert_eq!(info.path.as_deref(), Some("$.key"));
+                assert_eq!(info.line, Some(0));
+                assert!(info.col.is_some());
+            }
+            other => panic!("expected a decoded duplicate, got {other:?}"),
+        }
+
+        // The comment-fold route points at the object's closing brace.
+        let jsonc = with_policy(JsonParseOptions::JSONC, JsonDuplicateKeys::Error);
+        match from_json_with_options("{\"outer\":{\"a\":1, /*c*/ \"a\":2}}", jsonc) {
+            Err(ParseError::DuplicateKey(info)) => {
+                assert_eq!(info.as_str(), "a");
+                assert_eq!(info.path.as_deref(), Some("$.outer.a"));
+                assert_eq!(info.line, Some(0));
+                assert_eq!(info.col, Some(28), "{info:?}");
+            }
+            other => panic!("expected a noted duplicate, got {other:?}"),
+        }
     }
 
     #[test]

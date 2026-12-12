@@ -30,6 +30,12 @@ parse(yaml: str | bytes, resolve_merges: bool = True, schema: str | dict = "core
 - `max_depth` — 최대 중첩 깊이 (기본값: `1000`)
 - `allow_duplicate_keys` — 중복 매핑 키를 허용할지 여부 (기본값: `None`, `"as_is"`와 동일)
 - `duplicate_keys` — 하나의 매핑에 YAML 이 같은 키로 세는 키가 둘 있을 때 읽는 쪽이 어떻게 행동하는지 (기본값: `"as_is"`). `"as_is"` 는 신원 등급마다 그동안과 같은 답을 준다: 스칼라 충돌과 일반/인용 표기의 충돌은 거부되고, 두 번째 null 키와 병합 키는 첫 자리에 접히며, 태그는 모든 값에서 두 키를 갈라 놓는다. `"error"` 는 기본이 면제하는 등급도 거부한다. `"last_wins"`는 나중 쌍에 조용히 접는데, 이것이 `allow_duplicate_keys=True` 의 뜻이다. `"first_wins"` 는 앞선 쌍의 값을 지키고, 접히는 쪽의 주석과 앵커 정의는 남는 열쇠로 옮긴다. 이 항목과 `allow_duplicate_keys` 를 함께 넘기면 우선순위로 정하지 않고 거부한다.
+
+`"error"`가 키를 거부하면 발생하는 `YamlDuplicateKeyError`에 `path`, `line`, `col`도 붙습니다.
+`path`는 `$`를 루트로 하는 JSONPath 형식(`$.outer[0].k`)이고 위치는 0부터 시작합니다. `str(exc)`는
+키 이름만 담은 지역화 메시지로 남습니다. JSON 주석 분리 키는 객체의 닫는 중괄호를, YAML 태그/복합 키는
+컨테이너 시작을 가리키며 두 경우 모두 경로는 정확합니다.
+
 - `honor_version_directive` — 명시된 `%YAML` 지시문에 대한 버전 협상 (기본값: `False`). `True`이면 `%YAML 1.1`을 선언한 문서를 YAML 1.1 프로파일로 해석하고 지시문도 다시 씁니다. 명시한 `schema`가 여전히 우선합니다.
 
 **반환값:** 파싱된 YAML를 포함하는 `YamlDocument`

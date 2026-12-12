@@ -251,9 +251,21 @@ node.set_value(99)  # RuntimeWarning + YamlDocumentError
 ```python
 class YamlDuplicateKeyError(ValueError):
     """重複マッピングキーエラー（ValueError を継承）。"""
+
+    path: str | None
+    line: int | None
+    col: int | None
 ```
 
 **継承元:** `ValueError`
+
+読み取り側が復元できた場合、インスタンスには `path`、`line`、`col` も付きます（それ以外は `None`）。
+`path` は `$` を根とする JSONPath 形式（例: `$.outer[0].k`）、行と列は 0 始まりです。
+`str(e)` はローカライズされた `duplicate key: key` メッセージのままです。
+
+二つの境界があります。JSON のコメントで分かれたキーはオブジェクトの閉じ括弧を、
+YAML のタグ付き／複合キーはコンテナの開始を指します。いずれもパスは正確ですが、
+位置が必ずしもキー自体を指すとは限りません。
 
 **例:**
 

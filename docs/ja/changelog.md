@@ -18,6 +18,14 @@ status: new
 
 #### 変更
 
+- **重複キーの拒否にキーパスとソース位置が追加されました** — `ParseError::DuplicateKey` のペイロード
+  は `DuplicateKeyInfo` になりましたが、タプル variant、`Display`、四言語のメッセージはバイト単位で
+  不変です。そのため `str(exc)` と既存のキー比較は変わりません。拒否時は `YamlDuplicateKeyError` に
+  `exc.path`、`exc.line`、`exc.col` が付きます。パスは JSONPath 形式（`$.outer[0].k`）、行と列は 0
+  始まりです。JSON のコメント折り畳みではオブジェクトの閉じ括弧、YAML のタグ付き/複合キーではコンテ
+  ナの開始位置を指します。どちらもパスは正確です。既定、`as_is`、`last_wins`、`first_wins` のキーご
+  とのコストは変わりません。
+
 - **`load_json5_medium` 命令数ゲートを追加し、#843 が `load_json5` に加えた
   `json5_fast` の AST 不使用経路を固定** — 二段の AST 解決へのフォールバックやキーごとの
   コスト増は床を動かす。複合ガードは `json5_fast` が文書を受け付け `json_fast` が撤退

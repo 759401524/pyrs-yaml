@@ -33,6 +33,31 @@ use crate::error::ParseError;
 use crate::py::convert::format_i18n_error;
 use crate::{YamlDuplicateKeyError, YamlMaxDepthError, YamlParseError};
 
+/// The single mapping point from a duplicate-key diagnostic to its Python error.
+///
+/// `str(exc)` keeps the historical localized `duplicate-key` template byte-for-byte:
+/// the path and position travel as attributes on the exception instance instead of
+/// being folded into the message. `Python::attach` re-enters the interpreter only
+/// on this error path — most callers invoke the mapper from inside `py.detach(|| …)`.
+pub(crate) fn duplicate_key_error(info: &crate::error::DuplicateKeyInfo) -> PyErr {
+    Python::attach(|py| {
+        let err = YamlDuplicateKeyError::new_err(format_i18n_error(
+            "duplicate-key",
+            &[("key", info.as_str())],
+        ));
+        if let Some(path) = &info.path {
+            let _ = err.value(py).setattr("path", path.as_str());
+        }
+        if let Some(line) = info.line {
+            let _ = err.value(py).setattr("line", line);
+        }
+        if let Some(col) = info.col {
+            let _ = err.value(py).setattr("col", col);
+        }
+        err
+    })
+}
+
 /// Map a core [`ParseError`] to the matching Python exception.
 ///
 /// Preserves the historical Python-facing behavior:
@@ -42,9 +67,7 @@ use crate::{YamlDuplicateKeyError, YamlMaxDepthError, YamlParseError};
 /// - fallback → `YamlParseError` with the i18n message
 pub(crate) fn parse_error_to_py_err(e: ParseError, source: &str, max_depth: usize) -> PyErr {
     match e {
-        ParseError::DuplicateKey(key) => {
-            YamlDuplicateKeyError::new_err(format_i18n_error("duplicate-key", &[("key", &key)]))
-        }
+        ParseError::DuplicateKey(info) => duplicate_key_error(&info),
         ParseError::MaxDepthExceeded(_) => YamlMaxDepthError::new_err(format_i18n_error(
             "max-depth-exceeded",
             &[("max_depth", &max_depth.to_string())],

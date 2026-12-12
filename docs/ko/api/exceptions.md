@@ -253,9 +253,20 @@ node.set_value(99)  # RuntimeWarning + YamlDocumentError
 ```python
 class YamlDuplicateKeyError(ValueError):
     """중복 매핑 키 오류 (ValueError 상속)."""
+
+    path: str | None
+    line: int | None
+    col: int | None
 ```
 
 **상속:** `ValueError`
+
+판독기가 복구할 수 있으면 인스턴스에 `path`, `line`, `col`도 붙습니다(그렇지 않으면 `None`).
+`path`는 `$`를 루트로 하는 JSONPath 형식(예: `$.outer[0].k`)이고 행과 열은 0부터 시작합니다.
+`str(e)`는 지역화된 `duplicate key: key` 메시지로 남습니다.
+
+두 가지 경계가 있습니다. JSON 주석으로 분리된 키는 객체의 닫는 중괄호를, YAML 태그/복합 키는
+컨테이너 시작을 가리킵니다. 두 경우 모두 경로는 정확하지만 위치가 반드시 키 자체를 가리키지는 않습니다.
 
 **예시:**
 

@@ -30,6 +30,12 @@ parse(yaml: str | bytes, resolve_merges: bool = True, schema: str | dict = "core
 - `max_depth` — 最大ネスト深度 (デフォルト: `1000`)
 - `allow_duplicate_keys` — 重複マッピングキーを許可するかどうか (デフォルト: `None`、`"as_is"` と同じ)
 - `duplicate_keys` — 一つのマッピングに YAML が同じと数えるキーが二つあるとき、読み手がどう動くか (デフォルト: `"as_is"`)。`"as_is"` は身分のクラスごとにこれまでの答を返す: スカラーの衝突と普通/引用表記の衝突は拒否、二つ目の null キーとマージキーは最初の枠に畳み込み、タグはどの値でも二つのキーを区別する。`"error"` は既定が免除するクラスも拒否する。`"last_wins"` は後のペアへ黙って畳み込み、これは `allow_duplicate_keys=True` の意味にあたる。`"first_wins"` は先のペアの値を保ち、畳み込まれる側のコメントとアンカー定義は生き残りのキーへ引き継ぐ。本項目と `allow_duplicate_keys` を同時に渡すと、優先順では決めず拒否する。
+
+`"error"` がキーを拒否すると、送出される `YamlDuplicateKeyError` には `path`、`line`、`col` も付きます。
+`path` は `$` を根とする JSONPath 形式（`$.outer[0].k`）、位置は 0 始まりです。`str(exc)` はキー名だけの
+ローカライズされたメッセージのままです。JSON のコメントで分かれたキーはオブジェクトの閉じ括弧を、
+YAML のタグ付き／複合キーはコンテナの開始を指します。パスはいずれも正確です。
+
 - `honor_version_directive` — 明示された `%YAML` ディレクティブのバージョン交渉 (デフォルト: `False`)。`True` なら `%YAML 1.1` を宣言する文書は YAML 1.1 プロファイルで解決され、ディレクティブも再出力されます。明示した `schema` が引き続き優先します。
 
 **戻り値:** パースされた YAML を含む `YamlDocument`
