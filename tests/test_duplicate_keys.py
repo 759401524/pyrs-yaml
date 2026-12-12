@@ -233,3 +233,25 @@ class TestDuplicateKeyDiagnostics:
         assert exc.path == "$.items[0].k"
         assert exc.line == 2
         assert exc.col == 4
+
+    @pytest.mark.parametrize(
+        ("loader", "doc", "path"),
+        [
+            (
+                pyrs_yaml.load_json,
+                '{"items":[1,2,{"k":1,"k":2}]}',
+                "$.items[2].k",
+            ),
+            (
+                pyrs_yaml.load_json5,
+                '[ {"a":1}, {"k":1,"k":2} ]',
+                "$[1].k",
+            ),
+        ],
+        ids=["json", "json5"],
+    )
+    def test_non_zero_sequence_index_is_part_of_the_path(self, loader, doc, path):
+        with pytest.raises(pyrs_yaml.YamlDuplicateKeyError) as exc_info:
+            loader(doc, duplicate_keys="error")
+        exc = exc_info.value
+        assert exc.path == path
