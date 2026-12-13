@@ -99,6 +99,9 @@ pyq from-json package.json       # JSON -> YAML
 pyq from-json --duplicate-keys first_wins package.json # 重複キーは最初の値を保持
 pyq from-json --duplicate-keys error config.json       # 重複キーを拒否: stderr + 終了コード 1
 pyq from-json --jsonc --duplicate-keys error app.jsonc # JSONC でも同じポリシー
+pyq to-json --input jsonc --duplicate-keys error config.jsonc # --input 経路でも同じポリシー
+pyq get '.a' --input json5 --duplicate-keys first_wins data.json5 # load_json5(first_wins) と一致
+pyq validate --input jsonc --duplicate-keys error config.jsonc # 検査のみ、出力なし
 pyq from-ini settings.ini        # INI -> YAML（値はすべて文字列）
 pyq from-csv table.csv           # CSV -> YAML（ヘッダ行が各行のキーになる）
 pyq to-csv config.yaml           # YAML -> CSV
@@ -118,6 +121,15 @@ Python 版 CLI の動詞です: `pyrs-yaml validate --schema <schema.json>` を�
 組み合わせられます。ポリシーは解析時に適用されるため、再シリアライズした JSON にも
 選ばれた値が反映されます。4 つの綴りは Python API `load_json*` の `duplicate_keys`
 引数と同一です。
+
+共有の `--input` オプション経由で読み込むコマンド（`get`、`diff`、`merge`、
+`to-json`、`to-toml`）と `validate --input jsonc|json5` も同じフラグを受け付け、
+4 つの値と既定値 `as_is` は同一です。対象は JSONC/JSON5 の読み込み経路のみです:
+`--input json` は YAML エンジンを通り（重複キーは既定で既に拒否される）ため意図的に
+対象外で、他の形式と `to-csv` も影響を受けません。`auto` モードは拡張子で
+JSONC/JSON5 を選びますが、stdin には拡張子がないため、ポリシーを効かせるには
+`--input jsonc` または `--input json5` を明示してください。`--all-docs` は
+上記の読み込み経路をバイパスするため、このフラグは効果を持ちません。
 
 入力形式は拡張子で判定（`.json`・`.jsonc`・`.json5`・`.toml`・`.ini`・`.csv`・`.tsv`）され、
 `--input yaml|json|jsonc|json5|toml|ini|csv|tsv` で上書きできます。YAML は JSON の上位互集合
@@ -235,8 +247,10 @@ pyq completion powershell > pyq.ps1                 # PowerShell
 - **フラグ。** `--string`、`--on-duplicate` と `--format`/`-f`/`-o` は
   `pyrs-yaml` だけに存在します。`--raw`、`--json`、`--no-doc` と絞り込み動詞
   （`select`、`sort`、`unique`、…）は `pyq` だけです。両 CLI に
-  `--duplicate-keys` はありますが、対象コマンドが異なります: `pyq from-json` は
-  `as_is`、`error`、`last_wins`、`first_wins`（既定 `as_is`）を受け付け、
+  `--duplicate-keys` はありますが、対象コマンドが異なります: `pyq` では
+  `from-json --jsonc|--json5` と `--input jsonc|--json5` の読み込み経路
+  （`get`、`diff`、`merge`、`to-json`、`to-toml`、`validate`）が
+  `as_is`、`error`、`last_wins`、`first_wins`（既定 `as_is`）を受け付けます。
   Python CLI の `from-json*` コマンドにはこのフラグがありません。Python CLI で
   YAML を読むコマンドは YAML キーに対してこのフラグを使います。
 - **パス構文。** `pyrs-yaml get` は深走査（`$..host`）を含む完全な JSONPath を

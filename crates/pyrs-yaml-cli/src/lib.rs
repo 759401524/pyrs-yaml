@@ -209,6 +209,20 @@ pub enum Command {
         /// a `pyproject.toml` would be fed to the YAML parser and rejected.
         #[arg(long, value_enum, default_value_t = Format::Auto)]
         input: Format,
+        /// How to answer a repeated member name in `--input jsonc|json5`
+        /// input: `as_is` (default, last value wins at the first position),
+        /// `last_wins` (the same, explicitly), `first_wins` (keep the first
+        /// value and its position), or `error` (refuse the document).
+        #[arg(
+            long,
+            value_name = "POLICY",
+            default_value = "as_is",
+            value_parser = clap::builder::PossibleValuesParser::new([
+                "as_is", "error", "last_wins", "first_wins",
+            ])
+            .map(|name| json::parse_duplicate_keys(&name).expect("vetted by PossibleValuesParser")),
+        )]
+        duplicate_keys: pyrs_json::JsonDuplicateKeys,
     },
     /// Extract Markdown front matter as YAML (`--body-out` splits the body).
     Frontmatter {
@@ -408,6 +422,22 @@ pub struct InputOpts {
     /// Scalar resolution schema for YAML input.
     #[arg(long, value_enum, default_value_t = SchemaKind::Core)]
     pub schema: SchemaKind,
+    /// How to answer a repeated member name in `--input jsonc|json5` input:
+    /// `as_is` (default, last value wins at the first position), `last_wins`
+    /// (the same, explicitly), `first_wins` (keep the first value and its
+    /// position), or `error` (refuse the document, stderr + exit 1). Applied
+    /// while parsing JSONC/JSON5 only; other input formats are unaffected,
+    /// and stdin needs an explicit `--input jsonc|json5` to reach this path.
+    #[arg(
+        long,
+        value_name = "POLICY",
+        default_value = "as_is",
+        value_parser = clap::builder::PossibleValuesParser::new([
+            "as_is", "error", "last_wins", "first_wins",
+        ])
+        .map(|name| json::parse_duplicate_keys(&name).expect("vetted by PossibleValuesParser")),
+    )]
+    pub duplicate_keys: pyrs_json::JsonDuplicateKeys,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -676,11 +706,16 @@ pub fn run_command(cmd: Command) -> Result<(), Box<dyn std::error::Error>> {
             })?;
             write_text(&text, &file, inplace)?;
         }
-        Command::Validate { file, input } => {
+        Command::Validate {
+            file,
+            input,
+            duplicate_keys,
+        } => {
             let src = read_input(&file)?;
             let input_opts = InputOpts {
                 input,
                 schema: SchemaKind::Core,
+                duplicate_keys,
             };
             // Route through the shared loader so a .toml/.json/.ini file is
             // checked with its own parser; `validate` used to hardcode YAML
@@ -898,6 +933,10 @@ pub fn run_command(cmd: Command) -> Result<(), Box<dyn std::error::Error>> {
                 &InputOpts {
                     input: Format::Auto,
                     schema: SchemaKind::Core,
+                    // ToCsv never exposes the flag: its source is always
+                    // `Format::Auto`, and the JSONC/JSON5 branches keep the
+                    // historical dialect default (AsIs = last-wins).
+                    duplicate_keys: pyrs_json::JsonDuplicateKeys::AsIs,
                 },
             )?;
             let options = pyrs_csv::CsvOptions {
@@ -1178,8 +1217,11 @@ pub fn load_source(
         // JSONC/JSON5 go through the native pyrs-json engine: comment-only
         // syntax is not YAML-representable, and the dialect parsers carry
         // comments onto the AST slots for `to-json --jsonc` round-trips.
-        Format::Jsonc => json::json_to_node_jsonc(src)?,
-        Format::Json5 => json::json_to_node_json5(src)?,
+        // This is the single point where the input duplicate-key policy is
+        // applied; every other format (including `Format::Json`'s YAML
+        // engine) is intentionally unaffected.
+        Format::Jsonc => json::json_to_node_jsonc_with_policy(src, input.duplicate_keys)?,
+        Format::Json5 => json::json_to_node_json5_with_policy(src, input.duplicate_keys)?,
         Format::Toml => match toml::from_toml(src) {
             Ok(node) => node,
             // auto mode guesses wrong without an extension; retry as YAML.

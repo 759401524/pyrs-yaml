@@ -26,6 +26,13 @@ status: new
   与从 0 开始的位置写入 stderr 后以 1 退出，非法取值由 clap 以退出码 2 拒绝。不传该标志时
   行为逐字节保持原样。
 
+- **Rust 版 `pyq --input jsonc|json5` 读取路径现支持 `--duplicate-keys`** —— `get`、`diff`、
+  `merge`、`to-json`、`to-toml`、`validate` 现提供与 `from-json` 及 Python `load_jsonc` /
+  `load_json5` API 相同的四个策略：`as_is`（默认）、`error`、`last_wins`、`first_wins`。
+  基于扩展名的 `auto` 识别会激活该策略；stdin 需显式指定 `--input jsonc|json5`。
+  `--input json` 走 YAML 引擎，故有意不纳入，`--all-docs` 同样不受影响。
+  不传该标志时输出逐字节保持原样。
+
 #### 变更
 
 - **重复键拒绝现在携带键路径和源码位置** — `ParseError::DuplicateKey` 的载荷改为

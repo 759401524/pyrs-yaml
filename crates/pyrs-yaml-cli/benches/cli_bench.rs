@@ -74,6 +74,7 @@ fn opts(input: Format) -> InputOpts {
     InputOpts {
         input,
         schema: SchemaKind::Core,
+        duplicate_keys: pyrs_json::JsonDuplicateKeys::AsIs,
     }
 }
 

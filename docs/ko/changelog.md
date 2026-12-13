@@ -25,6 +25,14 @@ status: new
   값은 clap이 종료 코드 `2`로 거부합니다. 플래그를 생략하면 동작이 바이트 단위로
   그대로 유지됩니다.
 
+- **Rust `pyq --input jsonc|json5` 판독 경로가 `--duplicate-keys`를 지원합니다** —
+  `get`, `diff`, `merge`, `to-json`, `to-toml`, `validate`가 `from-json` 및 Python
+  `load_jsonc` / `load_json5` API와 같은 네 가지 정책을 사용할 수 있습니다:
+  `as_is`(기본값), `error`, `last_wins`, `first_wins`. 확장자 기반 `auto` 판별로 정책이
+  적용되며, stdin에서는 `--input jsonc|json5`를 명시해야 합니다. `--input json`은
+  YAML 엔진을 거치므로 의도적으로 제외되고 `--all-docs`도 영향을 받지 않습니다.
+  플래그를 생략하면 출력이 바이트 단위로 그대로 유지됩니다.
+
 #### 변경
 
 - **중복 키 거부에 키 경로와 소스 위치가 포함됩니다** — `ParseError::DuplicateKey`의 페이로드가

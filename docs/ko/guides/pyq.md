@@ -99,6 +99,9 @@ pyq from-json package.json       # JSON -> YAML
 pyq from-json --duplicate-keys first_wins package.json # 중복 키는 첫 값을 유지
 pyq from-json --duplicate-keys error config.json       # 중복 키 거부: stderr + 종료 코드 1
 pyq from-json --jsonc --duplicate-keys error app.jsonc # JSONC에도 동일한 정책 적용
+pyq to-json --input jsonc --duplicate-keys error config.jsonc # --input 경로에도 동일한 정책
+pyq get '.a' --input json5 --duplicate-keys first_wins data.json5 # load_json5(first_wins)와 동일
+pyq validate --input jsonc --duplicate-keys error config.jsonc # 검사만 수행, 출력 없음
 pyq from-ini settings.ini        # INI -> YAML (값은 모두 문자열)
 pyq from-csv table.csv           # CSV -> YAML (헤더 행이 각 행의 키가 됨)
 pyq to-csv config.yaml           # YAML -> CSV
@@ -119,6 +122,15 @@ pyq frontmatter README.md --body-out body.md # Markdown 프런트매터 분리
 쓸 수 있습니다. 정책은 파싱 단계에서 적용되므로 다시 직렬화한 JSON에도 선택된
 값이 반영됩니다. 네 가지 표기는 Python API `load_json*`의 `duplicate_keys`
 인자와 동일합니다.
+
+공유 `--input` 옵션으로 읽는 명령(`get`, `diff`, `merge`, `to-json`,
+`to-toml`)과 `validate --input jsonc|json5`도 같은 플래그를 받으며, 네 가지 값과
+기본값 `as_is`는 동일합니다. 적용 대상은 JSONC/JSON5 판독 경로뿐입니다.
+`--input json`은 YAML 엔진을 거치므로(중복 키는 기본적으로 이미 거부됨) 의도적으로
+제외되며, 다른 형식과 `to-csv`도 영향을 받지 않습니다. `auto` 모드는 확장자로
+JSONC/JSON5를 선택하지만 stdin에는 확장자가 없으므로 정책을 적용하려면
+`--input jsonc` 또는 `--input json5`를 명시해야 합니다. `--all-docs`는 위의
+판독 경로를 우회하므로 이 플래그는 효과가 없습니다.
 
 입력 형식은 확장자로 판정(`.json`, `.jsonc`, `.json5`, `.toml`, `.ini`, `.csv`, `.tsv`)하며
 `--input yaml|json|jsonc|json5|toml|ini|csv|tsv`로 덮어쓸 수 있습니다. YAML은 JSON의 상위
@@ -236,8 +248,10 @@ Python CLI의 남은 강점은 CustomType 등록 검증으로, Python 계층의 
 - **플래그.** `--string`, `--on-duplicate`와 `--format`/`-f`/`-o`는 `pyrs-yaml`에만
   존재합니다. `--raw`, `--json`, `--no-doc`와 필터 동사(`select`, `sort`,
   `unique`, …)는 `pyq`에만 존재합니다. 두 CLI 모두 `--duplicate-keys`를 받지만
-  대상 명령이 다릅니다: `pyq from-json`은 `as_is`, `error`, `last_wins`,
-  `first_wins`(기본값 `as_is`)를 받고, Python CLI의 `from-json*` 명령에는 이
+  대상 명령이 다릅니다: `pyq`에서는 `from-json --jsonc|--json5`와
+  `--input jsonc|--json5` 판독 경로(`get`, `diff`, `merge`, `to-json`,
+  `to-toml`, `validate`)가 `as_is`, `error`, `last_wins`,
+  `first_wins`(기본값 `as_is`)를 받습니다. Python CLI의 `from-json*` 명령에는 이
   플래그가 없습니다. Python CLI에서 YAML을 읽는 명령은 YAML 키에 이 플래그를
   사용합니다.
 - **경로 구문.** `pyrs-yaml get`은 깊이 탐색(`$..host`)을 포함한 완전한 JSONPath를
