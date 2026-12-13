@@ -15,9 +15,15 @@ together (a shared refusal is agreement); inputs that both accept must produce t
 test whether the fast path actually *served* an input or bailed to the AST, and a bail makes the
 comparison trivially true. What it can check is reachability, so it does: `reaches_fast_path`
 mirrors direct load's textual vetoes and the corpus floor requires a floor of inputs that clear all
-of them (measured 2026-10-20: 37 of 106). That is eligibility, not selection — proving selection
-needs instrumentation inside the binding — but a corpus that drifts entirely into anchor/tag shapes
-would narrow the claim to the AST agreeing with itself, and that drift is now a red run.
+of them. That is eligibility, not selection — proving selection needs instrumentation inside the
+binding — but a corpus that drifts entirely into anchor/tag shapes would narrow the claim to the
+AST agreeing with itself, and that drift is now a red run.
+
+Measured on this tree after widening the surface: 58 of 264 corpus documents are eligible. The
+pre-existing 256 moved from 60 to 50: the widening adds `&`/`...` shapes but the independent
+implicit-key guard deliberately vetoes `:`/`?`-leading lines, including explicit-key documents
+that used to qualify (accepted false positives — no wrong values). The eight new seeds are all
+eligible. The floor stays at 15 — it was never tied to the old 37-of-106 figure.
 """
 
 from __future__ import annotations
@@ -123,40 +129,126 @@ def test_the_canonical_rendering_keeps_mapping_order():
     assert canonical({("x",): "y"}) == canonical({("x",): "y"})
 
 
+def _has_real_anchor(src: str) -> bool:
+    """Conservative textual mirror of the engine's `TokenType::Anchor` check.
+
+    Quotes (including multi-line ones), comments and indented block-scalar bodies are skipped; an
+    `&` at a node-property boundary is the only kind counted as an anchor. When in doubt the
+    mirror says "veto" — the Rust test, not this approximation, owns eligibility.
+    """
+    quote: str | None = None
+    escaped = False
+    previous = ""
+    block_indent: int | None = None
+    for line in src.splitlines():
+        stripped = line.lstrip()
+        indent = len(line) - len(stripped)
+        if quote is None and block_indent is not None:
+            if not stripped or indent > block_indent:
+                previous = " "
+                continue
+            block_indent = None
+        if quote is None and stripped.endswith(("|", ">", "|-", ">-", "|+", ">+")):
+            block_indent = indent
+        commented = False
+        for char in line:
+            if quote is not None:
+                if quote == '"' and escaped:
+                    escaped = False
+                elif quote == '"' and char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                previous = char
+                continue
+            if commented:
+                previous = char
+                continue
+            if char == "#" and (not previous or previous.isspace()):
+                commented = True
+                previous = char
+                continue
+            if char in ("'", '"'):
+                quote = char
+                previous = char
+                continue
+            if char == "&" and (not previous or previous.isspace() or previous in "[{,:-?"):
+                return True
+            previous = char
+        escaped = False  # escapes never cross a line break
+    return False
+
+
+def _has_implicit_key_candidate(src: str) -> bool:
+    """Whether a line opens with an implicit key (`:` or `?`), excluding document markers.
+
+    Conservative by design: indented block-scalar text starting with either character also
+    matches. The engine's guard costs one document its fast path in that case, never a wrong value.
+    """
+    return any(
+        not stripped.startswith(("---", "...")) and stripped.startswith((":", "?"))
+        for stripped in (line.lstrip() for line in src.splitlines())
+    )
+
+
+def _has_later_document(src: str) -> bool:
+    """Whether a separator *line* after the first really opens a second document.
+
+    A lone `...` at column zero closes one document; `---` after the first line never does. The
+    engine makes this decision from scanner tokens, so this text-only mirror stays conservative.
+    """
+    seen_end = False
+    for line in src.splitlines()[1:]:
+        if line == "---" or line == "..." or line.startswith("--- ") or line.startswith("... "):
+            if line.startswith("---"):
+                return True
+            if seen_end:
+                return True
+            seen_end = True
+            trailing = line[3:].strip()
+            if trailing and not trailing.startswith("#"):
+                return True
+            continue
+        if seen_end and line.strip() and not line.lstrip().startswith("#"):
+            return True
+    return False
+
+
 def reaches_fast_path(src: str) -> bool:
-    """Whether `safe_load` can answer this document through direct load at all.
+    """Whether `safe_load` can reach direct load for this document at all.
 
-    Mirrors `replicable_events` in `crates/pyrs-yaml-core/src/parser/yaml/direct.rs`, which is the
-    decision itself and is now pinned there by two Rust tests (13 shapes). The mirror is line-for-line
-    on purpose: the byte scan for `&`, then a separator *line* after the first - `---`, `...`, or
-    either with a trailing space and text - then the event layer's bails on any tag sigil and on a
-    `<<` key. The tag and merge checks are deliberately stricter than the event layer here (a `!`
-    inside a quoted scalar is not a tag), so an input this calls eligible is one direct load will not
-    bail on for those reasons.
-
-    The decision moved into the engine crate because it is a property of the document and the
-    grammar, not of the Python object the value becomes - which is also why its own test tier needs
-    no Python runtime.
+    Mirrors `replicable_events` in `crates/pyrs-yaml-core/src/parser/yaml/direct.rs`, pinned there
+    by Rust unit tests covering the widened surface. The engine keeps the cheap `&` byte scan and
+    the column-zero separator-line scan as filters, then confirms with granit's scanner that the
+    `&` is a real `TokenType::Anchor` and that a separator is a real second document. A quoted /
+    plain / comment `&` and a lone `...` therefore stay eligible; a real anchor and a real second
+    document still veto. An implicit key (`:` or `?` as the first non-blank on a line) stays
+    ineligible in every document, with or without `&`: direct and AST disagree on where that key
+    sits. The `!` and `<<` checks below stay deliberately stricter than the event
+    layer (a `!` inside a quoted scalar is not a tag), so an input called eligible here is one
+    direct load will not bail on for those reasons.
 
     Eligible is not the same as *selected* — only instrumentation at the call site could prove that
-    — but a corpus with no eligible document would make the comparison above structurally unable to
-    reach the fast path, and nothing else in the repo would notice.
+    — and this textual approximation is not the engine decision. The floor below only guards the
+    corpus against drifting entirely into ineligible shapes.
     """
-    if "&" in src or "!" in src or "<<" in src:
+    if _has_implicit_key_candidate(src):
         return False
-    lines = src.splitlines()[1:]
-    return not any(
-        line == "---" or line == "..." or line.startswith("--- ") or line.startswith("... ") for line in lines
-    )
+    if "&" in src and _has_real_anchor(src):
+        return False
+    if "!" in src or "<<" in src:
+        return False
+    return not _has_later_document(src)
 
 
 def test_the_parity_corpus_is_not_empty():
     docs = cases()
     assert len(docs) >= 50, "the reader-parity gate walked an unexpectedly small corpus"
-    # Measured 2026-10-20: 37 of the 106 corpus documents clear every textual veto, so roughly a
-    # third of this gate's inputs can reach direct load at all. The floor is set well below that
-    # because a corpus that drifts toward anchor/tag shapes would quietly narrow the claim to the
-    # AST agreeing with itself.
+    # Measured after the P1 widening: 58 of 264 corpus documents clear every textual veto. The
+    # pre-existing corpus moved 60 -> 50 because the independent implicit-key guard vetoes
+    # `:`/`?`-leading lines (accepted false positives, no wrong values); the eight new seeds are
+    # all eligible. The floor is kept at 15, well below that, because a corpus that drifts toward
+    # anchor/tag shapes would quietly narrow the claim to the AST agreeing with itself.
     eligible = sum(1 for _name, src in docs if reaches_fast_path(src))
     assert eligible >= 15, (
         f"only {eligible} corpus documents can reach the fast path; the parity claim has become an "
