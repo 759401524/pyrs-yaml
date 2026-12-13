@@ -16,6 +16,14 @@ status: new
 
 ### [Unreleased]
 
+#### 追加
+
+- **Rust 版 `pyq from-json` が `--duplicate-keys` に対応** — `as_is`（既定）、`error`、
+  `last_wins`、`first_wins` は厳密 JSON・JSONC・JSON5 で Python API `load_json*` の同名
+  引数と一致します。`--json`、`--get`、絞り込み動詞と組み合わせ可能で、`error` による
+  拒否はキー・JSONPath・0 起点の位置を stderr に出して終了コード `1`、不正な値は clap が
+  終了コード `2` で拒否します。フラグ省略時の動作はバイト単位で不変です。
+
 #### 変更
 
 - **重複キーの拒否にキーパスとソース位置が追加されました** — `ParseError::DuplicateKey` のペイロード

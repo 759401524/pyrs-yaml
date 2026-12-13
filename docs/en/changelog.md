@@ -17,6 +17,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+#### Added
+
+- **Rust `pyq from-json` now accepts `--duplicate-keys`** — `as_is` (default), `error`,
+  `last_wins` and `first_wins` mirror the Python API's `load_json*` parameter in strict JSON,
+  JSONC and JSON5. The flag composes with `--json`, `--get` and the filter verbs; an `error`
+  refusal writes the key, JSONPath and 0-indexed position to stderr before exiting 1, while an
+  invalid value is refused by clap with exit 2. Omitting the flag keeps the previous behavior
+  byte-for-byte.
+
 #### Changed
 
 - **Duplicate-key refusals now carry a path and source position** — `ParseError::DuplicateKey`

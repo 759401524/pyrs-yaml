@@ -15,6 +15,7 @@ pub mod paths;
 mod suggest;
 pub mod verbs;
 
+use clap::builder::TypedValueParser;
 use clap::{Parser, Subcommand};
 use pyrs_toml as toml;
 use pyrs_yaml_core::ast::{CustomNode, NodeMap};
@@ -299,6 +300,21 @@ pub enum Command {
         /// unquoted identifier keys, and line/block comments.
         #[arg(long)]
         json5: bool,
+        /// How to answer a repeated member name: `as_is` (default, last value
+        /// wins at the first position), `last_wins` (the same, explicitly),
+        /// `first_wins` (keep the first value and its position), or `error`
+        /// (refuse the document). The policy is applied while parsing, so
+        /// `--json` re-serialization reflects the chosen policy too.
+        #[arg(
+            long,
+            value_name = "POLICY",
+            default_value = "as_is",
+            value_parser = clap::builder::PossibleValuesParser::new([
+                "as_is", "error", "last_wins", "first_wins",
+            ])
+            .map(|name| json::parse_duplicate_keys(&name).expect("vetted by PossibleValuesParser")),
+        )]
+        duplicate_keys: pyrs_json::JsonDuplicateKeys,
     },
     /// Read TOML text, emit YAML (optionally a sub-extraction).
     FromToml {
@@ -793,17 +809,18 @@ pub fn run_command(cmd: Command) -> Result<(), Box<dyn std::error::Error>> {
             raw,
             jsonc,
             json5,
+            duplicate_keys,
         } => {
             let src = read_input(&file)?;
             // `--json5` subsumes `--jsonc`: JSON5 enables comments plus
             // the other three extensions, so a caller passing both flags
             // gets JSON5 without an error.
             let node = if json5 {
-                json::json_to_node_json5(&src)?
+                json::json_to_node_json5_with_policy(&src, duplicate_keys)?
             } else if jsonc {
-                json::json_to_node_jsonc(&src)?
+                json::json_to_node_jsonc_with_policy(&src, duplicate_keys)?
             } else {
-                json::json_to_node(&src)?
+                json::json_to_node_with_policy(&src, duplicate_keys)?
             };
             emit_selected(&node, &get, &verbs, json, raw)?;
         }

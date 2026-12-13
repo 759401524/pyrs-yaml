@@ -95,6 +95,9 @@ pyq to-json --json5 config.yaml  # JSON5 写法（'x'、.5、+7、Infinity）
 pyq to-toml compose.yaml
 pyq from-toml Cargo.toml         # TOML -> YAML
 pyq from-json package.json       # JSON -> YAML
+pyq from-json --duplicate-keys first_wins package.json # 重复键保留首次值
+pyq from-json --duplicate-keys error config.json       # 拒绝重复键：stderr + 退出码 1
+pyq from-json --jsonc --duplicate-keys error app.jsonc # JSONC 上同样应用策略
 pyq from-ini settings.ini        # INI -> YAML（值均为字符串）
 pyq from-csv table.csv           # CSV -> YAML（表头行成为各行的键）
 pyq to-csv config.yaml           # YAML -> CSV
@@ -106,6 +109,12 @@ pyq frontmatter README.md --body-out body.md # 分离 Markdown front matter
 上表中的 `validate` 只做解析检查：成功时打印 `ok` 并以 `0` 退出；失败时把解析错误写到
 stderr，以 `1` 退出。JSON Schema 校验是 Python CLI 的动词：请使用
 `pyrs-yaml validate --schema <schema.json>`。
+
+`from-json --duplicate-keys` 决定解析时如何处理重复的成员名：`as_is`（默认，保留最后一个值与
+首次键位）、`last_wins`（同上，语义显式）、`first_wins`（保留第一次的值与键位）、`error`
+（拒绝整篇文档：键名、路径与 0 起始位置写入 stderr，退出码 1）。该标志可与 `--jsonc` /
+`--json5` 及 `--json` 组合：策略作用于解析期，因此重新序列化出的 JSON 也反映胜出的值。
+四个取值与 Python API `load_json*` 的 `duplicate_keys` 参数逐字一致。
 
 输入格式按文件扩展名识别（`.json`、`.jsonc`、`.json5`、`.toml`、`.ini`、`.csv`、`.tsv`），
 可用 `--input yaml|json|jsonc|json5|toml|ini|csv|tsv` 覆盖。由于 YAML 是 JSON 的超集，
@@ -209,9 +218,11 @@ jq 写 JSON）；yq 的 `-n`、`-e`、`-P`、`--expression`、`--split-exp`、`-
 
     同样的 FILE 与 PATH 位置差异也适用于 `get`、`delete`、`rename`、`sort-keys`
     和 `move`。
-- **旗标。** `--string`、`--on-duplicate`、`--duplicate-keys` 与
-  `--format`/`-f`/`-o` 只存在于 `pyrs-yaml`；`--raw`、`--json`、`--no-doc` 与
-  过滤动词（`select`、`sort`、`unique`、…）只存在于 `pyq`。
+- **旗标。** `--string`、`--on-duplicate` 与 `--format`/`-f`/`-o` 只存在于
+  `pyrs-yaml`；`--raw`、`--json`、`--no-doc` 与过滤动词（`select`、`sort`、
+  `unique`、…）只存在于 `pyq`。两个 CLI 都有 `--duplicate-keys`，但命令范围不同：
+  `pyq from-json` 接受 `as_is`、`error`、`last_wins`、`first_wins`（默认 `as_is`），
+  Python CLI 的 `from-json*` 命令没有该参数；其读取 YAML 的命令用它处理 YAML 键。
 - **路径语法。** `pyrs-yaml get` 求值完整的 JSONPath，包括深扫（`$..host`）；
   `pyq get` 使用 JSONPath-lite 选择器，并借助过滤动词覆盖同样的目标。
 

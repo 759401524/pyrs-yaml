@@ -96,6 +96,9 @@ pyq to-json --json5 config.yaml  # JSON5 表記（'x'、.5、+7、Infinity）
 pyq to-toml compose.yaml
 pyq from-toml Cargo.toml         # TOML -> YAML
 pyq from-json package.json       # JSON -> YAML
+pyq from-json --duplicate-keys first_wins package.json # 重複キーは最初の値を保持
+pyq from-json --duplicate-keys error config.json       # 重複キーを拒否: stderr + 終了コード 1
+pyq from-json --jsonc --duplicate-keys error app.jsonc # JSONC でも同じポリシー
 pyq from-ini settings.ini        # INI -> YAML（値はすべて文字列）
 pyq from-csv table.csv           # CSV -> YAML（ヘッダ行が各行のキーになる）
 pyq to-csv config.yaml           # YAML -> CSV
@@ -107,6 +110,14 @@ pyq frontmatter README.md --body-out body.md # Markdown フロントマター分
 上の表にある `validate` は構文チェックのみです。成功すると `ok` を出力して終了コード `0`、
 失敗すると解析エラーを stderr に出して終了コード `1` になります。JSON Schema による検証は
 Python 版 CLI の動詞です: `pyrs-yaml validate --schema <schema.json>` を実行してください。
+
+`from-json --duplicate-keys` は解析時に重複したメンバー名をどう扱うかを選びます:
+`as_is`（既定、最後の値を最初の位置に保持）、`last_wins`（同じ意味の明示指定）、
+`first_wins`（最初の値と位置を保持）、`error`（文書全体を拒否し、キー・パス・
+0 起点の位置を stderr に出して終了コード `1`）。`--jsonc` / `--json5` や `--json` と
+組み合わせられます。ポリシーは解析時に適用されるため、再シリアライズした JSON にも
+選ばれた値が反映されます。4 つの綴りは Python API `load_json*` の `duplicate_keys`
+引数と同一です。
 
 入力形式は拡張子で判定（`.json`・`.jsonc`・`.json5`・`.toml`・`.ini`・`.csv`・`.tsv`）され、
 `--input yaml|json|jsonc|json5|toml|ini|csv|tsv` で上書きできます。YAML は JSON の上位互集合
@@ -221,9 +232,13 @@ pyq completion powershell > pyq.ps1                 # PowerShell
 
     同じ FILE と PATH の位置差は `get`、`delete`、`rename`、`sort-keys`、`move` にも
     当てはまります。
-- **フラグ。** `--string`、`--on-duplicate`、`--duplicate-keys` と
-  `--format`/`-f`/`-o` は `pyrs-yaml` だけに存在します。`--raw`、`--json`、
-  `--no-doc` と絞り込み動詞（`select`、`sort`、`unique`、…）は `pyq` だけです。
+- **フラグ。** `--string`、`--on-duplicate` と `--format`/`-f`/`-o` は
+  `pyrs-yaml` だけに存在します。`--raw`、`--json`、`--no-doc` と絞り込み動詞
+  （`select`、`sort`、`unique`、…）は `pyq` だけです。両 CLI に
+  `--duplicate-keys` はありますが、対象コマンドが異なります: `pyq from-json` は
+  `as_is`、`error`、`last_wins`、`first_wins`（既定 `as_is`）を受け付け、
+  Python CLI の `from-json*` コマンドにはこのフラグがありません。Python CLI で
+  YAML を読むコマンドは YAML キーに対してこのフラグを使います。
 - **パス構文。** `pyrs-yaml get` は深走査（`$..host`）を含む完全な JSONPath を
   評価します。`pyq get` は JSONPath-lite のセレクタを使い、同じ対象に絞り込み
   動詞で到達します。

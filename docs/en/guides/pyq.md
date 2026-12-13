@@ -97,6 +97,9 @@ pyq to-json --json5 config.yaml  # JSON5 spellings ('x', .5, +7, Infinity)
 pyq to-toml compose.yaml
 pyq from-toml Cargo.toml         # TOML -> YAML
 pyq from-json package.json       # JSON -> YAML
+pyq from-json --duplicate-keys first_wins package.json # keep the first repeated value
+pyq from-json --duplicate-keys error config.json       # refuse repeats: stderr + exit 1
+pyq from-json --jsonc --duplicate-keys error app.jsonc # same policy on JSONC
 pyq from-ini settings.ini        # INI -> YAML (values are strings)
 pyq from-csv table.csv           # CSV -> YAML (the header row becomes the keys)
 pyq to-csv config.yaml           # YAML -> CSV
@@ -108,6 +111,14 @@ pyq frontmatter README.md --body-out body.md # split Markdown front matter
 `validate` is a parse check only: it prints `ok` and exits `0` on success, and exits `1`
 with the parse error on stderr otherwise. JSON Schema validation is a Python-CLI verb:
 run `pyrs-yaml validate --schema <schema.json>`.
+
+`from-json --duplicate-keys` chooses how a repeated member name is handled while
+parsing: `as_is` (the default, last value wins at the first position), `last_wins`
+(the same, stated explicitly), `first_wins` (keep the first value and position),
+or `error` (refuse the document: the key, path and 0-indexed position go to stderr,
+exit 1). The flag also composes with `--jsonc` / `--json5` and with `--json`: the
+policy is applied during parsing, so the re-serialized JSON reflects the winner.
+The four spellings match the Python API's `load_json*` `duplicate_keys` parameter.
 
 Input format resolves by file extension (`.json`, `.jsonc`, `.json5`,
 `.toml`, `.ini`, `.csv`, `.tsv`); override with
@@ -217,9 +228,12 @@ knowing before you script against both:
 
     The same FILE-versus-PATH split applies to `get`, `delete`, `rename`, `sort-keys`
     and `move`.
-- **Flags.** `--string`, `--on-duplicate`, `--duplicate-keys` and `--format`/`-f`/`-o`
-  exist only on `pyrs-yaml`; `--raw`, `--json`, `--no-doc` and the filter verbs
-  (`select`, `sort`, `unique`, …) exist only on `pyq`.
+- **Flags.** `--string`, `--on-duplicate` and `--format`/`-f`/`-o` exist only on
+  `pyrs-yaml`; `--raw`, `--json`, `--no-doc` and the filter verbs (`select`,
+  `sort`, `unique`, …) exist only on `pyq`. Both CLIs accept `--duplicate-keys`,
+  but on different commands: `pyq from-json` takes `as_is`, `error`, `last_wins`
+  or `first_wins` (default `as_is`), while the Python CLI's `from-json*`
+  commands have no such flag; its YAML-reading commands use it for YAML keys.
 - **Path syntax.** `pyrs-yaml get` evaluates full JSONPath, including deep scan
   (`$..host`); `pyq get` uses a JSONPath-lite selector and reaches the same targets
   through the filter verbs.
