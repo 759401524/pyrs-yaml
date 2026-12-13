@@ -18,6 +18,14 @@ status: new
 
 ### [Unreleased]
 
+#### 新增
+
+- **Rust 版 `pyq from-json` 现支持 `--duplicate-keys`** —— `as_is`（默认）、`error`、
+  `last_wins`、`first_wins` 在严格 JSON、JSONC、JSON5 下与 Python API `load_json*` 的同名参数
+  一一对应。该标志可与 `--json`、`--get` 及过滤动词组合；`error` 拒绝时把键名、JSONPath
+  与从 0 开始的位置写入 stderr 后以 1 退出，非法取值由 clap 以退出码 2 拒绝。不传该标志时
+  行为逐字节保持原样。
+
 #### 变更
 
 - **重复键拒绝现在携带键路径和源码位置** — `ParseError::DuplicateKey` 的载荷改为

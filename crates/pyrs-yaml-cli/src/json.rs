@@ -4,7 +4,9 @@
 //! (RFC 8259 grammar, exact line/col errors, verbatim number spelling). The
 //! historical `serde_json::Value` intermediate is gone.
 
+use pyrs_json::{JsonDuplicateKeys, JsonParseOptions, from_json_with_options};
 use pyrs_yaml_core::ast::CustomNode;
+use pyrs_yaml_core::error::ParseError;
 
 /// AST -> compact JSON text.
 pub fn node_to_json(node: &CustomNode) -> Result<String, String> {
@@ -56,4 +58,145 @@ pub fn json_to_node_jsonc(text: &str) -> Result<CustomNode, String> {
 /// commas, single-quoted strings, and unquoted identifier keys.
 pub fn json_to_node_json5(text: &str) -> Result<CustomNode, String> {
     pyrs_json::from_json5(text).map_err(|e| format!("JSON parse error: {e}"))
+}
+
+/// Translate the CLI's four spellings into the engine's single policy enum.
+///
+/// The literals and the refusal text are byte-for-byte the ones the Python
+/// `duplicate_policy` uses; this is the CLI's only input-adaptation point,
+/// not a second definition of the policy semantics.
+pub(crate) fn parse_duplicate_keys(name: &str) -> Result<JsonDuplicateKeys, String> {
+    match name {
+        "as_is" => Ok(JsonDuplicateKeys::AsIs),
+        "error" => Ok(JsonDuplicateKeys::Error),
+        "last_wins" => Ok(JsonDuplicateKeys::LastWins),
+        "first_wins" => Ok(JsonDuplicateKeys::FirstWins),
+        other => Err(format!(
+            "unknown duplicate_keys {other:?}; expected as_is, error, last_wins or first_wins"
+        )),
+    }
+}
+
+/// Render a JSON read failure, keeping the historical prefix and message for
+/// every non-duplicate error. A refused duplicate additionally surfaces the
+/// diagnostics the engine attaches (`path` / `line` / `col`, 0-indexed); the
+/// `Display` of `DuplicateKeyInfo` carries the key alone, so they are read
+/// explicitly and degrade gracefully when unavailable.
+fn render_json_error(e: ParseError) -> String {
+    match e {
+        ParseError::DuplicateKey(info) => {
+            let mut msg = format!("JSON parse error: duplicate key: {}", info.key);
+            if let Some(path) = &info.path {
+                msg.push_str(&format!(" at {path}"));
+            }
+            if let (Some(line), Some(col)) = (info.line, info.col) {
+                msg.push_str(&format!(" (line {line}, col {col}, 0-indexed)"));
+            }
+            msg
+        }
+        other => format!("JSON parse error: {other}"),
+    }
+}
+
+/// Parse one strict JSON document under an explicit duplicate-key policy.
+pub fn json_to_node_with_policy(
+    text: &str,
+    policy: JsonDuplicateKeys,
+) -> Result<CustomNode, String> {
+    parse_with_policy(text, policy, JsonParseOptions::STRICT)
+}
+
+/// JSONC variant of [`json_to_node_with_policy`].
+pub fn json_to_node_jsonc_with_policy(
+    text: &str,
+    policy: JsonDuplicateKeys,
+) -> Result<CustomNode, String> {
+    parse_with_policy(text, policy, JsonParseOptions::JSONC)
+}
+
+/// JSON5 variant of [`json_to_node_with_policy`].
+pub fn json_to_node_json5_with_policy(
+    text: &str,
+    policy: JsonDuplicateKeys,
+) -> Result<CustomNode, String> {
+    parse_with_policy(text, policy, JsonParseOptions::JSON5)
+}
+
+/// One policy-aware parse: only `duplicate_keys` is overridden, so the
+/// dialect's grammar knobs stay exactly as the engine defines them.
+fn parse_with_policy(
+    text: &str,
+    policy: JsonDuplicateKeys,
+    dialect: JsonParseOptions,
+) -> Result<CustomNode, String> {
+    from_json_with_options(
+        text,
+        JsonParseOptions {
+            duplicate_keys: policy,
+            ..dialect
+        },
+    )
+    .map_err(render_json_error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_duplicate_keys_is_the_single_input_translation_point() {
+        assert_eq!(parse_duplicate_keys("as_is"), Ok(JsonDuplicateKeys::AsIs));
+        assert_eq!(parse_duplicate_keys("error"), Ok(JsonDuplicateKeys::Error));
+        assert_eq!(
+            parse_duplicate_keys("last_wins"),
+            Ok(JsonDuplicateKeys::LastWins)
+        );
+        assert_eq!(
+            parse_duplicate_keys("first_wins"),
+            Ok(JsonDuplicateKeys::FirstWins)
+        );
+        assert_eq!(
+            parse_duplicate_keys("bogus"),
+            Err(
+                "unknown duplicate_keys \"bogus\"; expected as_is, error, last_wins or first_wins"
+                    .to_string()
+            )
+        );
+    }
+
+    #[test]
+    fn dialect_presets_default_to_as_is_and_the_policy_path_matches_the_default() {
+        for preset in [
+            JsonParseOptions::STRICT,
+            JsonParseOptions::JSONC,
+            JsonParseOptions::JSON5,
+        ] {
+            assert_eq!(preset.duplicate_keys, JsonDuplicateKeys::AsIs);
+        }
+        let text = r#"{"a":1,"a":2}"#;
+        let default = json_to_node(text).expect("default parse");
+        let explicit =
+            json_to_node_with_policy(text, JsonDuplicateKeys::AsIs).expect("explicit AsIs parse");
+        assert_eq!(
+            node_to_json(&default).expect("default emit"),
+            node_to_json(&explicit).expect("explicit emit")
+        );
+    }
+
+    #[test]
+    fn policy_entries_apply_the_engine_semantics() {
+        let text = r#"{"a":1,"a":2}"#;
+        for (policy, expected) in [
+            (JsonDuplicateKeys::AsIs, "\"a\":2"),
+            (JsonDuplicateKeys::LastWins, "\"a\":2"),
+            (JsonDuplicateKeys::FirstWins, "\"a\":1"),
+        ] {
+            let node = json_to_node_with_policy(text, policy).expect("accepted parse");
+            let emitted = node_to_json(&node).expect("emit");
+            assert!(emitted.contains(expected), "{policy:?}: {emitted}");
+        }
+        let err = json_to_node_with_policy(text, JsonDuplicateKeys::Error).unwrap_err();
+        assert!(err.contains("duplicate key: a at $.a"), "{err}");
+        assert!(err.contains("0-indexed"), "{err}");
+    }
 }

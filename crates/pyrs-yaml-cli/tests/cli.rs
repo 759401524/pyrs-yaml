@@ -900,3 +900,242 @@ fn piped_stdin_still_reads_as_a_filter() {
     assert_eq!(code, Some(0), "{err}");
     assert_eq!(out, "- id: 1\n  name: web-1\n");
 }
+
+// --- R12: `from-json --duplicate-keys` ---------------------------------------
+
+/// Run `from-json` with the given options and a stdin document.
+fn from_json(args: &[&str], input: &str) -> (Option<i32>, String, String) {
+    let mut argv = vec!["from-json"];
+    argv.extend_from_slice(args);
+    argv.push("-");
+    run_with_stdin(&argv, input)
+}
+
+#[test]
+fn from_json_help_lists_the_four_policies_and_the_default() {
+    let (code, out, err) = run(&["from-json", "--help"]);
+    assert_eq!(code, Some(0), "{err}");
+    // clap wraps long help lines to the terminal width; compare a normalized
+    // form so the assertion is about content, not the wrapping column.
+    let help = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(help.contains("--duplicate-keys <POLICY>"), "{help}");
+    assert!(
+        help.contains("[possible values: as_is, error, last_wins, first_wins]"),
+        "{help}"
+    );
+    assert!(help.contains("[default: as_is]"), "{help}");
+    // Q3: the help states that the policy is a parse-time choice, so --json
+    // reads back the policy's result rather than the raw input.
+    assert!(
+        help.contains("re-serialization reflects the chosen policy too"),
+        "{help}"
+    );
+}
+
+#[test]
+fn from_json_rejects_unknown_and_kebab_case_policies_with_exit_two() {
+    for bad in ["bogus", "first-wins"] {
+        let (code, out, err) = from_json(&["--duplicate-keys", bad], r#"{"a":1}"#);
+        assert_eq!(code, Some(2), "policy {bad:?}: {err}");
+        assert!(out.is_empty(), "{out}");
+        assert!(
+            err.contains("invalid value") && err.contains("--duplicate-keys <POLICY>"),
+            "{err}"
+        );
+        assert!(err.contains("as_is, error, last_wins, first_wins"), "{err}");
+    }
+}
+
+#[test]
+fn from_json_default_is_byte_identical_to_as_is_and_last_wins() {
+    // AC2/AC3: every dialect's no-flag path matches both explicit spellings
+    // byte for byte, and keeps the historic last-wins output.
+    let cases: &[(&[&str], &str)] = &[
+        (&[], r#"{"a":1,"a":2}"#),
+        (&["--jsonc"], r#"{"a":1, /*c*/ "a":2}"#),
+        (&["--json5"], "{a:1, '\\x61':2,}"),
+    ];
+    for (flags, input) in cases {
+        let mut base = vec!["--json"];
+        base.extend_from_slice(flags);
+        let (code, default, err) = from_json(&base, input);
+        assert_eq!(code, Some(0), "{err}");
+        assert_eq!(default, "{\n  \"a\": 2\n}\n", "{default}");
+        for explicit in ["as_is", "last_wins"] {
+            let mut argv = base.clone();
+            argv.extend_from_slice(&["--duplicate-keys", explicit]);
+            let (code, out, err) = from_json(&argv, input);
+            assert_eq!(code, Some(0), "{err}");
+            assert_eq!(out, default, "policy {explicit}");
+            assert!(err.is_empty(), "{err}");
+        }
+    }
+}
+
+#[test]
+fn from_json_policy_matrix_across_three_dialects() {
+    // AC6/AC7: four policies x strict / JSONC / JSON5. The first-wins and
+    // last-wins values are compared through --json so a policy that only
+    // touched the YAML emitter cannot pass.
+    let cases: &[(&[&str], &str)] = &[
+        (&[], r#"{"a":1,"a":2}"#),
+        (&["--jsonc"], r#"{"a":1, /*c*/ "a":2}"#),
+        (&["--json5"], "{a:1, '\\x61':2,}"),
+    ];
+    for (flags, input) in cases {
+        let mut accept_args = vec!["--json"];
+        accept_args.extend_from_slice(flags);
+        for (policy, expected) in [
+            ("first_wins", "{\n  \"a\": 1\n}\n"),
+            ("last_wins", "{\n  \"a\": 2\n}\n"),
+        ] {
+            let mut argv = accept_args.clone();
+            argv.extend_from_slice(&["--duplicate-keys", policy]);
+            let (code, out, err) = from_json(&argv, input);
+            assert_eq!(code, Some(0), "{policy} {flags:?}: {err}");
+            assert_eq!(out, expected, "{policy} {flags:?}");
+            assert!(err.is_empty(), "{err}");
+        }
+        let mut refuse_args = accept_args;
+        refuse_args.extend_from_slice(&["--duplicate-keys", "error"]);
+        let (code, out, err) = from_json(&refuse_args, input);
+        assert_eq!(code, Some(1), "{flags:?}: {err}");
+        assert!(out.is_empty(), "{out}");
+        assert!(
+            err.contains("pyq: JSON parse error: duplicate key: a"),
+            "{err}"
+        );
+        assert!(err.contains(" at $.a"), "{err}");
+        assert!(err.contains("(line "), "{err}");
+        assert!(err.contains("col "), "{err}");
+        assert!(err.contains("0-indexed"), "{err}");
+    }
+}
+
+#[test]
+fn from_json_error_policy_only_refuses_duplicates() {
+    // AC4: a clean document under `error` succeeds in every dialect, and a
+    // non-duplicate syntax fault keeps its original refusal text.
+    let cases: &[(&[&str], &str, &str)] = &[
+        (&[], r#"{"a":1,"b":2}"#, "a: 1\nb: 2\n"),
+        (&["--jsonc"], r#"{"a":1, /*c*/ "b":2}"#, "a: 1\nb: 2  # c\n"),
+        (&["--json5"], "{a:1, b:'x',}", "a: 1\nb: 'x'\n"),
+    ];
+    for (flags, input, expected) in cases {
+        let mut argv = vec!["--duplicate-keys", "error"];
+        argv.extend_from_slice(flags);
+        let (code, out, err) = from_json(&argv, input);
+        assert_eq!(code, Some(0), "{flags:?}: {err}");
+        assert_eq!(out, *expected, "{flags:?}");
+        assert!(err.is_empty(), "{err}");
+    }
+    let (code, out, err) = from_json(&["--duplicate-keys", "error"], r#"{"a":}"#);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert_eq!(
+        err.trim_end(),
+        "pyq: JSON parse error: expected a JSON value at line 1 column 6"
+    );
+}
+
+#[test]
+fn from_json_error_diagnostic_carries_the_nested_path() {
+    let (code, out, err) = from_json(&["--duplicate-keys", "error"], r#"{"outer":{"k":1,"k":2}}"#);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("duplicate key: k at $.outer.k"), "{err}");
+    assert!(err.contains("(line "), "{err}");
+    // Same name under two sibling objects is not a duplicate.
+    let (code, out, err) = from_json(
+        &["--duplicate-keys", "error"],
+        r#"{"a":{"k":1},"b":{"k":2}}"#,
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "a:\n  k: 1\nb:\n  k: 2\n");
+}
+
+#[test]
+fn from_json_error_decodes_escaped_keys_before_comparing() {
+    // \uXXXX (strict) and \xNN (JSON5) normalize to the same key name.
+    let (code, out, err) = from_json(&["--duplicate-keys", "error"], r#"{"a":1,"\u0061":2}"#);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("duplicate key: a at $.a"), "{err}");
+}
+
+#[test]
+fn from_json_policies_keep_the_first_key_position() {
+    // AC3/AC5: a repeat never moves `a` behind `b`; only the winning value
+    // changes. The JSON emitter makes the order observable.
+    let input = r#"{"a":1,"b":2,"a":3}"#;
+    for (policy, expected) in [
+        ("as_is", "{\n  \"a\": 3,\n  \"b\": 2\n}\n"),
+        ("last_wins", "{\n  \"a\": 3,\n  \"b\": 2\n}\n"),
+        ("first_wins", "{\n  \"a\": 1,\n  \"b\": 2\n}\n"),
+    ] {
+        let (code, out, err) = from_json(&["--json", "--duplicate-keys", policy], input);
+        assert_eq!(code, Some(0), "{policy}: {err}");
+        assert_eq!(out, expected, "{policy}");
+    }
+}
+
+#[test]
+fn from_json_first_wins_rehomes_a_comment_onto_the_survivor() {
+    // The engine moves the dropped pair's note to the kept value; the CLI
+    // must not lose it while applying the policy.
+    let (code, out, err) = from_json(
+        &["--jsonc", "--duplicate-keys", "first_wins"],
+        r#"{"a":/*x*/1,"a":2}"#,
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert!(out.contains("a: 1"), "{out}");
+    assert!(out.contains("# x"), "{out}");
+}
+
+#[test]
+fn from_json_policy_composes_with_get_and_verbs() {
+    let (code, out, err) = from_json(
+        &["--duplicate-keys", "first_wins", "--get", "$.a"],
+        r#"{"a":1,"a":2}"#,
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "1\n");
+    let (code, out, err) = from_json(
+        &[
+            "--duplicate-keys",
+            "first_wins",
+            "--json",
+            "--select",
+            ".a == 1",
+        ],
+        r#"{"a":1,"a":2}"#,
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert!(out.contains("\"a\": 1"), "{out}");
+    assert!(!out.contains("\"a\": 2"), "{out}");
+}
+
+#[test]
+fn from_json_native_argv_carries_the_new_option_through_compat() {
+    // Q8: `from-json` is a native command, so the compat shell must hand the
+    // argv to clap untouched - including the new long option.
+    let (code, out, err) = from_json(
+        &["--duplicate-keys", "first_wins", "--json"],
+        r#"{"a":1,"a":2}"#,
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "{\n  \"a\": 1\n}\n");
+    // --json5 still subsumes --jsonc when a policy is present.
+    let (code, out, err) = from_json(
+        &[
+            "--json5",
+            "--jsonc",
+            "--duplicate-keys",
+            "first_wins",
+            "--json",
+        ],
+        "{a:1, '\\x61':2,}",
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "{\n  \"a\": 1\n}\n");
+}
