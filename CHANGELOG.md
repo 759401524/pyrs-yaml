@@ -16,6 +16,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   invalid value is refused by clap with exit 2. Omitting the flag keeps the previous behavior
   byte-for-byte.
 
+- **Rust `pyq --input jsonc|json5` read paths accept `--duplicate-keys`** — `get`, `diff`,
+  `merge`, `to-json`, `to-toml` and `validate` now expose the same four policies as
+  `from-json` and the Python `load_jsonc` / `load_json5` API: `as_is` (default), `error`,
+  `last_wins` and `first_wins`. Extension-based `auto` detection activates the policy;
+  stdin needs an explicit `--input jsonc|json5`. `--input json` goes through the YAML
+  engine and is deliberately unaffected, as is `--all-docs`. Omitting the flag keeps
+  the previous output byte-for-byte.
+
 ### Changed
 
 - **Duplicate-key refusals now carry a path and source position** — `ParseError::DuplicateKey`

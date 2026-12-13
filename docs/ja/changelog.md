@@ -24,6 +24,14 @@ status: new
   拒否はキー・JSONPath・0 起点の位置を stderr に出して終了コード `1`、不正な値は clap が
   終了コード `2` で拒否します。フラグ省略時の動作はバイト単位で不変です。
 
+- **Rust 版 `pyq --input jsonc|json5` 読み込み経路が `--duplicate-keys` に対応** —
+  `get`、`diff`、`merge`、`to-json`、`to-toml`、`validate` が `from-json` および Python
+  `load_jsonc` / `load_json5` API と同じ 4 つのポリシーを使えるようになりました:
+  `as_is`（既定）、`error`、`last_wins`、`first_wins`。拡張子による `auto` 判定で
+  ポリシーが有効になり、stdin では `--input jsonc|json5` の明示が必要です。
+  `--input json` は YAML エンジンを通るため意図的に対象外で、`--all-docs` も影響を
+  受けません。フラグ省略時の出力はバイト単位で不変です。
+
 #### 変更
 
 - **重複キーの拒否にキーパスとソース位置が追加されました** — `ParseError::DuplicateKey` のペイロード

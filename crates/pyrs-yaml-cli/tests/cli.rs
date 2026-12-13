@@ -1139,3 +1139,801 @@ fn from_json_native_argv_carries_the_new_option_through_compat() {
     assert_eq!(code, Some(0), "{err}");
     assert_eq!(out, "{\n  \"a\": 1\n}\n");
 }
+
+// --- R14: `--input jsonc|json5 --duplicate-keys` ----------------------------
+
+/// The two JSON-family dialects this change covers. Both carry a repeated
+/// member name; JSON5 additionally exercises its extended syntax.
+const R14_JSONC: &str = r#"{"a":1, /*c*/ "a":2}"#;
+const R14_JSON5: &str = "{a:1, '\\x61':2,}";
+
+/// `(dialect, source, compact last JSON, compact first JSON,
+///  get last, get first, to-toml first)`. The JSONC case keeps the block
+/// comment on the surviving scalar, so the non-JSON emitters differ from
+/// the JSON5 case; that is carried explicitly rather than assumed away.
+const R14_DIALECTS: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
+    (
+        "jsonc",
+        R14_JSONC,
+        "{\"a\":2}\n",
+        "{\"a\":1}\n",
+        "2  # c\n",
+        "1  # c\n",
+        "a = 1 # c\n",
+    ),
+    (
+        "json5",
+        R14_JSON5,
+        "{\"a\":2}\n",
+        "{\"a\":1}\n",
+        "2\n",
+        "1\n",
+        "a = 1\n",
+    ),
+];
+
+fn r14_to_json(dialect: &str, policy: &str, input: &str) -> (Option<i32>, String, String) {
+    run_with_stdin(
+        &[
+            "to-json",
+            "--input",
+            dialect,
+            "--duplicate-keys",
+            policy,
+            "--indent",
+            "0",
+            "-",
+        ],
+        input,
+    )
+}
+
+fn r14_to_json_default(dialect: &str, input: &str) -> (Option<i32>, String, String) {
+    run_with_stdin(
+        &["to-json", "--input", dialect, "--indent", "0", "-"],
+        input,
+    )
+}
+
+fn r14_get(dialect: &str, policy: &str, input: &str) -> (Option<i32>, String, String) {
+    run_with_stdin(
+        &[
+            "get",
+            ".a",
+            "--input",
+            dialect,
+            "--duplicate-keys",
+            policy,
+            "-",
+        ],
+        input,
+    )
+}
+
+/// clap help must advertise the flag on every command that exposes it, and
+/// must not advertise it on ToCsv (whose `--input` is an output dialect).
+fn r14_assert_help(command: &str, has_flag: bool) {
+    let (code, out, err) = run(&[command, "--help"]);
+    assert_eq!(code, Some(0), "{command}: {err}");
+    let help = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    if has_flag {
+        assert!(
+            help.contains("--duplicate-keys <POLICY>"),
+            "{command}: {help}"
+        );
+        assert!(
+            help.contains("[possible values: as_is, error, last_wins, first_wins]"),
+            "{command}: {help}"
+        );
+        assert!(help.contains("[default: as_is]"), "{command}: {help}");
+    } else {
+        assert!(!help.contains("--duplicate-keys"), "{command}: {help}");
+    }
+}
+
+#[test]
+fn r14_every_exposed_command_lists_the_policy_in_help() {
+    // Q2: the five flattened commands plus Validate expose it; ToCsv does not.
+    for command in ["to-json", "get", "diff", "merge", "to-toml", "validate"] {
+        r14_assert_help(command, true);
+    }
+    r14_assert_help("to-csv", false);
+}
+
+#[test]
+fn r14_invalid_and_kebab_case_policies_are_rejected_with_exit_two() {
+    for command in ["to-json", "get", "validate"] {
+        for bad in ["bogus", "first-wins"] {
+            let mut argv = vec![command, "--duplicate-keys", bad, "-"];
+            if command == "get" {
+                argv.insert(1, ".a");
+            }
+            let (code, out, err) = run_with_stdin(&argv, r#"{"a":1}"#);
+            assert_eq!(code, Some(2), "{command} {bad}: {err}");
+            assert!(out.is_empty(), "{command} {bad}: {out}");
+            assert!(
+                err.contains("invalid value") && err.contains("--duplicate-keys <POLICY>"),
+                "{command} {bad}: {err}"
+            );
+            assert!(err.contains("as_is, error, last_wins, first_wins"), "{err}");
+        }
+    }
+}
+
+#[test]
+fn r14_default_is_byte_identical_to_as_is_and_last_wins() {
+    // AC2/AC5: omitting the flag is exactly the streaming dialect default,
+    // which is also what the two explicit spellings produce.
+    for (dialect, source, last, _, get_last, _, _) in R14_DIALECTS {
+        let (code, default, err) = r14_to_json_default(dialect, source);
+        assert_eq!(code, Some(0), "{dialect}: {err}");
+        assert_eq!(default, *last, "{dialect}");
+        for policy in ["as_is", "last_wins"] {
+            let (code, out, err) = r14_to_json(dialect, policy, source);
+            assert_eq!(code, Some(0), "{dialect} {policy}: {err}");
+            assert_eq!(out, default, "{dialect} {policy}");
+            assert!(err.is_empty(), "{err}");
+        }
+        let (code, default_get, err) =
+            run_with_stdin(&["get", ".a", "--input", dialect, "-"], source);
+        assert_eq!(code, Some(0), "{dialect}: {err}");
+        assert_eq!(default_get, *get_last, "{dialect}");
+        let (code, out, err) = r14_get(dialect, "as_is", source);
+        assert_eq!(code, Some(0), "{err}");
+        assert_eq!(out, default_get, "{dialect} as_is");
+    }
+}
+
+#[test]
+fn r14_four_policies_across_two_dialects_for_to_json_and_get() {
+    // AC3/AC4/AC5/AC7: 4 policies x 2 dialects, on the two representative
+    // commands. --indent 0 makes the emitted value directly comparable.
+    for (dialect, source, last, first, get_last, get_first, _) in R14_DIALECTS {
+        for (policy, expected, get_expected) in [
+            ("as_is", *last, *get_last),
+            ("last_wins", *last, *get_last),
+            ("first_wins", *first, *get_first),
+        ] {
+            let (code, out, err) = r14_to_json(dialect, policy, source);
+            assert_eq!(code, Some(0), "{dialect} {policy}: {err}");
+            assert_eq!(out, expected, "{dialect} {policy}");
+            assert!(err.is_empty(), "{err}");
+
+            let (code, out, err) = r14_get(dialect, policy, source);
+            assert_eq!(code, Some(0), "{dialect} {policy}: {err}");
+            assert_eq!(out, get_expected, "{dialect} {policy}");
+        }
+        let (code, out, err) = r14_to_json(dialect, "error", source);
+        assert_eq!(code, Some(1), "{dialect} error: {err}");
+        assert!(out.is_empty(), "{dialect} error: {out}");
+        assert!(
+            err.contains("pyq: JSON parse error: duplicate key: a at $.a"),
+            "{dialect} error: {err}"
+        );
+        assert!(err.contains("(line ") && err.contains("0-indexed"), "{err}");
+
+        let (code, out, err) = r14_get(dialect, "error", source);
+        assert_eq!(code, Some(1), "{dialect} error: {err}");
+        assert!(out.is_empty(), "{dialect} error: {out}");
+        assert!(err.contains("duplicate key: a"), "{err}");
+    }
+}
+
+#[test]
+fn r14_error_policy_only_refuses_duplicate_keys() {
+    // AC4/AC6: JSONC comments and JSON5 trailing commas are still accepted
+    // under `error`; no document-level syntax is tightened by the policy.
+    for (dialect, source, expected) in [
+        ("jsonc", r#"{"a":1, /*c*/ "b":2}"#, "{\"a\":1,\"b\":2}\n"),
+        ("json5", "{a:1, b:'x',}", "{\"a\":1,\"b\":\"x\"}\n"),
+    ] {
+        let (code, out, err) = r14_to_json(dialect, "error", source);
+        assert_eq!(code, Some(0), "{dialect}: {err}");
+        assert_eq!(out, expected, "{dialect}");
+        assert!(err.is_empty(), "{err}");
+    }
+    // A malformed document keeps its original diagnostic and exit code.
+    let (code, out, err) = r14_to_json("jsonc", "error", r#"{"a":}"#);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert_eq!(
+        err.trim_end(),
+        "pyq: JSON parse error: expected a JSON value at line 1 column 6"
+    );
+}
+
+#[test]
+fn r14_key_position_stays_stable_and_nested_paths_are_precise() {
+    // AC5/AC7: the repeat never moves `a` behind `b`; only its value changes.
+    let source = r#"{"a":1,"b":2,"a":3}"#;
+    for (policy, expected) in [
+        ("as_is", "{\"a\":3,\"b\":2}\n"),
+        ("last_wins", "{\"a\":3,\"b\":2}\n"),
+        ("first_wins", "{\"a\":1,\"b\":2}\n"),
+    ] {
+        let (code, out, err) = r14_to_json("jsonc", policy, source);
+        assert_eq!(code, Some(0), "{policy}: {err}");
+        assert_eq!(out, expected, "{policy}");
+    }
+    // AC6: the refused key's full path is reported; sibling same-named keys
+    // in different objects are not duplicates.
+    let (code, out, err) = r14_to_json("json5", "error", "{outer:{k:1,'k':2,},}");
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("duplicate key: k at $.outer.k"), "{err}");
+    assert!(err.contains("0-indexed"), "{err}");
+    let (code, out, err) = r14_to_json("jsonc", "error", r#"{"a":{"k":1},"b":{"k":2}}"#);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "{\"a\":{\"k\":1},\"b\":{\"k\":2}}\n");
+}
+
+#[test]
+fn r14_input_opts_matches_from_json_byte_for_byte() {
+    // AC8: the two CLI paths share the engine and the policy translation, so
+    // whole-document JSON (`get '$' --json` vs `from-json --json`) is equal.
+    for (dialect, source, _, _, _, _, _) in R14_DIALECTS {
+        let flag = format!("--{dialect}");
+        for policy in ["as_is", "error", "last_wins", "first_wins"] {
+            let (code_a, out_a, err_a) = run_with_stdin(
+                &[
+                    "get",
+                    "$",
+                    "--input",
+                    dialect,
+                    "--duplicate-keys",
+                    policy,
+                    "--json",
+                    "-",
+                ],
+                source,
+            );
+            let (code_b, out_b, err_b) = run_with_stdin(
+                &[
+                    "from-json",
+                    flag.as_str(),
+                    "--duplicate-keys",
+                    policy,
+                    "--json",
+                    "-",
+                ],
+                source,
+            );
+            assert_eq!(code_a, code_b, "{dialect} {policy}: {err_a} / {err_b}");
+            assert_eq!(out_a, out_b, "{dialect} {policy}");
+            // Refusals agree down to the diagnostic string on both paths.
+            assert_eq!(err_a, err_b, "{dialect} {policy}");
+        }
+    }
+}
+
+#[test]
+fn r14_command_family_smoke_validate_toml_diff_and_merge() {
+    for (dialect, source, _, _, _, _, toml_first) in R14_DIALECTS {
+        // Validate: success prints `ok`; the refusal is the same JSON error.
+        let (code, out, err) = run_with_stdin(
+            &[
+                "validate",
+                "--input",
+                dialect,
+                "--duplicate-keys",
+                "first_wins",
+                "-",
+            ],
+            source,
+        );
+        assert_eq!(code, Some(0), "{dialect}: {err}");
+        assert_eq!(out, "ok\n", "{dialect}");
+        let (code, out, err) = run_with_stdin(
+            &[
+                "validate",
+                "--input",
+                dialect,
+                "--duplicate-keys",
+                "error",
+                "-",
+            ],
+            source,
+        );
+        assert_eq!(code, Some(1), "{dialect}: {err}");
+        assert!(out.is_empty(), "{out}");
+        assert!(err.contains("duplicate key: a"), "{err}");
+
+        // ToToml: the winning value is the one emitted.
+        let (code, out, err) = run_with_stdin(
+            &[
+                "to-toml",
+                "--input",
+                dialect,
+                "--duplicate-keys",
+                "first_wins",
+                "-",
+            ],
+            source,
+        );
+        assert_eq!(code, Some(0), "{dialect}: {err}");
+        assert_eq!(out, *toml_first, "{dialect}: {out}");
+    }
+
+    // Diff/Merge are two-document commands: one shared policy is applied to
+    // both inputs in base -> head order. `.json5` extensions make the format
+    // explicit without a flag, exercising the Auto -> Json5 dispatch too.
+    let dir = fixture_dir("r14-command-family");
+    let base = dir.join("base.json5");
+    let head = dir.join("head.json5");
+    std::fs::write(&base, "{a:1,'a':2,}").unwrap();
+    std::fs::write(&head, "{b:3,}").unwrap();
+    let base = base.to_str().unwrap();
+    let head = head.to_str().unwrap();
+
+    let (code, out, err) = run(&[
+        "diff",
+        "--input",
+        "json5",
+        "--duplicate-keys",
+        "error",
+        base,
+        head,
+    ]);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("duplicate key: a"), "{err}");
+
+    let (code, out, err) = run(&[
+        "merge",
+        "--input",
+        "json5",
+        "--duplicate-keys",
+        "last_wins",
+        base,
+        head,
+    ]);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "a: 2\nb: 3\n", "last_wins: {out}");
+    let (code, out, err) = run(&[
+        "merge",
+        "--input",
+        "json5",
+        "--duplicate-keys",
+        "first_wins",
+        base,
+        head,
+    ]);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "a: 1\nb: 3\n", "first_wins: {out}");
+
+    // A clean head with an equal first value makes `first_wins` a no-diff.
+    let equal_head = dir.join("equal.json5");
+    std::fs::write(&equal_head, "{a:1,}").unwrap();
+    let equal_head = equal_head.to_str().unwrap();
+    let (code, out, err) = run(&[
+        "diff",
+        "--input",
+        "json5",
+        "--duplicate-keys",
+        "first_wins",
+        base,
+        equal_head,
+    ]);
+    assert_eq!(code, Some(0), "first_wins diff: {err}");
+    assert!(out.is_empty(), "first_wins diff: {out}");
+    let (code, out, err) = run(&[
+        "diff",
+        "--input",
+        "json5",
+        "--duplicate-keys",
+        "last_wins",
+        base,
+        equal_head,
+    ]);
+    assert_eq!(code, Some(1), "last_wins diff: {err}");
+    assert_eq!(out, "~ .a: 2 -> 1\n", "last_wins diff: {out}");
+}
+
+#[test]
+fn r14_to_csv_keeps_the_historical_default_without_the_flag() {
+    // Q2: ToCsv deliberately does not expose the policy; a `.jsonc` source
+    // still takes the dialect default (last-wins) through Auto dispatch.
+    let dir = fixture_dir("r14-to-csv");
+    let file = dir.join("dup.jsonc");
+    std::fs::write(&file, r#"{"a":1,"a":2}"#).unwrap();
+    let file = file.to_str().unwrap();
+    let (code, out, err) = run(&["to-csv", file]);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "a\n2\n", "{out}");
+    let (code, _, err) = run(&["to-csv", "--duplicate-keys", "error", file]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("unexpected argument"), "{err}");
+}
+
+#[test]
+fn r14_stdin_needs_an_explicit_input_for_json_dialects() {
+    // Q4: without `--input jsonc|json5`, stdin falls to the YAML engine,
+    // which already refuses repeated keys; the flag cannot reach JSON.
+    let (code, out, err) = run_with_stdin(
+        &[
+            "to-json",
+            "--duplicate-keys",
+            "first_wins",
+            "--indent",
+            "0",
+            "-",
+        ],
+        r#"{"a":1,"a":2}"#,
+    );
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("pyq: duplicate key: a"), "{err}");
+    assert!(!err.contains("JSON parse error"), "{err}");
+
+    for (dialect, source, _, first, _, _, _) in R14_DIALECTS {
+        let (code, out, err) = r14_to_json(dialect, "first_wins", source);
+        assert_eq!(code, Some(0), "{dialect}: {err}");
+        assert_eq!(out, *first, "{dialect}");
+    }
+}
+
+#[test]
+fn r14_all_docs_leaves_the_policy_unconsumed() {
+    // Q6: `--all-docs` bypasses load_source for YAML/JSON streams and refuses
+    // JSONC/JSON5 explicitly; either way the new flag changes nothing.
+    for dialect in ["json", "jsonc"] {
+        let mut base = vec![
+            "to-json",
+            "--input",
+            dialect,
+            "--all-docs",
+            "--indent",
+            "0",
+            "-",
+        ];
+        let (code, plain_out, plain_err) = run_with_stdin(&base, r#"{"a":1,"a":2}"#);
+        for policy in ["as_is", "error", "first_wins"] {
+            base.extend_from_slice(&["--duplicate-keys", policy]);
+            let (code_p, out, err) = run_with_stdin(&base, r#"{"a":1,"a":2}"#);
+            assert_eq!(code_p, code, "{dialect} {policy}");
+            assert_eq!(out, plain_out, "{dialect} {policy}");
+            assert_eq!(err, plain_err, "{dialect} {policy}");
+            base.truncate(base.len() - 2);
+        }
+    }
+}
+
+#[test]
+fn r14_native_argv_carries_the_new_option_through_compat() {
+    // Q8: a pyq-shaped argv goes through compat::plan and then clap; the new
+    // long option must survive unchanged. (`arg0` is unstable on stable Rust,
+    // so the binary's own name is used as the compat shell's invocation name.)
+    let mut child = pyq()
+        .args([
+            "to-json",
+            "--input",
+            "jsonc",
+            "--duplicate-keys",
+            "first_wins",
+            "--indent",
+            "0",
+            "-",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("pyq failed to spawn");
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(R14_JSONC.as_bytes());
+    }
+    let out = child.wait_with_output().expect("pyq failed");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "{\"a\":1}\n");
+    assert!(out.stderr.is_empty());
+}
+
+/// One pre-change observation: name, argv, stdin, exit, stdout, stderr.
+type Golden<'a> = (
+    &'a str,
+    &'a [&'a str],
+    &'a str,
+    Option<i32>,
+    &'a str,
+    &'a str,
+);
+/// The file-dispatch variant owns its argv because the paths are per-test.
+type FileGolden<'a> = (&'a str, Vec<&'a str>, Option<i32>, &'a str, &'a str);
+
+/// AC2 golden: each row was captured from the pre-change binary at baseline
+/// `b4236915e` with no `--duplicate-keys` on the argv. A regression that
+/// changes any of exit/stdout/stderr fails here even if the new default still
+/// looks "plausible".
+const R14_BASELINE_GOLDENS: &[Golden<'static>] = &[
+    (
+        "to-json jsonc dup",
+        &["to-json", "--input", "jsonc", "--indent", "0", "-"],
+        r#"{"a":1, /*c*/ "a":2}"#,
+        Some(0),
+        "{\"a\":2}\n",
+        "",
+    ),
+    (
+        "to-json jsonc clean",
+        &["to-json", "--input", "jsonc", "--indent", "0", "-"],
+        r#"{"a":1, /*c*/ "b":2}"#,
+        Some(0),
+        "{\"a\":1,\"b\":2}\n",
+        "",
+    ),
+    (
+        "to-json jsonc pretty",
+        &["to-json", "--input", "jsonc", "-"],
+        r#"{"a":1, /*c*/ "a":2}"#,
+        Some(0),
+        "{\n  \"a\": 2\n}\n",
+        "",
+    ),
+    (
+        "get jsonc dup",
+        &["get", ".a", "--input", "jsonc", "-"],
+        r#"{"a":1, /*c*/ "a":2}"#,
+        Some(0),
+        "2  # c\n",
+        "",
+    ),
+    (
+        "get jsonc clean",
+        &["get", ".a", "--input", "jsonc", "-"],
+        r#"{"a":1, /*c*/ "b":2}"#,
+        Some(0),
+        "1\n",
+        "",
+    ),
+    (
+        "get json jsonc dup",
+        &["get", "$", "--input", "jsonc", "--json", "-"],
+        r#"{"a":1, /*c*/ "a":2}"#,
+        Some(0),
+        "{\n  \"a\": 2\n}\n",
+        "",
+    ),
+    (
+        "validate jsonc dup",
+        &["validate", "--input", "jsonc", "-"],
+        r#"{"a":1, /*c*/ "a":2}"#,
+        Some(0),
+        "ok\n",
+        "",
+    ),
+    (
+        "to-toml jsonc dup",
+        &["to-toml", "--input", "jsonc", "-"],
+        r#"{"a":1, /*c*/ "a":2}"#,
+        Some(0),
+        "a = 2 # c\n",
+        "",
+    ),
+    (
+        "to-json jsonc all-docs",
+        &["to-json", "--input", "jsonc", "--all-docs", "-"],
+        r#"{"a":1, /*c*/ "a":2}"#,
+        Some(1),
+        "",
+        "pyq: --all-docs only applies to YAML or JSON input\n",
+    ),
+    (
+        "to-json json5 dup",
+        &["to-json", "--input", "json5", "--indent", "0", "-"],
+        "{a:1, '\\x61':2,}",
+        Some(0),
+        "{\"a\":2}\n",
+        "",
+    ),
+    (
+        "to-json json5 clean",
+        &["to-json", "--input", "json5", "--indent", "0", "-"],
+        "{a:1, b:'x',}",
+        Some(0),
+        "{\"a\":1,\"b\":\"x\"}\n",
+        "",
+    ),
+    (
+        "to-json json5 pretty",
+        &["to-json", "--input", "json5", "-"],
+        "{a:1, '\\x61':2,}",
+        Some(0),
+        "{\n  \"a\": 2\n}\n",
+        "",
+    ),
+    (
+        "get json5 dup",
+        &["get", ".a", "--input", "json5", "-"],
+        "{a:1, '\\x61':2,}",
+        Some(0),
+        "2\n",
+        "",
+    ),
+    (
+        "get json5 clean",
+        &["get", ".a", "--input", "json5", "-"],
+        "{a:1, b:'x',}",
+        Some(0),
+        "1\n",
+        "",
+    ),
+    (
+        "get json json5 dup",
+        &["get", "$", "--input", "json5", "--json", "-"],
+        "{a:1, '\\x61':2,}",
+        Some(0),
+        "{\n  \"a\": 2\n}\n",
+        "",
+    ),
+    (
+        "validate json5 dup",
+        &["validate", "--input", "json5", "-"],
+        "{a:1, '\\x61':2,}",
+        Some(0),
+        "ok\n",
+        "",
+    ),
+    (
+        "to-toml json5 dup",
+        &["to-toml", "--input", "json5", "-"],
+        "{a:1, '\\x61':2,}",
+        Some(0),
+        "a = 2\n",
+        "",
+    ),
+    (
+        "to-json json5 all-docs",
+        &["to-json", "--input", "json5", "--all-docs", "-"],
+        "{a:1, '\\x61':2,}",
+        Some(1),
+        "",
+        "pyq: --all-docs only applies to YAML or JSON input\n",
+    ),
+    (
+        "to-json stdin plain dup",
+        &["to-json", "--indent", "0", "-"],
+        r#"{"a":1,"a":2}"#,
+        Some(1),
+        "",
+        "pyq: duplicate key: a\n",
+    ),
+    (
+        "to-json stdin yaml",
+        &["to-json", "--indent", "0", "-"],
+        "a: 1\nb: 2\n",
+        Some(0),
+        "{\"a\":1,\"b\":2}\n",
+        "",
+    ),
+];
+
+#[test]
+fn r14_default_output_matches_pre_change_baseline() {
+    for (name, argv, stdin, exit, stdout, stderr) in R14_BASELINE_GOLDENS {
+        let (code, out, err) = run_with_stdin(argv, stdin);
+        assert_eq!(code, *exit, "{name} exit\nstderr: {err}");
+        assert_eq!(out, *stdout, "{name} stdout");
+        assert_eq!(err, *stderr, "{name} stderr");
+    }
+
+    // File-dispatch cases use a per-test scratch dir: exit/stdout/stderr are
+    // again the baseline values, with the paths substituted at run time.
+    let dir = fixture_dir("r14-baseline");
+    for (file, text) in [
+        ("dup.jsonc", R14_JSONC),
+        ("dup.json5", R14_JSON5),
+        ("dup.yaml", "a: 1\n"),
+        ("dup.json", r#"{"a":1,"a":2}"#),
+        ("base.jsonc", R14_JSONC),
+        ("head.jsonc", r#"{"b":2}"#),
+    ] {
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    let path = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let p_jsonc = path("dup.jsonc");
+    let p_json5 = path("dup.json5");
+    let p_yaml = path("dup.yaml");
+    let p_json = path("dup.json");
+    let p_base = path("base.jsonc");
+    let p_head = path("head.jsonc");
+
+    let file_cases: &[FileGolden<'_>] = &[
+        (
+            "to-json auto jsonc",
+            vec!["to-json", "--indent", "0", p_jsonc.as_str()],
+            Some(0),
+            "{\"a\":2}\n",
+            "",
+        ),
+        (
+            "validate auto jsonc",
+            vec!["validate", "--input", "auto", p_jsonc.as_str()],
+            Some(0),
+            "ok\n",
+            "",
+        ),
+        (
+            "to-json auto json5",
+            vec!["to-json", "--indent", "0", p_json5.as_str()],
+            Some(0),
+            "{\"a\":2}\n",
+            "",
+        ),
+        (
+            "validate auto json5",
+            vec!["validate", "--input", "auto", p_json5.as_str()],
+            Some(0),
+            "ok\n",
+            "",
+        ),
+        (
+            "to-json auto yaml",
+            vec!["to-json", "--indent", "0", p_yaml.as_str()],
+            Some(0),
+            "{\"a\":1}\n",
+            "",
+        ),
+        (
+            "validate auto yaml",
+            vec!["validate", "--input", "auto", p_yaml.as_str()],
+            Some(0),
+            "ok\n",
+            "",
+        ),
+        (
+            "to-json auto json",
+            vec!["to-json", "--indent", "0", p_json.as_str()],
+            Some(1),
+            "",
+            "pyq: duplicate key: a\n",
+        ),
+        (
+            "validate auto json",
+            vec!["validate", "--input", "auto", p_json.as_str()],
+            Some(1),
+            "",
+            "pyq: duplicate key: a\n",
+        ),
+        (
+            "diff auto jsonc",
+            vec!["diff", p_base.as_str(), p_head.as_str()],
+            Some(1),
+            "- .a: 2\n+ .b: 2\n",
+            "",
+        ),
+        (
+            "merge auto jsonc",
+            vec!["merge", p_base.as_str(), p_head.as_str()],
+            Some(0),
+            "a: 2  # c\nb: 2\n",
+            "",
+        ),
+    ];
+    let paths: Vec<String> = [
+        path("dup.jsonc"),
+        path("dup.json5"),
+        path("dup.yaml"),
+        path("dup.json"),
+        path("base.jsonc"),
+        path("head.jsonc"),
+    ]
+    .into_iter()
+    .collect();
+    for (name, argv, exit, stdout, stderr) in file_cases {
+        let owned: Vec<String> = argv.iter().map(|s| s.to_string()).collect();
+        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+        // Sanity: every path in the table is one of our scratch fixtures.
+        for arg in &refs {
+            if arg.contains(std::path::MAIN_SEPARATOR) {
+                assert!(
+                    paths.iter().any(|p| p == arg),
+                    "{name}: unexpected path {arg}"
+                );
+            }
+        }
+        let (code, out, err) = run(&refs);
+        assert_eq!(code, *exit, "{name} exit\nstderr: {err}");
+        assert_eq!(out, *stdout, "{name} stdout");
+        assert_eq!(err, *stderr, "{name} stderr");
+    }
+}
