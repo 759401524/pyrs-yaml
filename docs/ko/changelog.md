@@ -16,6 +16,12 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.1] — 2026-12-15
+
+<details markdown="1">
+<summary>값만 읽는 고속 경로 확대 · JSON 계열 중복 키 정책 · AST 없는 JSON5 경로 · 단일 `pyq`
+JSON 엔진 · 로컬 candidate-sync 가드</summary>
+
 #### 추가
 
 - **값만 읽는 YAML 로드가 트리를 만들지 않는 경로 지원 범위 확대** — 따옴표·평면 스칼라·주석
@@ -252,6 +258,8 @@ status: new
   — tag가 아닌 ref에서는 모든 leg가 green인데 게시 단계만 skipped되어 게시 성공으로 오해할 수
   있었다. 실행 제목을 빌드 canary로 명시하고 Release job은 `refs/tags/`에서만 실행하도록 제한했으며,
   `tests/test_publish_toolchain.py`가 두 조건을 함께 검증한다.
+
+</details>
 
 ### [v0.20.0] — 2026-12-05
 

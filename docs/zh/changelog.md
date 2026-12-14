@@ -18,6 +18,12 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.1] — 2026-12-15
+
+<details markdown="1">
+<summary>纯取值加载快路径扩展 · JSON 家族重复键策略 · 无 AST 的 JSON5 路线 · 统一 `pyq` JSON
+引擎 · 本地 candidate-sync 守卫</summary>
+
 #### 新增
 
 - **更多纯取值 YAML 加载无需构建树** —— 当引号内、纯量或注释中出现 `&`（例如 URL 查询串
@@ -210,6 +216,8 @@ status: new
   非 tag ref 上曾出现所有 leg 全绿、三个发布步骤却全部跳过的运行，容易被误读为发布成功。
   运行标题现在明确标记为构建 canary，Release job 仅在 `refs/tags/` 上运行，
   `tests/test_publish_toolchain.py` 同时锁定这两个条件。
+
+</details>
 
 ### [v0.20.0] — 2026-12-05
 

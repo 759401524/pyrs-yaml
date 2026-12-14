@@ -16,6 +16,12 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.1] — 2026-12-15
+
+<details markdown="1">
+<summary>値のみ読み込みの高速経路拡大 · JSON ファミリの重複キー方針 · AST なしの JSON5 経路 ·
+単一 `pyq` JSON エンジン · ローカル candidate-sync ガード</summary>
+
 #### 追加
 
 - **値のみを読み込む YAML で木構造を構築しない経路が対象拡大** — 引用符・プレーンスカラー・
@@ -253,6 +259,8 @@ status: new
   — tag 以外の ref ではすべての leg が green なのに公開ステップだけが skipped となり、公開成功と誤読
   できた。実行名をビルド canary と明示し、Release job は `refs/tags/` のみに限定。両方を
   `tests/test_publish_toolchain.py` が同時に検証する。
+
+</details>
 
 ### [v0.20.0] — 2026-12-05
 

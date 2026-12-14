@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.20.1] — 2026-12-15
+
+<details markdown="1">
+<summary>Direct-load fast-path widening · duplicate-key policies across the JSON family ·
+AST-free JSON5 route · one `pyq` JSON engine · local candidate-sync guard</summary>
+<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
+
 ### Added
 
 - **Value-only YAML loads stay on the direct event-to-object path for more documents** —
@@ -250,12 +257,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the Release job only runs for `refs/tags/`, and a check in `tests/test_publish_toolchain.py`
   locks the two together.
 
+</details>
+
 ## [v0.20.0] — 2026-12-05
 
 <details markdown="1">
 <summary>CSV/TSV and read-only XML engines · typo hints in pyq · empty-body chomping across explicit
 keys</summary>
-<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
 
 ### Added
 

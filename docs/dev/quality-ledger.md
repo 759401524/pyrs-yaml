@@ -16130,3 +16130,14 @@ already documented in `docs/en/guides/formats.md` and needs no engine crate.
 
 These two are named but not open: they do not enter the two-review rule, because no milestone has
 committed to them. Promoting either requires a measured need and a scope, written in that order.
+
+### (nf) The v0.20.1 patch keeps a breaking CLI change visible (2026-12-15)
+
+The maintainer chose the patch number for a batch whose headline change is a migration: `pyq` reads
+`--input json|jsonc|json5` through one engine, so strict JSON takes last-wins duplicates by default,
+renders `get $` in block style and refuses the old YAML-only spellings. The five
+changelogs carry the BREAKING entry verbatim; the version number is a release decision,
+not a claim of compatibility. No Ir baseline was regenerated: every gate passed against the
+committed baseline, so no floor moved and no drift was accepted. The unit / integration row in
+`QUALITY_MATRIX.md` was re-derived with `scripts/quality_matrix.py --write-rows` (2,410 to
+2,430 Python test functions), not hand-transcribed.
