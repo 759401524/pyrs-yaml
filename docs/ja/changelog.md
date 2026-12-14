@@ -18,6 +18,12 @@ status: new
 
 #### 追加
 
+- **値のみを読み込む YAML で木構造を構築しない経路が対象拡大** — 引用符・プレーンスカラー・
+  コメント内の `&`（例: URL のクエリ `?a=1&b=2`）や正当な単一ドキュメントの終了記号 `...` でも、
+  `safe_load` / `safe_loads` / `YAML().safe_load*` はイベントからオブジェクトを直接生成する
+  経路を維持します。結果・キー順序・診断は不変です。実際のアンカー、エイリアス、タグ、
+  マージキー、暗黙キー、複数ドキュメントは引き続き AST 経路で権威ある診断を出します。
+
 - **Rust 版 `pyq from-json` が `--duplicate-keys` に対応** — `as_is`（既定）、`error`、
   `last_wins`、`first_wins` は厳密 JSON・JSONC・JSON5 で Python API `load_json*` の同名
   引数と一致します。`--json`、`--get`、絞り込み動詞と組み合わせ可能で、`error` による

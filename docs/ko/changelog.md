@@ -18,6 +18,12 @@ status: new
 
 #### 추가
 
+- **값만 읽는 YAML 로드가 트리를 만들지 않는 경로 지원 범위 확대** — 따옴표·평면 스칼라·주석
+  안의 `&`(예: URL 쿼리 `?a=1&b=2`)나 올바른 단일 문서 종료 표식 `...`에서도 `safe_load` /
+  `safe_loads` / `YAML().safe_load*`는 이벤트에서 객체를 직접 만드는 경로를 유지합니다. 결과,
+  키 순서, 진단은 바뀌지 않습니다. 실제 앵커, 별칭, 태그, 병합 키, 암묵 키, 여러 문서는 계속
+  AST 경로를 사용하며 권위 있는 진단을 제공합니다.
+
 - **Rust `pyq from-json`이 `--duplicate-keys`를 지원합니다** — `as_is`(기본값), `error`,
   `last_wins`, `first_wins`는 엄격 JSON·JSONC·JSON5에서 Python API `load_json*`의 같은
   인자와 일치합니다. `--json`, `--get`, 필터 동사와 함께 쓸 수 있고, `error` 거부 시
