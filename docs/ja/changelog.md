@@ -35,10 +35,29 @@ status: new
   `load_jsonc` / `load_json5` API と同じ 4 つのポリシーを使えるようになりました:
   `as_is`（既定）、`error`、`last_wins`、`first_wins`。拡張子による `auto` 判定で
   ポリシーが有効になり、stdin では `--input jsonc|json5` の明示が必要です。
-  `--input json` は YAML エンジンを通るため意図的に対象外で、`--all-docs` も影響を
-  受けません。フラグ省略時の出力はバイト単位で不変です。
+  この項目の元の対象範囲（`--input json` は対象外、`--all-docs` は影響なし）は
+  下記の統一エンジン移行告知で置き換えられました。JSONC/JSON5 ではフラグ省略時の
+  出力は引き続きバイト単位で不変です。
 
 #### 変更
+
+- **破壊的変更: `pyq` が JSON ファミリ全体を単一エンジンで読み込む** —
+  `--input json|jsonc|json5` はすべて `pyrs-json` を通るようになり、厳密 JSON でも
+  4 つの `--duplicate-keys` ポリシーが有効です。既定は last-wins（`as_is`）で、
+  明示的な `--input json`、`.json` ファイルを命中する `--input auto`、
+  stdin で `--input json` を明示した場合の 3 経路すべてが該当し、重複キーは
+  既定で拒否されなくなります。`error` は
+  `pyq: JSON parse error: duplicate key: ... at $.path (line N, col N, 0-indexed)`
+  で拒否し、構文エラーも同じ JSON 形式で終了コード `1`、stdout 空です。
+  `--schema` は JSON ファミリでは効果がなく、`--all-docs` は JSON を単一文書として
+  読み YAML の `---` 区切りを明示的に拒否し、`validate --input json` も同じ経路を
+  通ります。意図的な移行影響は次のとおりです: (1) 以前拒否されていた重複キーは
+  既定で最後の値を取るようになり、拒否を保つには `--duplicate-keys error` が必要;
+  (2) `get $ --input json` は flow 形式（`{"a": 1, "b": 2}`）から block 形式
+  (`a: 1\nb: 2`) に変わります（値は不変）; (3) 旧 YAML リーダーが受け付けた
+  非 JSON 表記 (`0x1F`, `010`, `.5`, 末尾カンマ, 引用符なしキー, コメント) は
+  `--input json` で拒否され、必要なら `--input json5` を使ってください。
+  Python API の動作は不変で、数値はソースの綴りを保持します。
 
 - **重複キーの拒否にキーパスとソース位置が追加されました** — `ParseError::DuplicateKey` のペイロード
   は `DuplicateKeyInfo` になりましたが、タプル variant、`Display`、四言語のメッセージはバイト単位で

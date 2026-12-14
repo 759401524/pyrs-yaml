@@ -102,6 +102,8 @@ pyq from-json --jsonc --duplicate-keys error app.jsonc # JSONC でも同じポ�
 pyq to-json --input jsonc --duplicate-keys error config.jsonc # --input 経路でも同じポリシー
 pyq get '.a' --input json5 --duplicate-keys first_wins data.json5 # load_json5(first_wins) と一致
 pyq validate --input jsonc --duplicate-keys error config.jsonc # 検査のみ、出力なし
+pyq to-json --input json --duplicate-keys error config.json # JSON ファミリも同じ 4 ポリシー
+pyq validate --input json config.json       # JSONC/JSON5 と同じエンジンで構文検査
 pyq from-ini settings.ini        # INI -> YAML（値はすべて文字列）
 pyq from-csv table.csv           # CSV -> YAML（ヘッダ行が各行のキーになる）
 pyq to-csv config.yaml           # YAML -> CSV
@@ -123,19 +125,23 @@ Python 版 CLI の動詞です: `pyrs-yaml validate --schema <schema.json>` を�
 引数と同一です。
 
 共有の `--input` オプション経由で読み込むコマンド（`get`、`diff`、`merge`、
-`to-json`、`to-toml`）と `validate --input jsonc|json5` も同じフラグを受け付け、
-4 つの値と既定値 `as_is` は同一です。対象は JSONC/JSON5 の読み込み経路のみです:
-`--input json` は YAML エンジンを通り（重複キーは既定で既に拒否される）ため意図的に
-対象外で、他の形式と `to-csv` も影響を受けません。`auto` モードは拡張子で
-JSONC/JSON5 を選びますが、stdin には拡張子がないため、ポリシーを効かせるには
-`--input jsonc` または `--input json5` を明示してください。`--all-docs` は
-上記の読み込み経路をバイパスするため、このフラグは効果を持ちません。
+`to-json`、`to-toml`、`validate`）も同じフラグを受け付け、4 つの値と既定値
+`as_is` は同一です。対象は**JSON ファミリ全体**です: `--input json|jsonc|json5`、
+`--input auto` が見つけた `.json*` ファイル、そして `--input json` を明示した
+stdin です。重複キーは既定で最後の値が勝ちます。`error` はキー・JSONPath・
+0 起点の位置を含む `pyq: JSON parse error:` で拒否します（終了コード `1`、
+stdout 空）。`--schema` は JSON ファミリでは効果がなく、数値はソースの綴りを
+保持します。他の形式と `to-csv` は影響を受けず、`--input` を明示しない stdin は
+引き続き YAML エンジンに流れます。
 
 入力形式は拡張子で判定（`.json`・`.jsonc`・`.json5`・`.toml`・`.ini`・`.csv`・`.tsv`）され、
-`--input yaml|json|jsonc|json5|toml|ini|csv|tsv` で上書きできます。YAML は JSON の上位互集合
-なので、JSON 内容は YAML 経路でもそのまま解析できます。JSONC/JSON5 内容は
-ネイティブ方言エンジンを経由し、コメントや JSON5 表記は AST に載るため、
-`pyq to-json --input jsonc --jsonc` でコメント保持の往復が可能です。
+`--input yaml|json|jsonc|json5|toml|ini|csv|tsv` で上書きできます。JSON ファミリは
+ネイティブの `pyrs-json` リーダーを使い、`--input json` は厳密な RFC 8259 です:
+16/8 進数、`.5`、末尾カンマ、引用符なしキー、コメントは拒否されます（必要なら
+`--input json5` を使ってください）。JSONC/JSON5 のコメントは AST に載るため、
+`pyq to-json --input jsonc --jsonc` でコメント保持の往復が可能です。`--all-docs` では
+JSON を単一文書として読み（`to-json -A` は 1 要素の配列で包む）、YAML の `---`
+区切りは明示的に拒否します。`validate --input json` も同じ経路を通ります。
 
 ## 比較とマージ
 
@@ -248,7 +254,7 @@ pyq completion powershell > pyq.ps1                 # PowerShell
   `pyrs-yaml` だけに存在します。`--raw`、`--json`、`--no-doc` と絞り込み動詞
   （`select`、`sort`、`unique`、…）は `pyq` だけです。両 CLI に
   `--duplicate-keys` はありますが、対象コマンドが異なります: `pyq` では
-  `from-json --jsonc|--json5` と `--input jsonc|--json5` の読み込み経路
+  `from-json --json|--jsonc|--json5` と `--input json|jsonc|json5` の読み込み経路
   （`get`、`diff`、`merge`、`to-json`、`to-toml`、`validate`）が
   `as_is`、`error`、`last_wins`、`first_wins`（既定 `as_is`）を受け付けます。
   Python CLI の `from-json*` コマンドにはこのフラグがありません。Python CLI で

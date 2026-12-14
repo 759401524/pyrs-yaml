@@ -35,11 +35,30 @@ status: new
   `get`, `diff`, `merge`, `to-json`, `to-toml`, `validate`가 `from-json` 및 Python
   `load_jsonc` / `load_json5` API와 같은 네 가지 정책을 사용할 수 있습니다:
   `as_is`(기본값), `error`, `last_wins`, `first_wins`. 확장자 기반 `auto` 판별로 정책이
-  적용되며, stdin에서는 `--input jsonc|json5`를 명시해야 합니다. `--input json`은
-  YAML 엔진을 거치므로 의도적으로 제외되고 `--all-docs`도 영향을 받지 않습니다.
-  플래그를 생략하면 출력이 바이트 단위로 그대로 유지됩니다.
+  적용되며, stdin에서는 `--input jsonc|json5`를 명시해야 합니다. 이 항목의 원래
+  범위 설명(`--input json` 제외, `--all-docs` 영향 없음)은 아래의 통합 엔진 마이그레이션
+  공지로 대체되었습니다. JSONC/JSON5에서는 플래그를 생략해도 출력이 바이트 단위로
+  그대로 유지됩니다.
 
 #### 변경
+
+- **변경(호환성 깨짐): `pyq`가 JSON 계열 전체를 단일 엔진으로 읽습니다** —
+  `--input json|jsonc|json5`가 모두 `pyrs-json`을 거치므로 엄격 JSON에서도 네 가지
+  `--duplicate-keys` 정책이 적용됩니다. 기본값은 last-wins(`as_is`)이며 명시적인
+  `--input json`, `.json` 파일을 찾은 `--input auto`, stdin에서 `--input json`을
+  명시한 세 경로 모두 해당합니다. 중복 키는 기본적으로 더 이상 거부되지 않습니다.
+  `error`는 `pyq: JSON parse error: duplicate key: ... at $.path (line N, col N,
+  0-indexed)`로 거부하고 구문 오류도 같은 JSON 형식, 종료 코드 `1`, 빈 stdout을
+  사용합니다. `--schema`는 JSON 계열에서 효과가 없고, `--all-docs`는 JSON을 단일
+  문서로 읽으며 YAML `---` 구분자를 명시적으로 거부합니다. `validate --input json`도
+  같은 경로를 따릅니다. 의도한 마이그레이션 영향은 다음과 같습니다:
+  (1) 예전에 거부되던 중복 키가 기본적으로 마지막 값을 취하므로 거부를 유지하려면
+  `--duplicate-keys error`를 전달해야 합니다;
+  (2) `get $ --input json`이 flow 형식(`{"a": 1, "b": 2}`)에서 block 형식
+  (`a: 1\nb: 2`)으로 바뀝니다(값은 동일);
+  (3) 기존 YAML 판독기가 받아들이던 비 JSON 표기(`0x1F`, `010`, `.5`, 후행 쉼표,
+  따옴표 없는 키, 주석)가 `--input json`에서 거부되므로 필요한 경우 `--input json5`를
+  사용하세요. Python API 동작은 바뀌지 않으며 숫자는 원본 표기를 유지합니다.
 
 - **중복 키 거부에 키 경로와 소스 위치가 포함됩니다** — `ParseError::DuplicateKey`의 페이로드가
   `DuplicateKeyInfo`로 바뀌었지만 튜플 variant, `Display`, 네 언어 메시지는 바이트 단위로
