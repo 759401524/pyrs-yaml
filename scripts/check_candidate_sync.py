@@ -232,6 +232,14 @@ def check(root: pathlib.Path, ledger: pathlib.Path) -> tuple[int, int, int, int,
 
 
 def main(argv: list[str]) -> int:
+    # A Windows console defaults to a legacy code page, which escapes the Chinese
+    # diagnostics below as literal \uXXXX even when the caller decodes UTF-8.
+    # Reconfigure both streams so the bytes a reader sees do not depend on the host.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=os.environ.get("CANDIDATE_SYNC_ROOT"))
     parser.add_argument("--candidates", default=os.environ.get("CANDIDATE_SYNC_FILE"))
