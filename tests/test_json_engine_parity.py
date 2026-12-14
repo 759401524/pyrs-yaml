@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 from typing import Any, Callable
 
@@ -49,6 +50,11 @@ def _pyq_binary() -> pathlib.Path:
     exe = "pyq.exe" if os.name == "nt" else "pyq"
     binary: pathlib.Path = REPO_ROOT / "target" / "debug" / exe
     if not binary.is_file():
+        if shutil.which("cargo") is None:
+            pytest.skip(
+                "cargo is unavailable in this wheel leg; CLI parity needs the built pyq binary",
+                allow_module_level=True,
+            )
         subprocess.run(
             ["cargo", "build", "-p", "pyrs-yaml-cli", "--quiet"],
             cwd=REPO_ROOT,
