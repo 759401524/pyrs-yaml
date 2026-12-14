@@ -1,19 +1,19 @@
 ---
 title: アーキテクチャ
 lang: ja-JP
-description: pyrs-yaml の 10 クレートから成るワークスペース、4 つの依存レイヤー、YAML ハブを中心とする 5 つのエンジン、そして記述の陳腐化を防ぐゲート。
+description: pyrs-yaml の 11 クレートから成るワークスペース、4 つの依存レイヤー、YAML ハブを中心とする 5 つのエンジン、そして記述の陳腐化を防ぐゲート。
 tags:
   - docs
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## アーキテクチャ
 
 pyrs-yaml は PyO3 バインディングと `pyq` CLI を備えた純 Rust のエンジン群です。YAML が唯一
 編集可能なハブであり、他のフォーマットはすべてテキストをハブへ投影し、また戻す交換用の
-スポークです。ワークスペースは 4 つのレイヤーに分かれた 10 クレートで構成され、依存は
+スポークです。ワークスペースは 4 つのレイヤーに分かれた 11 クレートで構成され、依存は
 下方向だけを指します。
 
 ### 4 つのレイヤー
@@ -35,7 +35,7 @@ graph TB
     L3["L3 · 周縁 — pyrs-yaml, pyrs-yaml-cli"]
     L2["L2 · エンジン — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
     L1["L1 · イベント — pyrs-event"]
-    L0["L0 · 語彙 — pyrs-ast, pyrs-schema"]
+    L0["L0 · 語彙 — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
     L2 --> L1
     L1 --> L0
@@ -43,12 +43,13 @@ graph TB
 
 ## ワークスペース構造
 
-ルートの `Cargo.toml` が宣言する 10 のメンバーをレイヤー別に示します。
+ルートの `Cargo.toml` が宣言する 11 のメンバーをレイヤー別に示します。
 
 | クレート | レイヤー | 責務 |
 |:--|:--|:--|
 | `pyrs-ast` | L0 | `CustomNode`、`NodeMap` と共通エラー。AST はここで定義される |
 | `pyrs-schema` | L0 | エンジンに依存しないスカラー解決規則 |
+| `pyrs-direct-gate` | L0 | YAML 直接読み込みの適格判定。エンジンから分離してコード生成を安定化 |
 | `pyrs-event` | L1 | イベント語彙。AST のスカラースタイルとタグを再利用する |
 | `pyrs-yaml-core` | L2 | YAML ハブ：パーサー、往復シリアライザー、注釈保持編集、スプライス |
 | `pyrs-json` | L2 | JSON、JSONC、JSON5。ツリー不要のイベント生産者を備える |
@@ -191,7 +192,7 @@ CLI の編集が Python 拡張の再ビルドを強制することはありま�
 
 | 主張 | 真実の情報源 | ゲート |
 |:--|:--|:--|
-| 10 のワークスペース・クレート | ルートの `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| 11 のワークスペース・クレート | ルートの `Cargo.toml` | `scripts/check_architecture_freshness.py` |
 | `no_std` の member | 各クレートルートの `#![no_std]` 宣言 | `tests/test_no_std_gate.py` と `AGENTS.md` |
 | フォーマット族 | `scripts/quality_matrix.py` の `FORMAT_ROWS` | `scripts/check_doc_freshness.py` |
 | Rust/Python の分離 | 各クレートの `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |

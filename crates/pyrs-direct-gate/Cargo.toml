@@ -1,0 +1,8 @@
+[package]
+name = "pyrs-direct-gate"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+
+[dependencies]
+granit-parser = { version = "2.0", default-features = false, features = ["comments", "error_messages"] }
