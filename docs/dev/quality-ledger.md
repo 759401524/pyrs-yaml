@@ -16130,3 +16130,25 @@ already documented in `docs/en/guides/formats.md` and needs no engine crate.
 
 These two are named but not open: they do not enter the two-review rule, because no milestone has
 committed to them. Promoting either requires a measured need and a scope, written in that order.
+
+### (nf) The v0.20.1 patch keeps a breaking CLI change visible (2026-12-15)
+
+The maintainer chose the patch number for a batch whose headline change is a migration: `pyq` reads
+`--input json|jsonc|json5` through one engine, so strict JSON takes last-wins duplicates by default,
+renders `get $` in block style and refuses the old YAML-only spellings. The five
+changelogs carry the BREAKING entry verbatim; the version number is a release decision,
+not a claim of compatibility. No Ir baseline was regenerated: every gate passed against the
+committed baseline, so no floor moved and no drift was accepted. The unit / integration row in
+`QUALITY_MATRIX.md` was re-derived with `scripts/quality_matrix.py --write-rows` (2,410 to
+2,430 Python test functions), not hand-transcribed.
+
+### (ng) The candidate-sync guard is a measured local-only blind spot (2026-12-15)
+
+`tests/test_candidate_sync_gate.py`'s OQ3 ruling keeps `scripts/check_candidate_sync.py` out of prek
+and workflows: it reads `.workbuddy/memory/candidates.md`, which is gitignored, so a CI run would
+always exit 2 rather than judge anything. `scripts/quality_matrix.py` measures
+reachability and found exactly one gate no workflow command or hook invokes:
+`orphan-gate:check_candidate_sync.py`. It is registered in `.ci/quality-holes.json` and
+in QUALITY_MATRIX.md's *Registered blind spots* table with the concrete exit - the ledger
+moves into a tracked path and a workflow command calls the script on every pull request.
+The measurement is unchanged by the registration; only the declaration caught up.
