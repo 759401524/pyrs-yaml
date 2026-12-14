@@ -3,6 +3,12 @@
 //! Keeping these filters in their own crate keeps the shipped engine's code generation
 //! stable: adding live code to `pyrs-yaml-core` shifted unrelated instruction-count gate
 //! scenarios through LTO. The engine calls these predicates from `replicable_events`.
+#![no_std]
+// `#![no_std]` drops `std` from the extern prelude, so the host test harness (which builds on a
+// std host even with no features) needs it named explicitly here.
+#[cfg(test)]
+extern crate std;
+
 use granit_parser::{Scanner, StrInput, TokenType};
 
 /// Conservative, independent filter for implicit (empty) keys: a line whose first non-blank
