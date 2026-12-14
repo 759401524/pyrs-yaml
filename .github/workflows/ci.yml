@@ -529,6 +529,7 @@ jobs:
           -p pyrs-csv
           -p pyrs-xml
           -p pyrs-yaml-core
+          -p pyrs-direct-gate
 
       # Building for `thumbv7em-none-eabi` proves the code links without std; it does not prove the
       # logic still works there, and the unit tests are the only thing that does - map lookups
@@ -560,6 +561,7 @@ jobs:
           -p pyrs-csv
           -p pyrs-xml
           -p pyrs-yaml-core
+          -p pyrs-direct-gate
 
       # Re-enabling `std` must not have been "achieved" by deleting the
       # no_std path, so assert the default (std) configuration still compiles
@@ -578,6 +580,7 @@ jobs:
           -p pyrs-csv
           -p pyrs-xml
           -p pyrs-yaml-core
+          -p pyrs-direct-gate
 
       # The `mmap` read path is off by default, so no other matrix leg exercises it, and a default-off
       # feature left unchecked rots the way the no_std list once did silently. Building alone is not

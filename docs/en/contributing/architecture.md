@@ -1,18 +1,18 @@
 ---
 title: Architecture
-description: The ten-crate workspace, four dependency layers and five format engines around one YAML hub, with the gates that keep the description true.
+description: The eleven-crate workspace, four dependency layers and five format engines around one YAML hub, with the gates that keep the description true.
 tags:
   - docs
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## Architecture
 
 pyrs-yaml is a pure-Rust engine matrix with PyO3 bindings and a `pyq` CLI. YAML is the only
 editable hub; every other format is an exchange spoke whose text is projected into the hub and
-back. The workspace holds ten crates in four layers, and every dependency points downward.
+back. The workspace holds eleven crates in four layers, and every dependency points downward.
 
 ### The four layers
 
@@ -33,7 +33,7 @@ graph TB
     L3["L3 · edge — pyrs-yaml, pyrs-yaml-cli"]
     L2["L2 · engines — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
     L1["L1 · events — pyrs-event"]
-    L0["L0 · vocabulary — pyrs-ast, pyrs-schema"]
+    L0["L0 · vocabulary — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
     L2 --> L1
     L1 --> L0
@@ -41,12 +41,13 @@ graph TB
 
 ## Workspace structure
 
-The ten members declared by the root `Cargo.toml`, grouped by layer:
+The eleven members declared by the root `Cargo.toml`, grouped by layer:
 
 | Crate | Layer | Responsibility |
 |:--|:--|:--|
 | `pyrs-ast` | L0 | `CustomNode`, `NodeMap` and shared errors; the AST is defined here |
 | `pyrs-schema` | L0 | scalar resolution rules with no dependency on an engine |
+| `pyrs-direct-gate` | L0 | YAML direct-load eligibility filters, isolated from the engine |
 | `pyrs-event` | L1 | event vocabulary, reusing AST scalar styles and tags |
 | `pyrs-yaml-core` | L2 | YAML hub: parser, round-trip serializer, comment-preserving editing, splice |
 | `pyrs-json` | L2 | JSON, JSONC and JSON5, with tree-free event producers |
@@ -184,7 +185,7 @@ and `.ci/ir-baseline.json`, enforced by `python scripts/ir_gate.py` on the pinne
 
 | Claim | Truth source | Gate |
 |:--|:--|:--|
-| the ten workspace crates | root `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| the eleven workspace crates | root `Cargo.toml` | `scripts/check_architecture_freshness.py` |
 | `no_std` membership | crate roots declaring `#![no_std]` | `tests/test_no_std_gate.py` and `AGENTS.md` |
 | format families | `FORMAT_ROWS` in `scripts/quality_matrix.py` | `scripts/check_doc_freshness.py` |
 | Rust/Python decoupling | each crate's `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |

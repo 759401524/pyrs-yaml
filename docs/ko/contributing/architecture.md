@@ -1,19 +1,19 @@
 ---
 title: 아키텍처
 lang: ko-KR
-description: pyrs-yaml의 10개 크레이트 워크스페이스, 4개 의존 계층, YAML 허브를 중심으로 한 5개 엔진, 그리고 설명의 노후화를 막는 게이트.
+description: pyrs-yaml의 11개 크레이트 워크스페이스, 4개 의존 계층, YAML 허브를 중심으로 한 5개 엔진, 그리고 설명의 노후화를 막는 게이트.
 tags:
   - docs
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## 아키텍처
 
 pyrs-yaml는 PyO3 바인딩과 `pyq` CLI를 갖춘 순수 Rust 엔진 묶음입니다. YAML이 유일하게 편집
 가능한 허브이며, 다른 형식은 모두 텍스트를 허브로 투사했다가 다시 되돌리는 교환 스포크입니다.
-워크스페이스는 4개 계층에 속한 10개 크레이트로 이루어지고, 모든 의존성은 아래 방향만 가리킵니다.
+워크스페이스는 4개 계층에 속한 11개 크레이트로 이루어지고, 모든 의존성은 아래 방향만 가리킵니다.
 
 ### 네 계층
 
@@ -34,7 +34,7 @@ graph TB
     L3["L3 · 가장자리 — pyrs-yaml, pyrs-yaml-cli"]
     L2["L2 · 엔진 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
     L1["L1 · 이벤트 — pyrs-event"]
-    L0["L0 · 어휘 — pyrs-ast, pyrs-schema"]
+    L0["L0 · 어휘 — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
     L2 --> L1
     L1 --> L0
@@ -42,12 +42,13 @@ graph TB
 
 ## 워크스페이스 구조
 
-루트 `Cargo.toml`이 선언한 10개 멤버를 계층별로 묶은 표입니다.
+루트 `Cargo.toml`이 선언한 11개 멤버를 계층별로 묶은 표입니다.
 
 | 크레이트 | 계층 | 역할 |
 |:--|:--|:--|
 | `pyrs-ast` | L0 | `CustomNode`, `NodeMap`과 공용 오류. AST는 여기 정의된다 |
 | `pyrs-schema` | L0 | 엔진에 의존하지 않는 스칼라 해석 규칙 |
+| `pyrs-direct-gate` | L0 | YAML 직접 로드 적격 판정. 엔진과 분리해 코드 생성을 안정화 |
 | `pyrs-event` | L1 | 이벤트 어휘. AST의 스칼라 스타일과 태그를 재사용한다 |
 | `pyrs-yaml-core` | L2 | YAML 허브: 파서, 왕복 직렬화기, 주석 보존 편집, 스플라이스 |
 | `pyrs-json` | L2 | JSON, JSONC, JSON5. 트리 없는 이벤트 생산자 포함 |
@@ -186,7 +187,7 @@ Python 확장을 다시 빌드할 필요가 없습니다.
 
 | 주장 | 진실의 근거 | 게이트 |
 |:--|:--|:--|
-| 10개 워크스페이스 크레이트 | 루트 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| 11개 워크스페이스 크레이트 | 루트 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
 | `no_std` 소속 | 크레이트 루트의 `#![no_std]` 선언 | `tests/test_no_std_gate.py`와 `AGENTS.md` |
 | 형식 계열 | `scripts/quality_matrix.py`의 `FORMAT_ROWS` | `scripts/check_doc_freshness.py` |
 | Rust/Python 분리 | 각 크레이트의 `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |

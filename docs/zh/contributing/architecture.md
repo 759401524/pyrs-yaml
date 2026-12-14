@@ -7,12 +7,12 @@ tags:
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## 架构
 
 pyrs-yaml 是一组纯 Rust 引擎，配合 PyO3 绑定与 `pyq` 命令行工具。YAML 是唯一可编辑的枢纽；
-其它格式都是交换辐条，文本被投影进枢纽再投影回去。工作区包含十个 crate，分为四个层级，
+其它格式都是交换辐条，文本被投影进枢纽再投影回去。工作区包含十一个 crate，分为四个层级，
 所有依赖都只向下指向。
 
 ### 四个层级
@@ -32,7 +32,7 @@ graph TB
     L3["L3 · 边缘 — pyrs-yaml, pyrs-yaml-cli"]
     L2["L2 · 引擎 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
     L1["L1 · 事件 — pyrs-event"]
-    L0["L0 · 词汇 — pyrs-ast, pyrs-schema"]
+    L0["L0 · 词汇 — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
     L2 --> L1
     L1 --> L0
@@ -40,12 +40,13 @@ graph TB
 
 ## 工作区结构
 
-根 `Cargo.toml` 声明的十个成员，按层级分组：
+根 `Cargo.toml` 声明的十一个成员，按层级分组：
 
 | Crate | 层级 | 职责 |
 |:--|:--|:--|
 | `pyrs-ast` | L0 | `CustomNode`、`NodeMap` 与共享错误；AST 定义在这里 |
 | `pyrs-schema` | L0 | 标量解析规则，不依赖任何引擎 |
+| `pyrs-direct-gate` | L0 | YAML 直读资格判定，物理隔离于引擎以保持代码生成稳定 |
 | `pyrs-event` | L1 | 事件词表，复用 AST 的标量样式与标签 |
 | `pyrs-yaml-core` | L2 | YAML 枢纽：解析器、往返序列化器、保留注释的编辑、splice 文本拼装 |
 | `pyrs-json` | L2 | JSON、JSONC 与 JSON5，带无树事件生产者 |
@@ -178,7 +179,7 @@ Python 扩展重建。
 
 | 声明 | 真相源 | 门禁 |
 |:--|:--|:--|
-| 十个 workspace crate | 根 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| 十一个 workspace crate | 根 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
 | `no_std` 成员 | 各 crate 根的 `#![no_std]` 声明 | `tests/test_no_std_gate.py` 与 `AGENTS.md` |
 | 格式族 | `scripts/quality_matrix.py` 的 `FORMAT_ROWS` | `scripts/check_doc_freshness.py` |
 | Rust/Python 解耦 | 各 crate 的 `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |

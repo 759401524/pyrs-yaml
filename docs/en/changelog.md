@@ -19,6 +19,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Added
 
+- **Value-only YAML loads stay on the direct event-to-object path for more documents** —
+  `safe_load` / `safe_loads` / `YAML().safe_load*` now keep ampersands inside quoted, plain or
+  comment scalars (for example a URL query `?a=1&b=2`) and a legal single-document end marker `...`
+  on the fast path. Results, key order and diagnostics are unchanged. Real anchors, aliases, tags,
+  merge keys, implicit keys and multi-document streams still use the AST path and its authoritative
+  diagnostics.
+
 - **Rust `pyq from-json` now accepts `--duplicate-keys`** — `as_is` (default), `error`,
   `last_wins` and `first_wins` mirror the Python API's `load_json*` parameter in strict JSON,
   JSONC and JSON5. The flag composes with `--json`, `--get` and the filter verbs; an `error`

@@ -6,11 +6,28 @@ slower than parse+to_dict and reverted), and these literals must agree with
 PyYAML on every one of these shapes. Documents on the fast path must agree
 with the AST path too. If a future change alters ANY line here, it is a
 behavior break on one of the two paths.
+
+The widened-surface cases below cover documents that used to be refused by the two cheap
+byte/line filters in `pyrs-yaml-core`'s `replicable_events`: non-anchor `&` and a lone `...`
+closing one document. Their *eligibility* is pinned by Rust unit tests in that crate; this
+file pins that the Python object built from them is unchanged. It deliberately does NOT observe
+which route the binding selected: that would need instrumentation we decided not to add.
 """
+
+from __future__ import annotations
 
 import pytest
 
 import pyrs_yaml
+
+
+def _ordered(value: object) -> object:
+    """An order-sensitive view of a Python value: mapping order is part of the contract."""
+    if isinstance(value, dict):
+        return [(key, _ordered(item)) for key, item in value.items()]
+    if isinstance(value, (list, tuple)):
+        return [_ordered(item) for item in value]
+    return value
 
 
 class TestAliasParity:
@@ -151,3 +168,153 @@ class TestAliasParityPyYaml:
         yaml = pytest.importorskip("yaml")
         assert pyrs_yaml.safe_load(src) == expected
         assert pyrs_yaml.safe_load(src) == yaml.safe_load(src)
+
+
+# Each document here used to be refused by a cheap byte/line filter even though its value is
+# completely determined by the event stream. The Rust inline tests assert the widened eligibility
+# (and that real anchors / real second documents remain refused); these cases assert that the
+# Python value is untouched by that change.
+WIDENED_SURFACE_CASES = [
+    pytest.param(
+        'url: "https://example.com/cb?a=1&b=2"\n',
+        {"url": "https://example.com/cb?a=1&b=2"},
+        id="double-quoted-amp",
+    ),
+    pytest.param(
+        "url: 'https://example.com/cb?a=1&b=2'\n",
+        {"url": "https://example.com/cb?a=1&b=2"},
+        id="single-quoted-amp",
+    ),
+    pytest.param("v: x&y\n", {"v": "x&y"}, id="plain-x-and-y"),
+    pytest.param("# see & note\na: 1\n", {"a": 1}, id="comment-amp"),
+    pytest.param(
+        'text: "first\n  second & third"\n',
+        {"text": "first second & third"},
+        id="multiline-quoted-amp",
+    ),
+    pytest.param('"a&b": 1\n', {"a&b": 1}, id="quoted-key-amp"),
+    pytest.param("a: 1\n...\n", {"a": 1}, id="single-document-end"),
+    pytest.param("---\na: 1\n...\n", {"a": 1}, id="explicit-start-and-end"),
+    pytest.param("a: 1\n...\n# tail\n", {"a": 1}, id="single-end-then-comment"),
+    pytest.param(
+        "note: |\n  header\n  ---\n  footer\n",
+        {"note": "header\n---\nfooter\n"},
+        id="indented-separator-in-block-scalar-control",
+    ),
+]
+
+
+class TestWidenedDirectSurface:
+    """AC1/AC2: the new surfaces answer exactly what the AST answers.
+
+    AC2 *inference* (chosen over a route probe): Rust tests assert `replicable_events().is_some()`
+    for every case, and each case has scalar, hashable keys plus no trailing content, so the
+    builder's Bail conditions (non-scalar/unhashable key, PyErr, trailing content) cannot fire.
+    Eligibility + no Bail therefore implies `Done`. This is an inference, not an observation of
+    the binding's actual selection, and it is NOT evidence for a performance number; the twin
+    timing comparison lives in `.workbuddy/p1_microbench.py` with raw samples recorded in the
+    design report.
+    """
+
+    @pytest.mark.parametrize(("src", "expected"), WIDENED_SURFACE_CASES)
+    def test_default_load_matches_forced_ast_in_value_and_key_order(self, src, expected):
+        default = pyrs_yaml.safe_load(src)
+        forced_ast = pyrs_yaml.safe_load(src, honor_version_directive=True)
+        assert default == expected
+        assert forced_ast == expected
+        assert _ordered(default) == _ordered(forced_ast)
+        assert _ordered(pyrs_yaml.parse(src).to_dict()) == _ordered(forced_ast)
+
+    @pytest.mark.parametrize(("src", "expected"), WIDENED_SURFACE_CASES)
+    def test_all_three_value_entry_points_agree(self, src, expected):
+        yaml = pyrs_yaml.YAML()
+        assert pyrs_yaml.safe_load(src) == expected
+        assert pyrs_yaml.safe_loads(src) == [expected]
+        assert yaml.safe_load(src) == expected
+        assert yaml.safe_loads(src) == [expected]
+
+    @pytest.mark.parametrize("policy", ["as_is", "last_wins", "first_wins", "error"])
+    def test_duplicate_key_policies_are_unchanged(self, policy):
+        src = 'url: "https://example.com/cb?a=1&b=2"\nurl: "https://example.com/cb?a=1&b=3"\n'
+
+        def answer(**kwargs):
+            try:
+                return ("ok", pyrs_yaml.safe_load(src, duplicate_keys=policy, **kwargs))
+            except pyrs_yaml.YamlDuplicateKeyError as error:
+                return ("error", str(error))
+
+        default = answer()
+        ast = answer(honor_version_directive=True)
+        assert default == ast
+        if policy == "first_wins":
+            assert default == ("ok", {"url": "https://example.com/cb?a=1&b=2"})
+        elif policy == "last_wins":
+            assert default == ("ok", {"url": "https://example.com/cb?a=1&b=3"})
+        else:
+            # This build's default and explicit "as_is" both refuse duplicates.
+            assert default[0] == "error"
+            assert "url" in default[1]
+
+    def test_null_key_stays_a_null_key(self):
+        src = '"a&b": 1\n~: 2\n'
+        default = pyrs_yaml.safe_load(src)
+        forced_ast = pyrs_yaml.safe_load(src, honor_version_directive=True)
+        assert None in default
+        assert _ordered(default) == _ordered(forced_ast)
+
+    def test_non_scalar_key_still_falls_back_with_the_same_refusal(self):
+        src = "? [a, b]\n: x&y\n"
+
+        def answer(**kwargs):
+            try:
+                return ("ok", pyrs_yaml.safe_load(src, **kwargs))
+            except Exception as error:
+                return (type(error).__name__, str(error))
+
+        assert answer() == answer(honor_version_directive=True)
+
+
+class TestNonExpandableVetoesStillFallBack:
+    """AC4: every excluded veto keeps its old answer, including authoritative diagnostics."""
+
+    @pytest.mark.parametrize(
+        ("src", "expected"),
+        [
+            ("a: &x 1\nb: *x\nc: *x\n", {"a": 1, "b": 1, "c": 1}),
+            ("a: !!str 1\n", {"a": "1"}),
+            ("base: &b {x: 1}\nuse: {<<: *b, y: 3}\n", {"base": {"x": 1}, "use": {"x": 1, "y": 3}}),
+        ],
+        ids=["anchor-and-alias", "scalar-tag", "merge-key"],
+    )
+    def test_ast_only_values_are_unchanged(self, src, expected):
+        assert pyrs_yaml.safe_load(src) == expected
+        assert pyrs_yaml.safe_load(src, honor_version_directive=True) == expected
+
+    def test_implicit_key_with_ampersand_keeps_ast_key_order(self):
+        # A document with an implicit key and an innocuous `&` must not be widened: the direct
+        # builder inserts an implicit key in event order while the AST mapping reorders it.
+        src = ":\ng& b b x: 1\n"
+        default = pyrs_yaml.safe_load(src)
+        ast = pyrs_yaml.safe_load(src, honor_version_directive=True)
+        assert _ordered(default) == _ordered(ast)
+
+    @pytest.mark.parametrize(
+        "src",
+        [
+            "a: 1\n---\nb: 2\n",
+            "a: 1\n...\n---\nb: 2\n",
+            "a: [1\n",
+            "v: &\n",
+        ],
+        ids=["true-multi-doc", "second-doc-after-end", "parse-error", "incomplete-anchor"],
+    )
+    def test_rejections_keep_the_ast_diagnostic(self, src):
+        def answer(**kwargs):
+            try:
+                return ("ok", pyrs_yaml.safe_load(src, **kwargs))
+            except Exception as error:
+                return (type(error).__name__, str(error))
+
+        default = answer()
+        assert default[0] != "ok"
+        assert default == answer(honor_version_directive=True)

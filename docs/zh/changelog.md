@@ -20,6 +20,11 @@ status: new
 
 #### 新增
 
+- **更多纯取值 YAML 加载无需构建树** —— 当引号内、纯量或注释中出现 `&`（例如 URL 查询串
+  `?a=1&b=2`），或出现合法的单文档结束标记 `...` 时，`safe_load` / `safe_loads` /
+  `YAML().safe_load*` 仍走事件直接生成对象的快路径。产出、键序与诊断保持不变；真 anchor、
+  alias、tag、merge key、隐式键和多文档流仍走 AST 路径，并由其给出权威诊断。
+
 - **Rust 版 `pyq from-json` 现支持 `--duplicate-keys`** —— `as_is`（默认）、`error`、
   `last_wins`、`first_wins` 在严格 JSON、JSONC、JSON5 下与 Python API `load_json*` 的同名参数
   一一对应。该标志可与 `--json`、`--get` 及过滤动词组合；`error` 拒绝时把键名、JSONPath

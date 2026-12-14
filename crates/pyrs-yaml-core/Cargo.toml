@@ -21,6 +21,7 @@ rust-i18n = { version = "4.2", optional = true }
 # The engine needs comment attachment in every build; `std` is what a bare
 # `granit-parser` default would add on top.
 granit-parser = { version = "2.0", default-features = false, features = ["comments", "error_messages"] }
+pyrs-direct-gate = { path = "../pyrs-direct-gate" }
 # User-defined `!schema` rules are a runtime feature of the binding: `regex`
 # is std-only here, so the YAML engine's own grammar never depends on it.
 regex = { version = "1.11", optional = true }

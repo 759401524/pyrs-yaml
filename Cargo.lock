@@ -811,6 +811,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pyrs-direct-gate"
+version = "0.1.0"
+dependencies = [
+ "granit-parser 2.0.0",
+]
+
+[[package]]
 name = "pyrs-event"
 version = "0.20.0"
 dependencies = [
@@ -893,6 +900,7 @@ dependencies = [
  "proptest",
  "pyrs-ast",
  "pyrs-csv",
+ "pyrs-direct-gate",
  "pyrs-event",
  "pyrs-json",
  "pyrs-schema",
