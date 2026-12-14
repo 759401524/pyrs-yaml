@@ -12,5 +12,12 @@
     "An empty list is a measured state, not an aspiration: the same gate that fails on an",
     "unregistered hole fails on a registered one the measurement no longer reproduces."
   ],
- "holes": []
+ "holes": [
+  {
+   "id": "orphan-gate:check_candidate_sync.py",
+   "opened": "2026-12-15",
+   "exit": "The candidate ledger moves into a tracked path and a workflow run: command invokes scripts/check_candidate_sync.py on every pull request, so CI measures the guard and the orphan-gate probe stops emitting this id.",
+   "why": "OQ3 keeps this local-only guard out of prek and CI: its ledger .workbuddy/memory/candidates.md is gitignored, so a CI invocation would be a permanent exit 2 rather than a verdict."
+  }
+ ]
 }

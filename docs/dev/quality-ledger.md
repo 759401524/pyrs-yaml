@@ -16141,3 +16141,14 @@ not a claim of compatibility. No Ir baseline was regenerated: every gate passed 
 committed baseline, so no floor moved and no drift was accepted. The unit / integration row in
 `QUALITY_MATRIX.md` was re-derived with `scripts/quality_matrix.py --write-rows` (2,410 to
 2,430 Python test functions), not hand-transcribed.
+
+### (ng) The candidate-sync guard is a measured local-only blind spot (2026-12-15)
+
+`tests/test_candidate_sync_gate.py`'s OQ3 ruling keeps `scripts/check_candidate_sync.py` out of prek
+and workflows: it reads `.workbuddy/memory/candidates.md`, which is gitignored, so a CI run would
+always exit 2 rather than judge anything. `scripts/quality_matrix.py` measures
+reachability and found exactly one gate no workflow command or hook invokes:
+`orphan-gate:check_candidate_sync.py`. It is registered in `.ci/quality-holes.json` and
+in QUALITY_MATRIX.md's *Registered blind spots* table with the concrete exit - the ledger
+moves into a tracked path and a workflow command calls the script on every pull request.
+The measurement is unchanged by the registration; only the declaration caught up.
