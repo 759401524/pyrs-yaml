@@ -103,6 +103,8 @@ pyq from-json --jsonc --duplicate-keys error app.jsonc # same policy on JSONC
 pyq to-json --input jsonc --duplicate-keys error config.jsonc # same policy on the --input path
 pyq get '.a' --input json5 --duplicate-keys first_wins data.json5 # matches load_json5(first_wins)
 pyq validate --input jsonc --duplicate-keys error config.jsonc # check only, no output
+pyq to-json --input json --duplicate-keys error config.json # same four policies on JSON
+pyq validate --input json config.json       # same engine and parse check as JSONC/JSON5
 pyq from-ini settings.ini        # INI -> YAML (values are strings)
 pyq from-csv table.csv           # CSV -> YAML (the header row becomes the keys)
 pyq to-csv config.yaml           # YAML -> CSV
@@ -124,23 +126,26 @@ policy is applied during parsing, so the re-serialized JSON reflects the winner.
 The four spellings match the Python API's `load_json*` `duplicate_keys` parameter.
 
 The same flag is accepted by every command that reads through the shared
-`--input` option - `get`, `diff`, `merge`, `to-json` and `to-toml` - and by
-`validate --input jsonc|json5`, with the same four values and the same
-`as_is` default. It applies only to the JSONC/JSON5 readers: `--input json`
-goes through the YAML engine (where a repeat is already refused by default)
-and is deliberately not covered, nor are the other formats or `to-csv`.
-`auto` mode still selects JSONC/JSON5 by file extension, but stdin has no
-extension: pass `--input jsonc` or `--input json5` explicitly for the policy
-to apply. Under `--all-docs` the stream path bypasses those readers, so the
-flag has no effect there.
+`--input` option - `get`, `diff`, `merge`, `to-json`, `to-toml` and `validate` -
+with the same four values and the same `as_is` default. It now applies to the
+**whole JSON family**: `--input json|jsonc|json5`, `.json*` files found through
+`--input auto`, and stdin given an explicit `--input json`. Repeated members
+default to last-wins. `error` refuses with a `pyq: JSON parse error:` message
+carrying the key, JSONPath and 0-indexed position (exit 1, empty stdout).
+`--schema` is a no-op for the JSON family; numbers keep their source spelling.
+Other formats and `to-csv` are unaffected, and stdin without an explicit
+`--input` still falls to the YAML engine.
 
 Input format resolves by file extension (`.json`, `.jsonc`, `.json5`,
 `.toml`, `.ini`, `.csv`, `.tsv`); override with
-`--input yaml|json|jsonc|json5|toml|ini|csv|tsv`. Since YAML is a JSON superset,
-JSON content also parses on the YAML path unchanged. JSONC/JSON5 content
-routes through the native dialect engine, so comments and JSON5
-spellings ride the AST - `pyq to-json --input jsonc --jsonc` is a
-comment-preserving round-trip.
+`--input yaml|json|jsonc|json5|toml|ini|csv|tsv`. The JSON family uses the
+native `pyrs-json` readers: `--input json` is strict RFC 8259, so hex/octal
+numbers, `.5`, trailing commas, unquoted keys and comments are refused there
+(use `--input json5` when those spellings are intended). JSONC/JSON5 comments
+ride the AST - `pyq to-json --input jsonc --jsonc` is a comment-preserving
+round-trip. Under `--all-docs`, JSON is read as one document (`to-json -A`
+wraps it in a one-element array), and a YAML `---` separator is explicitly
+refused; `validate --input json` follows the same path.
 
 ## Diff & merge
 
@@ -245,11 +250,11 @@ knowing before you script against both:
 - **Flags.** `--string`, `--on-duplicate` and `--format`/`-f`/`-o` exist only on
   `pyrs-yaml`; `--raw`, `--json`, `--no-doc` and the filter verbs (`select`,
   `sort`, `unique`, …) exist only on `pyq`. Both CLIs accept `--duplicate-keys`,
-  but on different commands: on `pyq` both `from-json --jsonc|--json5` and the
-  `--input jsonc|--json5` read paths (`get`, `diff`, `merge`, `to-json`,
-  `to-toml`, `validate`) take `as_is`, `error`, `last_wins` or `first_wins`
-  (default `as_is`), while the Python CLI's `from-json*` commands have no such
-  flag; its YAML-reading commands use it for YAML keys.
+  but on different commands: on `pyq` both `from-json --json|--jsonc|--json5`
+  and the `--input json|jsonc|json5` read paths (`get`, `diff`, `merge`,
+  `to-json`, `to-toml`, `validate`) take `as_is`, `error`, `last_wins` or
+  `first_wins` (default `as_is`), while the Python CLI's `from-json*` commands
+  have no such flag; its YAML-reading commands use it for YAML keys.
 - **Path syntax.** `pyrs-yaml get` evaluates full JSONPath, including deep scan
   (`$..host`); `pyq get` uses a JSONPath-lite selector and reaches the same targets
   through the filter verbs.

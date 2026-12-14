@@ -102,6 +102,8 @@ pyq from-json --jsonc --duplicate-keys error app.jsonc # JSONC에도 동일한 �
 pyq to-json --input jsonc --duplicate-keys error config.jsonc # --input 경로에도 동일한 정책
 pyq get '.a' --input json5 --duplicate-keys first_wins data.json5 # load_json5(first_wins)와 동일
 pyq validate --input jsonc --duplicate-keys error config.jsonc # 검사만 수행, 출력 없음
+pyq to-json --input json --duplicate-keys error config.json # JSON 계열에도 네 가지 정책 적용
+pyq validate --input json config.json       # JSONC/JSON5와 같은 엔진으로 파싱 검사
 pyq from-ini settings.ini        # INI -> YAML (값은 모두 문자열)
 pyq from-csv table.csv           # CSV -> YAML (헤더 행이 각 행의 키가 됨)
 pyq to-csv config.yaml           # YAML -> CSV
@@ -124,19 +126,23 @@ pyq frontmatter README.md --body-out body.md # Markdown 프런트매터 분리
 인자와 동일합니다.
 
 공유 `--input` 옵션으로 읽는 명령(`get`, `diff`, `merge`, `to-json`,
-`to-toml`)과 `validate --input jsonc|json5`도 같은 플래그를 받으며, 네 가지 값과
-기본값 `as_is`는 동일합니다. 적용 대상은 JSONC/JSON5 판독 경로뿐입니다.
-`--input json`은 YAML 엔진을 거치므로(중복 키는 기본적으로 이미 거부됨) 의도적으로
-제외되며, 다른 형식과 `to-csv`도 영향을 받지 않습니다. `auto` 모드는 확장자로
-JSONC/JSON5를 선택하지만 stdin에는 확장자가 없으므로 정책을 적용하려면
-`--input jsonc` 또는 `--input json5`를 명시해야 합니다. `--all-docs`는 위의
-판독 경로를 우회하므로 이 플래그는 효과가 없습니다.
+`to-toml`, `validate`)도 같은 플래그를 받으며, 네 가지 값과 기본값 `as_is`는
+동일합니다. 적용 대상은 **JSON 계열 전체**입니다: `--input json|jsonc|json5`,
+`--input auto`가 찾은 `.json*` 파일, 그리고 `--input json`을 명시한 stdin입니다.
+중복 키는 기본적으로 마지막 값이 이깁니다. `error`는 키·JSONPath·0부터 시작하는
+위치를 담은 `pyq: JSON parse error:`로 거부합니다(종료 코드 `1`, stdout 비어 있음).
+`--schema`는 JSON 계열에서 효과가 없고, 숫자는 원본 표기를 유지합니다. 다른 형식과
+`to-csv`는 영향을 받지 않으며, `--input`을 명시하지 않은 stdin은 계속 YAML
+엔진을 거칩니다.
 
 입력 형식은 확장자로 판정(`.json`, `.jsonc`, `.json5`, `.toml`, `.ini`, `.csv`, `.tsv`)하며
-`--input yaml|json|jsonc|json5|toml|ini|csv|tsv`로 덮어쓸 수 있습니다. YAML은 JSON의 상위
-집합이므로 JSON 내용은 YAML 경로에서도 그대로 해석됩니다. JSONC/JSON5 내용은
-네이티브 방언 엔진을 거쳐 주석과 JSON5 표기가 AST에 실리므로,
-`pyq to-json --input jsonc --jsonc`로 주석 보존 왕복이 됩니다.
+`--input yaml|json|jsonc|json5|toml|ini|csv|tsv`로 덮어쓸 수 있습니다. JSON 계열은
+네이티브 `pyrs-json` 판독기를 사용하며 `--input json`은 엄격한 RFC 8259입니다:
+16/8진수, `.5`, 후행 쉼표, 따옴표 없는 키, 주석은 거부됩니다(그 표기가 필요하면
+`--input json5`를 사용하세요). JSONC/JSON5 주석은 AST에 실리므로
+`pyq to-json --input jsonc --jsonc`로 주석 보존 왕복이 됩니다. `--all-docs`에서는
+JSON을 단일 문서로 읽고(`to-json -A`는 한 요소 배열로 감쌈) YAML의 `---` 구분자는
+명시적으로 거부합니다. `validate --input json`도 같은 경로를 따릅니다.
 
 ## 비교와 병합
 
@@ -248,8 +254,8 @@ Python CLI의 남은 강점은 CustomType 등록 검증으로, Python 계층의 
 - **플래그.** `--string`, `--on-duplicate`와 `--format`/`-f`/`-o`는 `pyrs-yaml`에만
   존재합니다. `--raw`, `--json`, `--no-doc`와 필터 동사(`select`, `sort`,
   `unique`, …)는 `pyq`에만 존재합니다. 두 CLI 모두 `--duplicate-keys`를 받지만
-  대상 명령이 다릅니다: `pyq`에서는 `from-json --jsonc|--json5`와
-  `--input jsonc|--json5` 판독 경로(`get`, `diff`, `merge`, `to-json`,
+  대상 명령이 다릅니다: `pyq`에서는   `from-json --json|--jsonc|--json5`와
+  `--input json|jsonc|json5` 판독 경로(`get`, `diff`, `merge`, `to-json`,
   `to-toml`, `validate`)가 `as_is`, `error`, `last_wins`,
   `first_wins`(기본값 `as_is`)를 받습니다. Python CLI의 `from-json*` 명령에는 이
   플래그가 없습니다. Python CLI에서 YAML을 읽는 명령은 YAML 키에 이 플래그를

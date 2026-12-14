@@ -27,11 +27,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `merge`, `to-json`, `to-toml` and `validate` now expose the same four policies as
   `from-json` and the Python `load_jsonc` / `load_json5` API: `as_is` (default), `error`,
   `last_wins` and `first_wins`. Extension-based `auto` detection activates the policy;
-  stdin needs an explicit `--input jsonc|json5`. `--input json` goes through the YAML
-  engine and is deliberately unaffected, as is `--all-docs`. Omitting the flag keeps
+  stdin needs an explicit `--input jsonc|json5`. This entry's original scope note
+  (`--input json` unaffected, `--all-docs` unaffected) is superseded by the
+  unified-engine migration below. For JSONC/JSON5, omitting the flag still keeps
   the previous output byte-for-byte.
 
 ### Changed
+
+- **BREAKING: `pyq` reads the whole JSON family with one engine** — `--input json|jsonc|json5`
+  now all go through `pyrs-json`, so the four `--duplicate-keys` policies apply to strict JSON
+  too. The default is last-wins (`as_is`) on explicit `--input json`, on `--input auto` hitting a
+  `.json` file, and on stdin given `--input json`; a repeat no longer aborts by default. `error`
+  refuses with `pyq: JSON parse error: duplicate key: ... at $.path (line N, col N, 0-indexed)`;
+  syntax errors use the same JSON-style message, exit 1 and leave stdout empty. `--schema` is a
+  no-op for the JSON family, `--all-docs` reads JSON as one document and explicitly refuses a
+  YAML `---` separator, and `validate --input json` follows the same path. The intentional
+  migration impacts are: (1) repeated keys that used to be rejected now take the last value
+  unless `--duplicate-keys error` is passed; (2) `get $ --input json` renders block YAML
+  (`a: 1\nb: 2`) instead of flow YAML (`{"a": 1, "b": 2}`) with unchanged values; (3) non-JSON
+  spellings the old YAML reader accepted (`0x1F`, `010`, `.5`, trailing commas, unquoted keys,
+  comments) are now refused under `--input json` — use `--input json5` where they are intended.
+  Python API behaviour is unchanged and numbers keep their source spelling.
 
 - **Duplicate-key refusals now carry a path and source position** — `ParseError::DuplicateKey`
   holds a `DuplicateKeyInfo` payload; the tuple variant, `Display` and every localized message stay

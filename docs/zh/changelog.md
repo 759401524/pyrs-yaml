@@ -35,10 +35,23 @@ status: new
   `merge`、`to-json`、`to-toml`、`validate` 现提供与 `from-json` 及 Python `load_jsonc` /
   `load_json5` API 相同的四个策略：`as_is`（默认）、`error`、`last_wins`、`first_wins`。
   基于扩展名的 `auto` 识别会激活该策略；stdin 需显式指定 `--input jsonc|json5`。
-  `--input json` 走 YAML 引擎，故有意不纳入，`--all-docs` 同样不受影响。
-  不传该标志时输出逐字节保持原样。
+  本条最初的范围说明（`--input json` 不纳入、`--all-docs` 不受影响）已由下方
+  统一引擎迁移公告取代。对 JSONC/JSON5 而言，不传该标志时输出仍逐字节保持原样。
 
 #### 变更
+
+- **破坏性变更：`pyq` 用同一引擎读取整个 JSON 家族** —— `--input json|jsonc|json5` 现在
+  统一经由 `pyrs-json`，四种 `--duplicate-keys` 策略因此对严格 JSON 同样生效。
+  默认值为 last-wins（`as_is`）：显式 `--input json`、`--input auto` 命中 `.json` 文件、
+  以及 stdin 显式传入 `--input json` 三条路径均是；重复键默认不再报错。`error` 以
+  `pyq: JSON parse error: duplicate key: ... at $.path (line N, col N, 0-indexed)` 拒绝；
+  语法错误统一使用该文案、退出码 1 且 stdout 为空。`--schema` 对 JSON 家族无效果，
+  `--all-docs` 按单文档读取 JSON 并显式拒绝 YAML `---` 分隔符，`validate --input json`
+  走同一路径。有意迁移影响逐条列出：(1) 过去被拒绝的重复键现在默认取最后一个值，
+  需保留拒绝请传 `--duplicate-keys error`；(2) `get $ --input json` 由 flow 风格
+  （`{"a": 1, "b": 2}`）改为 block 风格（`a: 1\nb: 2`），值不变；(3) 旧 YAML 读取器
+  接受的非 JSON 写法（`0x1F`、`010`、`.5`、尾逗号、无引号键、注释）在 `--input json`
+  下全部拒绝，需要这些写法请用 `--input json5`。Python API 行为不变，数值保留源码拼写。
 
 - **重复键拒绝现在携带键路径和源码位置** — `ParseError::DuplicateKey` 的载荷改为
   `DuplicateKeyInfo`；元组变体、`Display` 和四语消息保持逐字节不变，`str(exc)` 与既有的键名比较不
