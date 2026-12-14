@@ -209,10 +209,12 @@ pub enum Command {
         /// a `pyproject.toml` would be fed to the YAML parser and rejected.
         #[arg(long, value_enum, default_value_t = Format::Auto)]
         input: Format,
-        /// How to answer a repeated member name in `--input jsonc|json5`
-        /// input: `as_is` (default, last value wins at the first position),
-        /// `last_wins` (the same, explicitly), `first_wins` (keep the first
-        /// value and its position), or `error` (refuse the document).
+        /// How to answer a repeated member name in JSON-family input
+        /// (`--input json|jsonc|json5`, including `.json*` files reached
+        /// through `auto`): `as_is` (default, last value wins at the first
+        /// position), `last_wins` (the same, explicitly), `first_wins` (keep
+        /// the first value and its position), or `error` (refuse the
+        /// document). Other input formats are unaffected.
         #[arg(
             long,
             value_name = "POLICY",
@@ -414,20 +416,23 @@ pub enum Command {
 
 #[derive(clap::Args)]
 pub struct InputOpts {
-    /// Input format; `auto` keys off the file extension (content is
-    /// always parsed as YAML, which is a JSON superset, and falls back
-    /// from TOML on parse failure).
+    /// Input format; `auto` keys off the file extension: `.json`, `.jsonc`
+    /// and `.json5` use the native pyrs-json family, other extensions go
+    /// through their own reader (YAML for the rest, with a TOML retry).
     #[arg(long, value_enum, default_value_t = Format::Auto)]
     pub input: Format,
     /// Scalar resolution schema for YAML input.
     #[arg(long, value_enum, default_value_t = SchemaKind::Core)]
     pub schema: SchemaKind,
-    /// How to answer a repeated member name in `--input jsonc|json5` input:
-    /// `as_is` (default, last value wins at the first position), `last_wins`
-    /// (the same, explicitly), `first_wins` (keep the first value and its
-    /// position), or `error` (refuse the document, stderr + exit 1). Applied
-    /// while parsing JSONC/JSON5 only; other input formats are unaffected,
-    /// and stdin needs an explicit `--input jsonc|json5` to reach this path.
+    /// How to answer a repeated member name in JSON-family input
+    /// (`--input json|jsonc|json5`, including `.json*` files reached through
+    /// `--input auto`): `as_is` (default, last value wins at the first
+    /// position), `last_wins` (the same, explicitly), `first_wins` (keep the
+    /// first value and its position), or `error` (refuse the document with a
+    /// message on stderr and exit 1). The whole JSON family shares one engine
+    /// and this policy; other input formats are unaffected, and stdin needs an explicit
+    /// `--input json|jsonc|json5` to leave the YAML path. `--schema` has no
+    /// effect on JSON-family input.
     #[arg(
         long,
         value_name = "POLICY",
@@ -1129,8 +1134,43 @@ fn stream_edit(
     Ok(ed.finalize(&docs))
 }
 
-/// Load one document, or every document with `--all-docs` (YAML/JSON
-/// streams only; explicit TOML/INI input has no stream concept).
+/// Resolve `Format::Auto` from the path hint; an explicit format passes
+/// through unchanged. Both loaders must agree on this: otherwise a `.json`
+/// file would take the pyrs-json single-document path in `load_source` and
+/// the YAML stream path in `load_docs`.
+fn resolve_format(input: &InputOpts, path_hint: Option<&Path>) -> Format {
+    match input.input {
+        Format::Auto => match path_hint
+            .and_then(|f| f.extension())
+            .and_then(|e| e.to_str())
+        {
+            Some("json") => Format::Json,
+            Some("jsonc") => Format::Jsonc,
+            Some("json5") => Format::Json5,
+            Some("toml") => Format::Toml,
+            Some("ini") => Format::Ini,
+            Some("csv") => Format::Csv,
+            Some("tsv") => Format::Tsv,
+            Some("xml") => Format::Xml,
+            _ => Format::Yaml,
+        },
+        f => f,
+    }
+}
+
+/// Whether the source carries a YAML `---` document separator. A line whose
+/// whole content is `---` (optionally followed by a YAML comment) cannot
+/// occur inside a valid JSON document, so this is an unambiguous refusal
+/// signal rather than a heuristic on JSON string contents.
+fn has_document_separator(src: &str) -> bool {
+    src.lines().any(|line| {
+        let trimmed = line.trim();
+        trimmed == "---" || trimmed.starts_with("--- ")
+    })
+}
+
+/// Load one document, or every document with `--all-docs` (YAML streams
+/// only; JSON is single-document, and other formats have no stream concept).
 pub fn load_docs(
     src: &str,
     path_hint: Option<&Path>,
@@ -1140,8 +1180,9 @@ pub fn load_docs(
     if !all_docs {
         return Ok(vec![load_source(src, path_hint, input)?]);
     }
+    let format = resolve_format(input, path_hint);
     if matches!(
-        input.input,
+        format,
         Format::Toml
             | Format::Ini
             | Format::Jsonc
@@ -1151,6 +1192,21 @@ pub fn load_docs(
             | Format::Xml
     ) {
         return Err("--all-docs only applies to YAML or JSON input".into());
+    }
+    if matches!(format, Format::Json) {
+        // JSON has no multi-document grammar. Refuse a YAML stream instead
+        // of silently switching engines behind the same `--input json` flag.
+        if has_document_separator(src) {
+            return Err(
+                "--input json --all-docs does not accept YAML multi-document streams: '---' \
+                 is not JSON; omit --all-docs or use a JSON array"
+                    .into(),
+            );
+        }
+        return Ok(vec![json::json_to_node_with_policy(
+            src,
+            input.duplicate_keys,
+        )?]);
     }
     Ok(parser::parse_all(src, Schema::from(input.schema))?)
 }
@@ -1193,33 +1249,15 @@ pub fn load_source(
     path_hint: Option<&Path>,
     input: &InputOpts,
 ) -> Result<CustomNode, Box<dyn std::error::Error>> {
-    let format = match input.input {
-        Format::Auto => match path_hint
-            .and_then(|f| f.extension())
-            .and_then(|e| e.to_str())
-        {
-            Some("json") => Format::Json,
-            Some("jsonc") => Format::Jsonc,
-            Some("json5") => Format::Json5,
-            Some("toml") => Format::Toml,
-            Some("ini") => Format::Ini,
-            Some("csv") => Format::Csv,
-            Some("tsv") => Format::Tsv,
-            Some("xml") => Format::Xml,
-            _ => Format::Yaml,
-        },
-        f => f,
-    };
+    let format = resolve_format(input, path_hint);
     Ok(match format {
         Format::Yaml => parser::parse(src, Schema::from(input.schema))?,
-        // YAML 1.2 is a JSON superset: JSON input parses unchanged.
-        Format::Json => parser::parse(src, Schema::Json)?,
-        // JSONC/JSON5 go through the native pyrs-json engine: comment-only
-        // syntax is not YAML-representable, and the dialect parsers carry
-        // comments onto the AST slots for `to-json --jsonc` round-trips.
-        // This is the single point where the input duplicate-key policy is
-        // applied; every other format (including `Format::Json`'s YAML
-        // engine) is intentionally unaffected.
+        // The whole JSON family goes through the native pyrs-json engine.
+        // Strict JSON, JSONC and JSON5 differ only in grammar; the
+        // duplicate-key policy and the JSON-style diagnostics are shared.
+        // JSONC/JSON5 additionally carry comments onto the AST slots for
+        // `to-json --jsonc` round-trips. `--schema` is a YAML-only knob.
+        Format::Json => json::json_to_node_with_policy(src, input.duplicate_keys)?,
         Format::Jsonc => json::json_to_node_jsonc_with_policy(src, input.duplicate_keys)?,
         Format::Json5 => json::json_to_node_json5_with_policy(src, input.duplicate_keys)?,
         Format::Toml => match toml::from_toml(src) {

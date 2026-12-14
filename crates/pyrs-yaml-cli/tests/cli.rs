@@ -1574,28 +1574,62 @@ fn r14_stdin_needs_an_explicit_input_for_json_dialects() {
 
 #[test]
 fn r14_all_docs_leaves_the_policy_unconsumed() {
-    // Q6: `--all-docs` bypasses load_source for YAML/JSON streams and refuses
-    // JSONC/JSON5 explicitly; either way the new flag changes nothing.
-    for dialect in ["json", "jsonc"] {
-        let mut base = vec![
-            "to-json",
-            "--input",
-            dialect,
-            "--all-docs",
-            "--indent",
-            "0",
-            "-",
-        ];
-        let (code, plain_out, plain_err) = run_with_stdin(&base, r#"{"a":1,"a":2}"#);
-        for policy in ["as_is", "error", "first_wins"] {
-            base.extend_from_slice(&["--duplicate-keys", policy]);
-            let (code_p, out, err) = run_with_stdin(&base, r#"{"a":1,"a":2}"#);
-            assert_eq!(code_p, code, "{dialect} {policy}");
-            assert_eq!(out, plain_out, "{dialect} {policy}");
-            assert_eq!(err, plain_err, "{dialect} {policy}");
-            base.truncate(base.len() - 2);
-        }
+    // Q6: `--all-docs` refuses JSONC explicitly, and the whole refusal is
+    // identical for every policy - that arm is untouched by the unified
+    // engine and keeps its original no-op assertion.
+    let mut base = vec![
+        "to-json",
+        "--input",
+        "jsonc",
+        "--all-docs",
+        "--indent",
+        "0",
+        "-",
+    ];
+    let (code, plain_out, plain_err) = run_with_stdin(&base, r#"{"a":1,"a":2}"#);
+    assert_eq!(code, Some(1), "{plain_err}");
+    for policy in ["as_is", "error", "first_wins"] {
+        base.extend_from_slice(&["--duplicate-keys", policy]);
+        let (code_p, out, err) = run_with_stdin(&base, r#"{"a":1,"a":2}"#);
+        assert_eq!(code_p, code, "jsonc {policy}");
+        assert_eq!(out, plain_out, "jsonc {policy}");
+        assert_eq!(err, plain_err, "jsonc {policy}");
+        base.truncate(base.len() - 2);
     }
+
+    // OQ5=A' expectation migration: JSON is single-document and now takes
+    // the pyrs-json path under `--all-docs`, so the policy IS consumed here.
+    // Exact exit/stdout/stderr triples; nothing is reduced to "value only".
+    let dup = r#"{"a":1,"a":2}"#;
+    let all_docs_json = |policy: Option<&str>| -> (Option<i32>, String, String) {
+        let mut argv = vec!["to-json", "--input", "json", "--all-docs", "--indent", "0"];
+        if let Some(policy) = policy {
+            argv.extend_from_slice(&["--duplicate-keys", policy]);
+        }
+        argv.push("-");
+        run_with_stdin(&argv, dup)
+    };
+    // `--all-docs` always wraps its documents in a JSON array, even when
+    // the JSON family contributes exactly one document.
+    for (policy, expected_out) in [
+        (None, "[{\"a\":2}]\n"),
+        (Some("as_is"), "[{\"a\":2}]\n"),
+        (Some("last_wins"), "[{\"a\":2}]\n"),
+        (Some("first_wins"), "[{\"a\":1}]\n"),
+    ] {
+        let label = policy.unwrap_or("default");
+        let (code, out, err) = all_docs_json(policy);
+        assert_eq!(code, Some(0), "json {label}: {err}");
+        assert_eq!(out, expected_out, "json {label} stdout");
+        assert_eq!(err, "", "json {label} stderr");
+    }
+    let (code, out, err) = all_docs_json(Some("error"));
+    assert_eq!(code, Some(1), "json error: {err}");
+    assert_eq!(out, "", "json error stdout");
+    assert_eq!(
+        err, "pyq: JSON parse error: duplicate key: a at $.a (line 0, col 7, 0-indexed)\n",
+        "json error stderr"
+    );
 }
 
 #[test]
@@ -1643,7 +1677,11 @@ type FileGolden<'a> = (&'a str, Vec<&'a str>, Option<i32>, &'a str, &'a str);
 /// AC2 golden: each row was captured from the pre-change binary at baseline
 /// `b4236915e` with no `--duplicate-keys` on the argv. A regression that
 /// changes any of exit/stdout/stderr fails here even if the new default still
-/// looks "plausible".
+/// looks "plausible". The two `.json` file rows below were migrated to the
+/// unified-engine contract by the MAIN decision (N4): an auto-detected `.json`
+/// now uses pyrs-json's last-wins default, so `to-json` emits `{"a":2}` and
+/// `validate` prints `ok`. Every other row remains the untouched pre-change
+/// observation; the assertion is still an exact three-way byte comparison.
 const R14_BASELINE_GOLDENS: &[Golden<'static>] = &[
     (
         "to-json jsonc dup",
@@ -1883,16 +1921,30 @@ fn r14_default_output_matches_pre_change_baseline() {
         (
             "to-json auto json",
             vec!["to-json", "--indent", "0", p_json.as_str()],
-            Some(1),
+            Some(0),
+            "{\"a\":2}\n",
             "",
-            "pyq: duplicate key: a\n",
         ),
         (
             "validate auto json",
             vec!["validate", "--input", "auto", p_json.as_str()],
+            Some(0),
+            "ok\n",
+            "",
+        ),
+        (
+            "to-json auto json error",
+            vec![
+                "to-json",
+                "--indent",
+                "0",
+                "--duplicate-keys",
+                "error",
+                p_json.as_str(),
+            ],
             Some(1),
             "",
-            "pyq: duplicate key: a\n",
+            "pyq: JSON parse error: duplicate key: a at $.a (line 0, col 7, 0-indexed)\n",
         ),
         (
             "diff auto jsonc",
@@ -1935,5 +1987,365 @@ fn r14_default_output_matches_pre_change_baseline() {
         assert_eq!(code, *exit, "{name} exit\nstderr: {err}");
         assert_eq!(out, *stdout, "{name} stdout");
         assert_eq!(err, *stderr, "{name} stderr");
+    }
+}
+
+// --- Unified JSON engine (post-decision contract) ---------------------------
+//
+// The JSON family (`--input json|jsonc|json5`) now shares the pyrs-json
+// engine, the four duplicate-key policies and the JSON-style diagnostics.
+// These are the targeted counter-tests for that decision; the R14 goldens
+// above remain exact byte comparisons with their expectations migrated only
+// where the decision explicitly authorized it.
+
+#[test]
+fn json_input_applies_all_four_duplicate_key_policies() {
+    let dup = r#"{"a":1,"a":2}"#;
+    for (policy, expected) in [
+        ("as_is", "{\"a\":2}\n"),
+        ("last_wins", "{\"a\":2}\n"),
+        ("first_wins", "{\"a\":1}\n"),
+    ] {
+        let (code, out, err) = run_with_stdin(
+            &[
+                "to-json",
+                "--input",
+                "json",
+                "--duplicate-keys",
+                policy,
+                "--indent",
+                "0",
+                "-",
+            ],
+            dup,
+        );
+        assert_eq!(code, Some(0), "json {policy}: {err}");
+        assert_eq!(out, expected, "json {policy} stdout");
+        assert_eq!(err, "", "json {policy} stderr");
+    }
+    let (code, out, err) = run_with_stdin(
+        &[
+            "to-json",
+            "--input",
+            "json",
+            "--duplicate-keys",
+            "error",
+            "--indent",
+            "0",
+            "-",
+        ],
+        dup,
+    );
+    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(out, "", "refusal must leave stdout empty");
+    assert_eq!(
+        err,
+        "pyq: JSON parse error: duplicate key: a at $.a (line 0, col 7, 0-indexed)\n",
+    );
+
+    // Nested repeats report the full path, not just the bare key.
+    let nested = r#"{"a":{"b":1,"b":2}}"#;
+    let (code, out, err) = run_with_stdin(
+        &[
+            "to-json",
+            "--input",
+            "json",
+            "--duplicate-keys",
+            "error",
+            "--indent",
+            "0",
+            "-",
+        ],
+        nested,
+    );
+    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(out, "");
+    assert!(err.contains("duplicate key: b at $.a.b"), "{err}");
+    assert!(err.contains("0-indexed"), "{err}");
+}
+
+#[test]
+fn json_family_cli_three_way_parity() {
+    // (a) --input json, (b) --input jsonc, (c) from-json --json (the R12
+    // entrance pinned to the Python API). All three use one engine now, so
+    // every policy gives byte-identical output and diagnostics. The Python
+    // API leg is the separate tests/test_json_engine_parity.py gate.
+    for text in [
+        r#"{"a":1,"a":2}"#,
+        r#"{"a":1,"b":2,"a":3}"#,
+        r#"{"outer":{"k":1,"k":2}}"#,
+    ] {
+        for policy in ["as_is", "error", "last_wins", "first_wins"] {
+            let via_input = |dialect: &str| {
+                run_with_stdin(
+                    &[
+                        "get",
+                        "$",
+                        "--input",
+                        dialect,
+                        "--duplicate-keys",
+                        policy,
+                        "--json",
+                        "-",
+                    ],
+                    text,
+                )
+            };
+            let via_from_json = run_with_stdin(
+                &["from-json", "--json", "--duplicate-keys", policy, "-"],
+                text,
+            );
+            let a = via_input("json");
+            let b = via_input("jsonc");
+            assert_eq!(a, b, "json vs jsonc: {text} {policy}");
+            assert_eq!(a, via_from_json, "input vs from-json: {text} {policy}");
+        }
+    }
+}
+
+#[test]
+fn json_input_preserves_number_spellings_across_the_family() {
+    // AC7: no f64 round-trip. The big-double sample is the one the Python
+    // API cannot match (it returns a rounded float); see N6 in the parity
+    // test file. Within the CLI family every spelling is verbatim.
+    for spelling in [
+        "1e3",
+        "1.0",
+        "-0",
+        "0.123456789012345678901234567890123456789",
+        "1e400",
+    ] {
+        let text = format!(r#"{{"v":{spelling}}}"#);
+        let expected = format!("{{\n  \"v\": {spelling}\n}}\n");
+        for dialect in ["json", "jsonc"] {
+            let (code, out, err) =
+                run_with_stdin(&["get", "$", "--input", dialect, "--json", "-"], &text);
+            assert_eq!(code, Some(0), "{dialect} {spelling}: {err}");
+            assert_eq!(out, expected, "{dialect} {spelling} stdout");
+            assert_eq!(err, "", "{dialect} {spelling} stderr");
+        }
+        let (code, out, err) = run_with_stdin(&["from-json", "--json", "-"], &text);
+        assert_eq!(code, Some(0), "from-json {spelling}: {err}");
+        assert_eq!(out, expected, "from-json {spelling} stdout");
+    }
+}
+
+#[test]
+fn json_input_reports_every_read_failure_in_json_style() {
+    // N5: the YAML-engine loopholes are gone. Every one of these used to be
+    // accepted by `--input json`; they now refuse with a uniform message,
+    // exit 1 and an empty stdout, exactly like --input jsonc.
+    for text in [
+        r#"{"a":}"#,
+        r#"{"a":1,}"#,
+        "{a:1}",
+        "{",
+        "[1,2",
+        r#"{"a":1} {"b":2}"#,
+        r#"{"v":0x1F}"#,
+        r#"{"v":010}"#,
+        r#"{"v":.5}"#,
+        "// note\n{\"a\":1}",
+    ] {
+        let (code, out, err) =
+            run_with_stdin(&["to-json", "--input", "json", "--indent", "0", "-"], text);
+        assert_eq!(code, Some(1), "{text:?}: expected refusal, got {out:?}");
+        assert_eq!(out, "", "{text:?}: stdout must be empty");
+        assert!(
+            err.starts_with("pyq: JSON parse error: "),
+            "{text:?}: {err}"
+        );
+    }
+    // The canonical syntax error keeps the exact R14 jsonc wording.
+    let (_, _, err) = run_with_stdin(
+        &["to-json", "--input", "json", "--indent", "0", "-"],
+        r#"{"a":}"#,
+    );
+    assert_eq!(
+        err,
+        "pyq: JSON parse error: expected a JSON value at line 1 column 6\n"
+    );
+}
+
+#[test]
+fn json_input_all_docs_refuses_yaml_streams_but_reads_single_documents() {
+    let stream = "---\n{\"v\":1}\n---\n{\"v\":2}\n";
+    for argv in [
+        vec![
+            "to-json",
+            "--input",
+            "json",
+            "--all-docs",
+            "--indent",
+            "0",
+            "-",
+        ],
+        vec!["validate", "--input", "json", "-"],
+    ] {
+        let (code, out, err) = run_with_stdin(&argv, stream);
+        assert_eq!(code, Some(1), "{argv:?}: {out}");
+        assert_eq!(out, "", "{argv:?}: stdout must be empty");
+        assert!(
+            err.contains("--input json --all-docs does not accept YAML multi-document streams")
+                && err.contains("'---'"),
+            "{argv:?}: {err}"
+        );
+    }
+    // A single document is still read through the same engine in stream mode.
+    let (code, out, err) = run_with_stdin(
+        &[
+            "to-json",
+            "--input",
+            "json",
+            "--all-docs",
+            "--indent",
+            "0",
+            "-",
+        ],
+        r#"{"a":1,"a":2}"#,
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "[{\"a\":2}]\n");
+    assert_eq!(err, "");
+
+    // Auto detection must not reopen the split: a .json file with --all-docs
+    // refuses the same YAML separator instead of falling back to parse_all.
+    let dir = fixture_dir("pyq-json-alldocs");
+    let file = dir.join("stream.json");
+    std::fs::write(&file, stream).unwrap();
+    let file = file.to_str().unwrap();
+    let (code, out, err) = run(&["to-json", "--all-docs", "--indent", "0", file]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(out, "");
+    assert!(err.contains("YAML multi-document streams"), "{err}");
+}
+
+#[test]
+fn validate_json_input_aligns_with_duplicate_policy_and_auto() {
+    let dup = r#"{"a":1,"a":2}"#;
+    for policy in ["as_is", "last_wins", "first_wins"] {
+        let (code, out, err) = run_with_stdin(
+            &[
+                "validate",
+                "--input",
+                "json",
+                "--duplicate-keys",
+                policy,
+                "-",
+            ],
+            dup,
+        );
+        assert_eq!(code, Some(0), "validate {policy}: {err}");
+        assert_eq!(out, "ok\n");
+        assert_eq!(err, "");
+    }
+    let (code, out, err) = run_with_stdin(
+        &[
+            "validate",
+            "--input",
+            "json",
+            "--duplicate-keys",
+            "error",
+            "-",
+        ],
+        dup,
+    );
+    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(out, "");
+    assert_eq!(
+        err,
+        "pyq: JSON parse error: duplicate key: a at $.a (line 0, col 7, 0-indexed)\n"
+    );
+}
+
+#[test]
+fn auto_json_file_and_explicit_stdin_json_share_the_default() {
+    let dir = fixture_dir("pyq-json-auto");
+    let file = dir.join("dup.json");
+    std::fs::write(&file, r#"{"a":1,"a":2}"#).unwrap();
+    let file = file.to_str().unwrap();
+    let via_auto = run(&["to-json", "--indent", "0", file]);
+    let via_explicit = run_with_stdin(
+        &["to-json", "--input", "json", "--indent", "0", "-"],
+        r#"{"a":1,"a":2}"#,
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        via_auto, via_explicit,
+        "auto .json must equal explicit json"
+    );
+    assert_eq!(via_auto.0, Some(0), "{:?}", via_auto.2);
+    assert_eq!(via_auto.1, "{\"a\":2}\n");
+
+    // stdin without an extension still lands on YAML (R14 Q4, unchanged).
+    let (code, out, err) = run_with_stdin(
+        &[
+            "to-json",
+            "--duplicate-keys",
+            "first_wins",
+            "--indent",
+            "0",
+            "-",
+        ],
+        r#"{"a":1,"a":2}"#,
+    );
+    assert_eq!(code, Some(1), "{err}");
+    assert_eq!(out, "");
+    assert_eq!(err, "pyq: duplicate key: a\n");
+}
+
+#[test]
+fn schema_is_a_no_op_for_the_json_family() {
+    // OQ3: pyrs-json's verbatim reader is the single authority; --schema
+    // remains a YAML-only knob and must not change a JSON-family read.
+    let text = r#"{"v":1e3,"w":-0,"x":1.0}"#;
+    let mut baseline: Option<(Option<i32>, String, String)> = None;
+    for schema in ["core", "json", "failsafe", "yaml11"] {
+        let (code, out, err) = run_with_stdin(
+            &[
+                "to-json", "--input", "json", "--schema", schema, "--indent", "0", "-",
+            ],
+            text,
+        );
+        assert_eq!(code, Some(0), "schema {schema}: {err}");
+        assert_eq!(out, "{\"v\":1e3,\"w\":-0,\"x\":1.0}\n", "schema {schema}");
+        assert_eq!(err, "");
+        baseline.get_or_insert((code, out, err));
+    }
+    let (code, out, err) =
+        run_with_stdin(&["to-json", "--input", "json", "--indent", "0", "-"], text);
+    assert_eq!(Some((code, out, err)), baseline);
+}
+
+#[test]
+fn help_describes_the_json_family_policy_and_no_stale_jsonc_only_claim() {
+    for command in [
+        "to-json",
+        "get",
+        "diff",
+        "merge",
+        "to-toml",
+        "validate",
+        "from-json",
+    ] {
+        let (code, out, err) = run(&[command, "--help"]);
+        assert_eq!(code, Some(0), "{command}: {err}");
+        let help = out.replace('\n', " ");
+        assert!(
+            help.contains("--duplicate-keys <POLICY>"),
+            "{command}: {help}"
+        );
+        if command == "from-json" {
+            continue;
+        }
+        assert!(
+            !help.contains("only to JSONC/JSON5") && !help.contains("JSONC/JSON5 readers"),
+            "{command}: stale policy scope in help: {help}"
+        );
+        assert!(
+            help.contains("JSON-family input") || help.contains("JSON family"),
+            "{command}: help must describe the unified JSON family: {help}"
+        );
     }
 }
