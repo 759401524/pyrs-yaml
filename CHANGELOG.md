@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Wheel-leg gates degrade cleanly without `cargo` or `numpy`** — the CLI parity tests now skip at
+  module level instead of failing collection in the arch container without `cargo`, and the doc
+  smoke declares `numpy` as an optional dependency so the free-threaded leg records a skip rather
+  than a false finding when `numpy` is missing.
+
 ## [v0.20.1] — 2026-12-15
 
 <details markdown="1">

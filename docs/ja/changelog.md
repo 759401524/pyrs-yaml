@@ -16,6 +16,13 @@ status: new
 
 ### [Unreleased]
 
+#### 修正
+
+- **`cargo` や `numpy` がなくても wheel ビルドの leg が失敗しなくなりました** — CLI parity
+  テストは `cargo` のない arch コンテナで収集エラーになる代わりに、モジュール読み込み時に
+  問題なくスキップします。また doc smoke が `numpy` をオプション依存として宣言したため、
+  free-threaded leg で `numpy` がなくても誤検知ではなくスキップとして記録されます。
+
 ### [v0.20.1] — 2026-12-15
 
 <details markdown="1">
