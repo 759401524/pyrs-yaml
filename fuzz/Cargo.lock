@@ -380,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-ast"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "thiserror",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-event"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "pyrs-ast",
 ]
@@ -415,7 +415,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-json"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "pyrs-ast",
@@ -426,11 +426,11 @@ dependencies = [
 
 [[package]]
 name = "pyrs-schema"
-version = "0.20.1"
+version = "0.20.2"
 
 [[package]]
 name = "pyrs-toml"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "pyrs-ast",
@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-yaml-core"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "granit-parser 2.2.0",
  "indexmap",

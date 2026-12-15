@@ -16152,3 +16152,14 @@ reachability and found exactly one gate no workflow command or hook invokes:
 in QUALITY_MATRIX.md's *Registered blind spots* table with the concrete exit - the ledger
 moves into a tracked path and a workflow command calls the script on every pull request.
 The measurement is unchanged by the registration; only the declaration caught up.
+
+### (nh) The v0.20.2 patch ships the wheel-leg repair without moving the v0.20.1 tag (2026-12-15)
+
+The maintainer chose a second patch number after the v0.20.1 Publish job failed on the wheel legs
+while its tag was already pushed: v0.20.1 stays at `2a121573` with its honest BREAKING entry, and
+v0.20.2 carries the same product content plus the wheel-leg fixes (a cargo-free parity skip and a
+declared optional `numpy` dependency in the doc smoke). No Ir baseline was regenerated: every gate
+passed against the committed baseline, so no floor moved and no drift was accepted. The unit /
+integration row in `QUALITY_MATRIX.md` was re-derived with `scripts/quality_matrix.py --write-rows`;
+it was already current at 2,432 Python test functions after that repair landed, so the bump wrote
+no row by hand.

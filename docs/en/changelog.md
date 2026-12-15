@@ -17,12 +17,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+### [v0.20.2] — 2026-12-15
+
+<details markdown="1">
+<summary>Wheel-leg publish fixes · cargo-free parity skip · numpy optional dependency</summary>
+
 #### Fixed
 
 - **Wheel-leg gates degrade cleanly without `cargo` or `numpy`** — the CLI parity tests now skip at
   module level instead of failing collection in the arch container without `cargo`, and the doc
   smoke declares `numpy` as an optional dependency so the free-threaded leg records a skip rather
   than a false finding when `numpy` is missing.
+
+</details>
 
 ### [v0.20.1] — 2026-12-15
 

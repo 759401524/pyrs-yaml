@@ -16,12 +16,19 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.2] — 2026-12-15
+
+<details markdown="1">
+<summary>wheel 빌드 leg 게시 수정 · `cargo` 없는 parity 건너뜀 · `numpy` 선택적 의존성</summary>
+
 #### 수정
 
 - **`cargo` 나 `numpy` 가 없어도 wheel 빌드 leg 가 실패하지 않습니다** — CLI parity 테스트는
   `cargo` 가 없는 arch 컨테이너에서 수집 오류로 끝나는 대신 모듈 수준에서 깔끔하게 건너뜁니다.
   또한 doc smoke 가 `numpy` 를 선택적 의존성으로 선언하여 free-threaded leg 에서 `numpy` 가
   없어도 오탐지가 아닌 건너뜀으로 기록됩니다.
+
+</details>
 
 ### [v0.20.1] — 2026-12-15
 

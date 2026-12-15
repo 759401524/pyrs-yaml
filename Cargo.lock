@@ -794,7 +794,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-ast"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "proptest",
@@ -803,7 +803,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-csv"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "pyrs-ast",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-event"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "proptest",
  "pyrs-ast",
@@ -827,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-json"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "pyrs-ast",
@@ -838,11 +838,11 @@ dependencies = [
 
 [[package]]
 name = "pyrs-schema"
-version = "0.20.1"
+version = "0.20.2"
 
 [[package]]
 name = "pyrs-toml"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "pyrs-ast",
@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-xml"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "indexmap",
  "pyrs-ast",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-yaml"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "granit-parser 2.0.0",
  "indexmap",
@@ -876,7 +876,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-yaml-cli"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "clap",
  "clap_complete",
@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "pyrs-yaml-core"
-version = "0.20.1"
+version = "0.20.2"
 dependencies = [
  "codspeed-divan-compat",
  "granit-parser 2.0.0",

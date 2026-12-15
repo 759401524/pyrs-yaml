@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.20.2] — 2026-12-15
+
+<details markdown="1">
+<summary>Wheel-leg publish fixes · cargo-free parity skip · numpy optional dependency</summary>
+<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
+
 ### Fixed
 
 - **Wheel-leg gates degrade cleanly without `cargo` or `numpy`** — the CLI parity tests now skip at
@@ -14,12 +20,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   smoke declares `numpy` as an optional dependency so the free-threaded leg records a skip rather
   than a false finding when `numpy` is missing.
 
+</details>
+
 ## [v0.20.1] — 2026-12-15
 
 <details markdown="1">
 <summary>Direct-load fast-path widening · duplicate-key policies across the JSON family ·
 AST-free JSON5 route · one `pyq` JSON engine · local candidate-sync guard</summary>
-<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
 
 ### Added
 
