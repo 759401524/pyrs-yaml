@@ -16173,3 +16173,28 @@ cell. The hole is registered in `.ci/quality-holes.json` and in QUALITY_MATRIX.m
 blind spots* table with a checkable exit - a test replayed on every leg asks an external grammar
 authority independent of `ini_to_node` to judge the parser. The measurement is unchanged by the
 registration; only the declaration caught up. No IR baseline, tolerance or INI implementation moved.
+
+### (ny) An unmatched apostrophe opened a quoted region and ate the block header (2026-12-15)
+
+`detect_block_header` asked `opens_quoted_node` where a scalar *could* begin and treated the answer
+as one beginning right here. Issue #810 bug B had already closed the `0? '` spelling — the `?`
+follows a non-blank, so the run check refuses it — but a `? ` after a blank still passed: in
+`< ? ': |+` the line already holds a plain key, so both the `?` and its apostrophe are that key's
+own text. The phantom region swallowed the `|+` on the same line. Granit spans the empty body on
+the trailing `:` of the found input, so the explicit-key-close fallback recovered Keep on round
+one; the emitted `< ? ': |+\n~: ~\n` spans it on the sibling key `~` and no fallback fires, so the
+AST re-read as Clip and the writer dropped the `+` (libFuzzer `yaml_roundtrip` crash-354b3046,
+issue #852). Measured: ONCE 83 bytes ending `|+`, TWICE 82 ending `|`, stable from there. The
+79-byte found input and the 11-byte `< ? ': |+\r:` are both pinned in `settles_in_one_round.rs`,
+with a reader-level assertion that the header at offset 10 still reads Keep.
+
+**CR was measured and refuted as the cause.** `< ? ': |+\n:` drifts identically and
+`< ? ': |+\r\n:` settles in one round; CR only moves where granit places the empty body's span,
+which is why the original artifact's first round happened to be rescued. The fix asks a quote to
+close before the header scan's `end` before opening a region. A genuinely quoted key always
+closes ahead of its sigil, so issue #800's shadow guard is unchanged; 461 core-lib, 53 settle and
+5 seed-reach tests pass, and all seven fuzz artifacts replay clean. A fake fix that only refuses
+an apostrophe immediately followed by `:` greens the 11-byte case but still reddens the found
+input (there the apostrophe is followed by `)`) — which is why both cases are kept. No IR
+baseline, tolerance or gate assertion moved; the report-only IR run is a diagnostic on a different
+host and toolchain, not a judgement.

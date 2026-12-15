@@ -278,7 +278,41 @@ pub fn detect_block_header(yaml: &str, content_start: usize) -> BlockHeader {
             }
             Quote::None => {}
         }
-        if matches!(byte, b'"' | b'\'') && opens_quoted_node(bytes, line_start, idx) {
+        // A quote opens a quoted region only when it actually closes on this header line.
+        // `opens_quoted_node` decides where a scalar *could* begin, which is not the same as one
+        // beginning here: a `'` after `? ` looks like an explicit-key indicator, but when the line
+        // already holds a plain scalar (`< ? ': |+`) the `?` and the apostrophe are that scalar's
+        // own text. An unmatched quote used to open a region that swallowed the real `|+` on the
+        // same line, so the emission lost its chomping indicator on the next round (issue #852,
+        // libFuzzer `yaml_roundtrip` crash-354b3046; the sibling of issue #810 bug B, where the
+        // `?` follows a non-blank and `opens_quoted_node`'s run check already refuses it).
+        // A quoted key always closes before the sigil, so this guard cannot hide a real one.
+        if matches!(byte, b'"' | b'\'') && opens_quoted_node(bytes, line_start, idx) && {
+            let mut j = idx + 1;
+            let mut closed = false;
+            while j < end {
+                if byte == b'\'' {
+                    if bytes[j] == b'\'' {
+                        // A doubled quote is escaped content, not the close.
+                        if bytes.get(j + 1) == Some(&b'\'') {
+                            j += 2;
+                            continue;
+                        }
+                        closed = true;
+                        break;
+                    }
+                } else if bytes[j] == b'\\' {
+                    // A backslash escapes the next byte inside a double-quoted scalar.
+                    j += 2;
+                    continue;
+                } else if bytes[j] == b'"' {
+                    closed = true;
+                    break;
+                }
+                j += 1;
+            }
+            closed
+        } {
             quote = if byte == b'"' {
                 Quote::Double
             } else {
@@ -707,6 +741,26 @@ mod tests {
         assert_eq!(
             detect_block_header(src, src.find('x').unwrap()).chomping,
             Chomping::Keep
+        );
+    }
+
+    /// Issue #852 / libFuzzer `yaml_roundtrip` crash-354b3046: the same plain-scalar apostrophe
+    /// one token over. Issue #810's run check refuses a `?` that follows a non-blank (`0? '`), but
+    /// a `? ` after a blank looks like an explicit-key indicator even when the line already holds
+    /// a plain key (`< ? '`). The unmatched `'` used to open a region that swallowed `|+`.
+    /// Granit spans this empty body on the *next* mapping key (`~` at offset 10), so none of the
+    /// content-start fallbacks fire: the main scan alone has to answer Keep.
+    #[test]
+    fn detect_block_header_keeps_an_apostrophe_after_a_question_marker() {
+        let src = "< ? ': |+\n~: ~\n";
+        assert_eq!(src.find('~'), Some(10));
+        assert_eq!(
+            detect_block_header(src, 10),
+            BlockHeader {
+                chomping: Chomping::Keep,
+                indent: None,
+            },
+            "an unmatched apostrophe must not shadow the block header"
         );
     }
 
