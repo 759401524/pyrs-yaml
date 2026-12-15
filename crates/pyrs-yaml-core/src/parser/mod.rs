@@ -2457,8 +2457,16 @@ impl<'a> AstReceiver<'a> {
     ///
     /// granit's scanner opens the alias token's span on the `*` and closes it
     /// after the last name character, so the recorded range covers exactly
-    /// `*name`. The comment slot stays empty: trailing notes are still
-    /// re-homed onto the owning key below (behaviour-compatibility red line).
+    /// `*name`. Inline trailing notes stay empty and are still re-homed onto the
+    /// owning key below (behaviour-compatibility red line).
+    ///
+    /// A *standalone* note above an alias that is about to become a mapping key
+    /// is taken here: that is the slot `write_mapping_pair` emits a key's leading
+    /// notes into for `? *name`. Taking them in any other position (alias value,
+    /// sequence item) would silently lose them, because `write_alias_node` has
+    /// no leading-note emission point (libFuzzer `yaml_roundtrip`
+    /// crash-8fe3f76d: a merge re-homed the `<<` note onto its alias key, and the
+    /// re-read dropped it onto the value, so emission never reached a fixed point).
     fn on_alias_event(&mut self, anchor_id: usize, span: Span) {
         let alias_name = self
             .anchors
@@ -2466,10 +2474,27 @@ impl<'a> AstReceiver<'a> {
             .cloned()
             .unwrap_or_else(|| format!("alias_{}", anchor_id));
 
-        let node = CustomNode::Alias {
+        let range = self.span_to_byte_range(&span);
+        let mut node = CustomNode::Alias {
             name: alias_name,
-            meta: NodeMeta::with_source_range(self.span_to_byte_range(&span)),
+            meta: NodeMeta::with_source_range(range.clone()),
         };
+        // Only a key can write a leading-note stack. `alias` as a value or item
+        // must leave the pending notes for the next node that can carry them.
+        let is_key = matches!(
+            self.stack.last(),
+            Some(ParseState::Mapping { current_key, .. }) if current_key.is_none()
+        );
+        if is_key && !self.pending_standalone_comment.is_empty() {
+            let mut pending = core::mem::take(&mut self.pending_standalone_comment);
+            // A note physically above the alias belongs to it; a deferred note
+            // below it still rides the next sibling, as `on_scalar_event` does.
+            let above = pending.partition_point(|(_, off)| *off < range.start);
+            self.pending_standalone_comment = pending.split_off(above);
+            for (note, _) in pending {
+                node.push_leading_comment(note);
+            }
+        }
         self.push_node(node);
     }
 
