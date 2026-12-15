@@ -48,10 +48,11 @@ SIDE_EFFECT = re.compile(
 # `# pyrs_yaml.YamlEditError: missing path` and `# YamlParseError: ...` are expected outcomes,
 # not failures. The dotted form is why this is not simply `# *Error:`.
 EXPECTED_ERROR = re.compile(r"#.*\b[A-Za-z_][A-Za-z_0-9.]*Error\b\s*:")
-# Import roots of extras declared in pyproject.toml with a `python_version` marker, hence absent
-# from some legs of the interpreter matrix. Derived by name from the `settings` extra; keep in
-# sync when a new version-gated extra gains a guide example. Do not add core imports here.
-OPTIONAL_DEPS = frozenset({"pydantic_settings"})
+# Import roots of extras declared in pyproject.toml with a version or platform marker, hence absent
+# from some legs of the wheel matrix (`pydantic-settings` on 3.8/3.9, numpy on free-threaded legs).
+# Derived by name from the declared extras; keep in sync when a gated extra gains a guide example.
+# Do not add core imports here.
+OPTIONAL_DEPS = frozenset({"pydantic_settings", "numpy"})
 _SECTION = re.compile(r"^\[([^\]]+)\]$")
 _PATH_DEP = re.compile(r'^[A-Za-z0-9_-]+\s*=\s*\{[^{}]*path\s*=\s*"([^"]+)"')
 _MOD_DECL = re.compile(r"^(?:pub\s+)?mod\s+(\w+)\s*;$")

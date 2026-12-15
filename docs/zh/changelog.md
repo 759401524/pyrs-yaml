@@ -18,6 +18,12 @@ status: new
 
 ### [Unreleased]
 
+#### 修复
+
+- **无 `cargo` 或 `numpy` 时 wheel 构建 leg 不再失败** —— CLI parity 测试现在在模块级跳过，
+  而不是在无 `cargo` 的 arch 容器中发生 collection 失败；文档 smoke 把 `numpy` 声明为可选依赖，
+  free-threaded leg 缺少 `numpy` 时计为 skip，不再误报 finding。
+
 ### [v0.20.1] — 2026-12-15
 
 <details markdown="1">

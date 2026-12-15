@@ -116,30 +116,28 @@ def test_a_dependency_failure_is_not_counted_as_a_finding(checker, tmp_path):
     assert stats["skip_dependency"] == 1 and stats["executed"] == 0, stats
 
 
-def test_a_declared_optional_dep_absent_on_this_leg_is_a_counted_skip(checker, tmp_path):
-    """pydantic-settings is version-gated in pyproject; 3.8/3.9 legs cannot import it.
+@pytest.mark.parametrize("module_name", ("pydantic_settings", "numpy"))
+def test_a_declared_optional_dep_absent_on_this_leg_is_a_counted_skip(checker, tmp_path, module_name):
+    """Both declared extras are gated in pyproject: some legs cannot import them.
 
     Skipping is by declared module name only, so the same block still executes on every leg
     that has the extra installed and the skip is visible in the counts rather than a silent pass.
     """
-    write_page(
-        tmp_path,
-        "optional.md",
-        "```python\nfrom pydantic_settings import BaseSettings\n```\n",
-    )
+    write_page(tmp_path, "optional.md", f"```python\nimport {module_name}\n```\n")
     findings, stats = checker.check(tmp_path, pyrs_yaml)
-    if "pydantic_settings" in sys.modules or importlib.util.find_spec("pydantic_settings"):
+    if module_name in sys.modules or importlib.util.find_spec(module_name):
         assert stats["executed"] == 1 and stats["skip_optional_dep"] == 0, stats
     else:
         assert findings == [], findings
         assert stats["skip_optional_dep"] == 1 and stats["executed"] == 0, stats
 
 
-def test_the_optional_dep_skip_holds_even_when_the_extra_is_installed(checker, tmp_path, monkeypatch):
-    """Force the 3.8/3.9 leg's reality: the declared module is genuinely unimportable.
+@pytest.mark.parametrize("module_name", ("pydantic_settings", "numpy"))
+def test_the_optional_dep_skip_holds_even_when_the_extra_is_installed(checker, tmp_path, monkeypatch, module_name):
+    """Force the missing-extra leg's reality: the declared module is genuinely unimportable.
 
-    A builtin import hook makes `from pydantic_settings import ...` raise regardless of whether
-    this host happens to have the extra, so the skip is proven on every interpreter the suite
+    A builtin import hook makes `import <module>` raise regardless of whether this host
+    happens to have the extra, so the skip is proven on every interpreter the suite
     runs on — not just the ones that lack the package.
     """
 
@@ -150,12 +148,8 @@ def test_the_optional_dep_skip_holds_even_when_the_extra_is_installed(checker, t
             raise ModuleNotFoundError(f"No module named {fullname!r}", name=fullname)
 
     monkeypatch.setattr(sys, "meta_path", [BlockOptional(), *sys.meta_path])
-    monkeypatch.delitem(sys.modules, "pydantic_settings", raising=False)
-    write_page(
-        tmp_path,
-        "optional.md",
-        "```python\nfrom pydantic_settings import BaseSettings\n```\n",
-    )
+    monkeypatch.delitem(sys.modules, module_name, raising=False)
+    write_page(tmp_path, "optional.md", f"```python\nimport {module_name}\n```\n")
     findings, stats = checker.check(tmp_path, pyrs_yaml)
     assert findings == [], findings
     assert stats["skip_optional_dep"] == 1 and stats["executed"] == 0, stats
