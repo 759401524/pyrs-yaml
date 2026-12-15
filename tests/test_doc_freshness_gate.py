@@ -35,6 +35,9 @@ FACE_PATHS = (
     "python/pyrs_yaml/__init__.py",
 )
 SEVEN_PROSE = "YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML with perfect round-trip support"
+INI_PROSE = "YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and read-only XML with perfect round-trip support"
+INI_MARKER = "<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->"
+INI_RELEASED = "<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->"
 
 
 def storefront_text(rel: str, prose: str = SEVEN_PROSE) -> str:
@@ -62,6 +65,10 @@ FAKE_MATRIX = textwrap.dedent(
         label: str
         crate: str | None
         crosslib_stem: str | None
+        # Defaults keep every existing three-field row on the legacy crosslib rule. A new test
+        # can model the shipped, reader-only INI row with `fragment` + `outward_format`.
+        fragment: str = "unknown"
+        outward_format: bool = False
 
     FORMAT_ROWS = (
         FormatRow("YAML", "pyrs-yaml-core", "yaml"),
@@ -115,6 +122,22 @@ def make_tree(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(storefront_text(rel), encoding="utf-8")
     return tmp_path
+
+
+def make_ini_tree(tmp_path):
+    """A green tree where INI ships without a crosslib module and is declared in every surface."""
+    root = make_tree(tmp_path, readme=INI_MARKER, readme_zh=INI_MARKER, released=INI_RELEASED)
+    matrix = (root / "scripts" / "quality_matrix.py").read_text(encoding="utf-8")
+    matrix = matrix.replace(
+        'FormatRow("JSON Schema validation", None, None),',
+        'FormatRow("JSON Schema validation", None, None),\n'
+        '        FormatRow("INI", "pyrs-yaml-cli", None, fragment="ini", outward_format=True),',
+    )
+    (root / "scripts" / "quality_matrix.py").write_text(matrix, encoding="utf-8")
+    for rel in FACE_PATHS:
+        path = root / rel
+        path.write_text(storefront_text(rel, INI_PROSE), encoding="utf-8")
+    return root
 
 
 def run(root):
@@ -233,6 +256,40 @@ def test_a_new_engine_without_a_readme_update_is_caught(gate, tmp_path):
     result = run(root)
     assert result.returncode == 1
     assert "missing ['ini']" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.zh-CN.md"])
+def test_a_declared_ini_reddens_when_a_read_marker_drops_it(gate, tmp_path, name):
+    """The blind spot this closes: INI ships, and a README that forgets it must redden the gate."""
+    root = make_ini_tree(tmp_path)
+    assert gate.owned_families(root) >= {"ini"}
+    assert run(root).returncode == 0, "the fully declared tree must start green"
+
+    path = root / name
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original.replace(", INI", ""), encoding="utf-8")
+    result = run(root)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "missing ['ini']" in result.stderr, result.stderr
+
+    path.write_text(original, encoding="utf-8")
+    assert run(root).returncode == 0, "restoring the declaration must take the gate back to green"
+
+
+def test_a_declared_ini_reddens_when_a_storefront_drops_it(tmp_path):
+    """The storefront direction: PyPI prose that omits a shipped INI must redden the gate."""
+    root = make_ini_tree(tmp_path)
+    assert run(root).returncode == 0, "the fully declared tree must start green"
+
+    path = root / "pyproject.toml"
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original.replace("read-only INI and ", ""), encoding="utf-8")
+    result = run(root)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "pyproject.toml description omits shipped formats: ['ini']" in result.stderr, result.stderr
+
+    path.write_text(original, encoding="utf-8")
+    assert run(root).returncode == 0, "restoring the description must take the gate back to green"
 
 
 # ── the shapes that must stay quiet ─────────────────────────────────────────────

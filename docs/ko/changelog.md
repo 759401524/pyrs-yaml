@@ -25,6 +25,11 @@ status: new
   `yaml_roundtrip`이 고정점에 도달하지 못했습니다(libFuzzer crash-8fe3f76d). 별칭이 값이나
   시퀀스 항목인 경우는 변경되지 않습니다: 해당 주석은 계속해서 출력할 수 있는 다음
   노드로 넘어갑니다.
+- **공개된 INI를 대외 선언에도 반영** — `load_ini`와 `pyq from-ini`는 v0.16.0부터
+  공개되었지만, README 형식 marker, 패키지 및 storefront 설명, 지역화된 홈 페이지에는
+  INI가 없었습니다. 이제 선언은 INI를 읽기 전용으로 명시하고, 품질 매트릭스는 누락된
+  테스트 계층을 `no` / `n/a`로 기록합니다. doc-freshness 게이트도 storefront에서
+  빠진 공개 형식을 검출합니다.
 
 ### [v0.20.2] — 2026-12-15
 

@@ -1213,7 +1213,7 @@ def test_the_per_format_table_is_the_derived_one(measured):
     """
     text = DOC_PATH.read_text(encoding="utf-8")
     cells = re.findall(
-        r"^\| (YAML|JSON / JSONC / JSON5|TOML|CSV|XML|JSON Schema validation|Schema rule language)"
+        r"^\| (YAML|JSON / JSONC / JSON5|TOML|CSV|INI|XML|JSON Schema validation|Schema rule language)"
         r" \| (yes|no) \| (yes|no) \| (yes|no) \| (yes|no|n/a) \| (yes|no|partial|n/a)"
         r" \| (yes|no) \|$",
         text,
@@ -1223,7 +1223,7 @@ def test_the_per_format_table_is_the_derived_one(measured):
         label: (unit, prop, parse, trip, parity, authority)
         for label, unit, prop, parse, trip, parity, authority in cells
     }
-    assert len(claimed) == 7, f"the page no longer states all seven surface rows: {claimed}"
+    assert len(claimed) == 8, f"the page no longer states all eight surface rows: {claimed}"
 
     derived = {}
     for line in measured["format_verdicts"]:
@@ -1240,9 +1240,34 @@ def test_the_per_format_table_is_the_derived_one(measured):
     assert claimed == derived, f"the page says {claimed}, the probe derives {derived}"
 
 
+def test_the_ini_row_is_a_derived_row(measured):
+    """The INI row is machine-derived, not hand-filled: its cells must equal the probe's verdict."""
+    verdict = next(line for line in measured["format_verdicts"] if line.startswith("INI: "))
+    fields = dict(item.split("=", 1) for item in verdict.split(": ", 1)[1].split(" "))
+    row = "| INI | {} | {} | {} | {} | {} | {} |".format(
+        fields["unit"],
+        fields["property"],
+        fields["fuzz-parse"],
+        fields["round-trip"],
+        fields["parity"],
+        fields["authority"],
+    )
+    text = DOC_PATH.read_text(encoding="utf-8")
+    assert text.count(row) == 1, f"QUALITY_MATRIX.md does not carry the derived row {row!r}"
+
+
 def test_the_derived_table_is_not_vacuous(measured):
     """A row whose fragments matched nothing would still print `no`s, so the inputs are pinned too."""
     rows = measured["format_matrix"]
+    # INI ships read-only with only the CLI crate's unit tier: pin both the non-zero count and the
+    # honest absences, so a future row cannot turn those `no`/`n/a` cells green without real tests.
+    ini = rows["INI"]
+    assert ini["unit"] > 0, ini
+    assert not ini["property_rust"] and not ini["property_python"], ini
+    assert not ini["fuzz_parse"] and not ini["fuzz_round_trip"], ini
+    assert ini["cross_library"]["verdict"] == "n/a", ini
+    assert ini["authority"]["verdict"] == "no" and ini["authority"]["files"] == [], ini
+    assert not ini["writer"], ini
     assert rows["YAML"]["unit"] > 0, rows["YAML"]
     assert rows["YAML"]["fuzz_parse"], "parse_yaml.rs must count as fuzz coverage"
     assert measured["property_function_count"] >= 27, "the two pyrs-event properties must be counted"

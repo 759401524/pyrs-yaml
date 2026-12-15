@@ -25,6 +25,10 @@ status: new
   alias 键上，但重新读取时该注释仍处于待定状态，随后被值纯量收走，导致每次序列化都把它
   再缩进一层，`yaml_roundtrip` 永远无法收敛（libFuzzer crash-8fe3f76d）。alias 作为值或
   序列项时的行为不变：其注释仍交给下一个可以发射注释的节点。
+- **补齐已发布 INI 的对外声明** —— `load_ini` 与 `pyq from-ini` 自 v0.16.0 起就已公开，
+  但 README 格式 marker、包与 storefront 描述以及本地化首页都漏掉了 INI。现在这些声明将
+  INI 标为只读，质量矩阵如实把缺席的测试层记为 `no` / `n/a`；文档一致性门禁也会报出
+  storefront 漏掉的已发布格式。
 
 ### [v0.20.2] — 2026-12-15
 
