@@ -19,6 +19,9 @@ ruamel-yaml>=0.18.16
 # collection before any wheel uploaded. scripts/check_wheel_requirements.py guards the pairing.
 tomlkit>=0.12
 json5>=0.17.3
+# The INI spec table imports this independent reader at module scope on purpose: wheel legs must
+# collect the same authority table the PR matrix runs, so a skipped reader cannot pass as coverage.
+iniconfig>=2.1.0,<2.2
 jsonschema>=4.25.1; python_version >= "3.9"
 jsonschema>=4.18.0,<4.25.1; python_version < "3.9"
 # scripts/build-docs.py imports it, and tests/test_scripts_import_on_supported_python.py imports

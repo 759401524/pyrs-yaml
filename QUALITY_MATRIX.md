@@ -22,7 +22,7 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,181 Rust `#[test]`, 2,435 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| unit / integration | 1,181 Rust `#[test]`, 2,442 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
 | fuzz | 9 targets, 367 seeds of which 235 are `former-crash-*`, thinnest 7 (`parse_json`) / fullest 188 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
@@ -102,7 +102,7 @@ Per-format matrix, derived by `format_matrix()` and asserted cell-by-cell agains
 | JSON / JSONC / JSON5 | yes | yes | yes | yes | yes | yes |
 | TOML | yes | yes | yes | yes | yes | yes |
 | CSV | yes | yes | no | no | yes | yes |
-| INI | yes | no | no | n/a | n/a | no |
+| INI | yes | no | no | n/a | n/a | yes |
 | XML | yes | yes | no | n/a | yes | yes |
 | JSON Schema validation | no | yes | no | n/a | n/a | yes |
 | Schema rule language | yes | yes | yes | n/a | n/a | yes |
@@ -214,6 +214,12 @@ emitted as a hole of the `authority-tier` kind, named for the file, rather than 
 It is deliberately not the
 parity column: parity compares two implementations and answers "do we agree", which cannot find a syntax
 neither side ever accepted - a path that does not exist has nothing to disagree with.
+INI has no official grammar or corpus to name, so its authority is a second implementation instead:
+`tests/test_ini_spec_table.py` asks `iniconfig` 2.1.x - maintained outside this repository, not a
+wrapper around its `configparser`-based `load_ini` - and the engine the same eight rules, pins the
+five places they disagree, and skips no comparison on any leg. The CLI's `ini_to_node` mirror is
+outside this round's dual-read claim; the `yes` is two independent readers on the Python surface,
+not an official specification vouching for every INI path.
 The JSON Schema row reads `yes` through `tests/test_document_validate_suite.py`. The rule language's
 row reads `yes` too: `tests/test_parse_schema_spec_table.py` asks each `type:` name the `rules:`
 grammar accepts whether the value it resolves is really an instance of the JSON Schema type that name
@@ -920,7 +926,7 @@ measurement no longer reproduces fails CI.
 | *none measured* | the pyq jq/yq shell's accepted set was judged by the real binaries only on a host that happened to carry them: the tier skips when neither is installed, cargo captures the `SKIP:` line, and the leg still reported success — so the PR's central claim was host-dependent while reading as measured | satisfied by `ci.yml`'s rust-lint job, which installs the pinned release binaries (`v4.54.1`, `jq-1.8.2`, linux amd64), verifies their sha256, and binds them with `PYQ_DIALECT_YQ`/`PYQ_DIALECT_JQ` — under a binding, a missing or wrong reference fails the leg instead of skipping it, and `dialect_reference_bound()` measures the premise off the workflow text |
 | *none measured* | counting `prop_*` functions measures how many properties exist, not whether each one asserts. The probe found seven of the 25 properties guarding their assertion inside `if let Some(parsed) = try_roundtrip(&node)`, so any sample the helper declined to return was never spoken about - measured on 2026-10-14 by drawing 4000 trees from `arb_custom_node()`: 3423 filtered, none failed to parse. That is the mechanism by which a writer emitting `null: v` for a document's `? *x` key stayed green while the tier ran (#410 fixed the writer; this row is why nothing saw it) | closed by the round-trip classifier: each difference between a tree and its re-parse is either asserted or named in an enumerated set of tolerable normalizations (`NullToken`, `PlainRequoted`, `BlockRestyled`, `EmptyContainerFlow`, `NoteRehomed`), so the whitelist is capped instead of open-ended and the probe measures an empty guard list |
 | *none measured* | the fuzz tier credited ten `former-crash-*` files as regression protection while no assertion inside their targets ran: three in `parse_toml` and two in `toml_roundtrip` were 1,000-plus-segment dotted keys the depth guard refuses, and five in `yaml_roundtrip` were duplicate-keyed documents a later ruling made refusals - each of those seeds skipped the target's whole body on its first successful-read gate, yet `fuzz_seed_inventory()` counted the file and the PR tier replayed it green. Registered as three `seed-unreachable` ids on 2026-11-06 | closed on 2026-11-17 by taking each id's written exit. The five TOML inputs were truncated to a 300-segment dotted run - inside the guard and inside the writer's own fixed-point tests - so both gates read them and the writer runs; the five YAML inputs got a distinct tag on each later explicit key (`!z`, `!y`, `!x`, `!w`), so the keys are distinct while the explicit-key, block-scalar and CR family they were filed for is intact; and the tenth, `former-crash-b88f1b4f`, moved byte-identically to `fuzz/seeds/parse_yaml/`, where the target asks the two doors to refuse identically and a refusal is the question - it remains the `include_bytes!` fixture of the engine's duplicate-key refusal test. `.ci/seed-reach.txt` is header-only, and that emptiness is measured: `seed_reach.rs` refuses a target whose seed directory went missing and keeps `reaches` refusing a depth-refused TOML document and a duplicate-keyed YAML one (ledger (lu)) |
-| `authority-tier:ini` | INI has shipped read-only since v0.16.0, but its parser is this repository's own `ini_to_node` and no outside INI grammar authority can disagree with its rule decisions; the matrix therefore records `authority=no` for the INI row | registered on 2026-12-15 when INI entered the outward declarations and `FORMAT_ROWS`; the hole closes when a test replayed on every leg asks an outside grammar authority, independent of `ini_to_node`, to judge the parser, so the row's `authority["files"]` is non-empty and its verdict `yes` |
+| *none measured* | INI has shipped read-only since v0.16.0, but its parser is this repository's own `ini_to_node` and no outside INI grammar authority can disagree with its rule decisions; the matrix therefore recorded `authority=no` for the INI row | closed on 2026-12-16: `tests/test_ini_spec_table.py` replays every INI rule on every leg through iniconfig 2.1.x — an independent implementation maintained outside this repository, called as `iniconfig.IniConfig(path, data=text)` — and this repository's `load_ini` (the CLI `ini_to_node` mirror is outside this round's dual-read claim): the eight agreed rules, including the two version-bound inline-comment rows (`#` and `;` trailing text is kept by both readers under 2.1.x), are asserted rule by rule against both readers; the five divergences (DEFAULT inheritance, duplicate section, duplicate key, a keyless line inside a section, and a key before any section header) are pinned as explicit boundary assertions with both readers' concrete types and messages; no leg skips any comparison; and removing the iniconfig call site from a still-present table makes `scripts/quality_matrix.py` report the INI row's `authority.verdict = "no"` with `authority_file_gaps` emitting `authority-tier:ini-spec-table`, while removing the whole table leaves `authority.files` empty and re-emits `authority-tier:ini`. |
 | `orphan-gate:check_candidate_sync.py` | the local guard compares the working-memory candidate ledger with HEAD, but no workflow `run:` command and no prek hook invokes it; the reachability probe therefore reports an orphan gate instead of crediting CI with a verdict it never produces | registered on 2026-12-15 under the OQ3 ruling: the candidate ledger is a gitignored local file under .workbuddy/memory/, so wiring the script into prek or CI would make it a permanent exit 2; the hole closes when that ledger lives in a tracked path and a workflow command invokes the script on every pull request, which is the state that makes the probe stop emitting the id |
 
 This table is a measurement, not a mood: `scripts/quality_matrix.py` re-derives it on every
@@ -929,10 +935,11 @@ unregistered, and a registered hole the measurement no longer reproduces. Every 
 measured rather than declared, and a closed row keeps the criterion it was held to, so a reader can
 check the claim instead of trusting the word "closed".
 
-Two holes are registered today: `authority-tier:ini`, measured on 2026-12-15 when the shipped
-read-only format entered the declarations and the matrix, and `orphan-gate:check_candidate_sync.py`,
-measured the same day when the local-only candidate-sync guard landed with a gitignored ledger
-(ledger (ng)). The last emptying,
+One hole is registered today: `orphan-gate:check_candidate_sync.py`, measured on 2026-12-15 when
+the local-only candidate-sync guard landed with a gitignored ledger (ledger (ng)). The INI authority
+gap registered the same day closed on 2026-12-16 by the independent iniconfig 2.1.x dual read
+(ledger (nz)): the row's `authority.files` now names `test_ini_spec_table.py` and its verdict reads
+`yes`, with the eight agreements and five divergences pinned in the table itself. The last emptying,
 on 2026-11-17, closed the three `seed-unreachable` ids once
 each one's written exit was taken (ledger (lu)); before that, retiring the rule validator on
 2026-10-21 closed the hole the invented validator had opened, while the `rules:` language beside it

@@ -281,7 +281,9 @@ FORMAT_ROWS = (
 
 #: An import in a cross-library module, mapped to the project dependency that has to be installed for
 #: it to run. `json` is the one reader no dependency declaration can bound, and is listed because the
-#: parity cell has to be able to find it at a call site.
+#: parity cell has to be able to find it at a call site. `iniconfig` is an INI reader maintained
+#: outside this repository, so its table can judge rules neither `ini_to_node` nor its configparser
+#: mirror owns.
 ORACLE_IMPORTS = {
     "yaml": "PyYAML",
     "ruamel.yaml": "ruamel.yaml",
@@ -295,6 +297,7 @@ ORACLE_IMPORTS = {
     "jsonschema": "jsonschema",
     "csv": "csv",
     "xml.etree.ElementTree": "xml.etree.ElementTree",
+    "iniconfig": "iniconfig",
 }
 
 #: Readers that ship with the interpreter, and the version that introduced each. These are bounded by
@@ -747,6 +750,9 @@ def authority_cell(path) -> dict:
     exists for is the one it denies: `test_json5_spec_table.py` imported only `pyjson5`, whose
     markers keep it off the 3.8 floor and off 3.14+, and then gated the entire module on that import -
     so on those legs the JSON5 grammar was judged by nothing while the column still read a file name.
+    INI has no official grammar to name: its reader is `iniconfig`, an implementation this repository
+    does not own, and the two readers' agreements and disagreements are asserted rule by rule in the
+    table itself rather than by this gate.
     """
     text = read(path)
     readers = _oracle_locals(text)

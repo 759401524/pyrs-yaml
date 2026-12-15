@@ -48,6 +48,7 @@ LOCAL_MODULES = {"conftest", "pyrs_yaml", "scripts", "tests"}
 AUTHORITY_MODULES = {
     "_pytest": "pytest",
     "hypothesis": "hypothesis",
+    "iniconfig": "iniconfig",
     "json5": "json5",
     "jsonschema": "jsonschema",
     "numpy": "numpy",

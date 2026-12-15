@@ -14,12 +14,6 @@
   ],
  "holes": [
   {
-   "id": "authority-tier:ini",
-   "opened": "2026-12-15",
-   "exit": "A test replayed on every leg asks an external INI grammar authority, independent of this repository's ini_to_node, to judge the parser's rule decisions, so the INI row's authority files are non-empty and its verdict is yes.",
-   "why": "INI has shipped read-only since v0.16.0, but its parser is this repository's own ini_to_node and no outside grammar or corpus can disagree with its rules."
-  },
-  {
    "id": "orphan-gate:check_candidate_sync.py",
    "opened": "2026-12-15",
    "exit": "The candidate ledger moves into a tracked path and a workflow run: command invokes scripts/check_candidate_sync.py on every pull request, so CI measures the guard and the orphan-gate probe stops emitting this id.",
