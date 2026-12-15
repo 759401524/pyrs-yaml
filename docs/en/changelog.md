@@ -30,6 +30,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   pages still listed the library without INI. The declarations now name INI as read-only; the
   quality matrix registers the format with its missing test tiers recorded as `no`/`n/a` rather
   than implied; and the doc-freshness gate now flags a shipped format that a storefront omits.
+- **Empty block scalars keep their chomping indicator behind an unmatched apostrophe** — the
+  block-header scan now opens a quoted region only when the quote closes on that header line.
+  A plain key whose text ends in an apostrophe after `? ` (`< ? ': |+`) used to open a phantom
+  single-quoted region that swallowed the `|+`; the first emission re-read as Clip and the second
+  dropped the `+` (issue #852, libFuzzer crash-354b3046). This is the sibling of issue #810 bug B,
+  where the `?` follows a non-blank and the existing run check already refuses it; a genuinely
+  quoted key still closes before the sigil and is skipped as before. The trailing CR of the found
+  input is incidental — the pure-LF spelling drifts too and the CRLF spelling settles.
 
 ### [v0.20.2] — 2026-12-15
 

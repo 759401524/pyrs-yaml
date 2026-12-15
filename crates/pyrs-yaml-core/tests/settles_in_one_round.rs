@@ -1761,6 +1761,71 @@ fn yaml_roundtrip_is_idempotent_for_apostrophe_key_with_keep_block_scalar() {
     assert_eq!(emit(&one), one, "not a fixed point in one round: {one:?}");
 }
 
+/// GitHub issue #852 / libFuzzer `yaml_roundtrip` crash-354b30468db5b51c49b8936850c19ce5cb347978:
+/// the sibling of issue #810 above with the `? ` preceded by a blank instead of a plain token.
+/// `opens_quoted_node` treats that `?` as a node boundary, so the plain key's own apostrophe
+/// opened a single-quoted region and swallowed the `|+` header behind it. First emission wrote
+/// `|+`; re-reading it dropped the claim to Clip and the second wrote `|` — one byte per round.
+/// The trailing CR of the found input is incidental: the 11-byte LF sibling drifts too, and the
+/// CRLF spelling settles. Both the minimized input and the full artifact are pinned: a guard that
+/// only refuses an apostrophe immediately followed by `:` would green the first but not the
+/// second (its apostrophe is followed by `)`).
+#[test]
+fn an_apostrophe_after_a_question_marker_keeps_the_empty_block_header() {
+    use pyrs_yaml_core::ast::Chomping;
+
+    fn value_chomping(src: &str) -> Chomping {
+        let node = parse(src, Schema::Core).expect("the pinned input parses");
+        let CustomNode::Mapping { pairs, .. } = &node else {
+            panic!("expected a mapping, got {node:?}");
+        };
+        let (_, value) = pairs.iter().next().expect("one pair");
+        match value {
+            CustomNode::Scalar {
+                value, chomping, ..
+            } => {
+                assert!(value.is_empty(), "the block body must be empty: {src:?}");
+                *chomping
+            }
+            other => panic!("expected a scalar value, got {other:?}"),
+        }
+    }
+
+    let minimal = "< ? ': |+\r:";
+    let full = std::str::from_utf8(include_bytes!(
+        "../../../fuzz/seeds/yaml_roundtrip/former-crash-354b3046.seed"
+    ))
+    .expect("seed is utf-8");
+
+    for src in [minimal, full] {
+        let one = emit(src);
+        let two = emit(&one);
+        assert_eq!(
+            two, one,
+            "not a fixed point in one round: {src:?} -> {one:?} -> {two:?}"
+        );
+        assert!(
+            one.contains("|+"),
+            "the Keep indicator must survive: {one:?}"
+        );
+        assert_eq!(
+            value_chomping(src),
+            Chomping::Keep,
+            "the source claim was lost: {src:?}"
+        );
+        assert_eq!(
+            value_chomping(&one),
+            Chomping::Keep,
+            "the first emission was re-read as Clip: {one:?}"
+        );
+        assert_eq!(
+            value_chomping(&two),
+            Chomping::Keep,
+            "the second emission was re-read as Clip: {two:?}"
+        );
+    }
+}
+
 /// libFuzzer `yaml_roundtrip` crash-8fe3f76d49142190c18bc21a705af904781df44b: a note a merge
 /// re-homed onto the alias key it contributed.
 ///
