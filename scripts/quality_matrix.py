@@ -235,6 +235,9 @@ class FormatRow(NamedTuple):
     prop_scope: str | None = None
     writer: bool = True
     ir_bridge_dialects: tuple[str, ...] | None = None
+    # A shipped, outward-facing format that has no cross-library reader. Legacy rows predate this
+    # flag and are recognised by their crate + crosslib pair; capability rows leave it False.
+    outward_format: bool = False
 
 
 FORMAT_ROWS = (
@@ -250,6 +253,19 @@ FORMAT_ROWS = (
     FormatRow("TOML", "pyrs-toml", "toml", "toml", ("toml",)),
     FormatRow("CSV", "pyrs-csv", "csv", "csv", ("csv",)),
     FormatRow("XML", "pyrs-xml", "xml", "xml", ("xml",), writer=False),
+    # INI has shipped since v0.16.0 (`load_ini`, `pyq from-ini`) but has no cross-library reader,
+    # property tier, fuzz target or authority corpus. The empty cells below are measured absences,
+    # not pending measurements; `outward_format` puts it in the doc gate's truth source anyway.
+    FormatRow(
+        "INI",
+        "pyrs-yaml-cli",
+        "ini",
+        None,
+        ("ini",),
+        writer=False,
+        ir_bridge_dialects=None,
+        outward_format=True,
+    ),
     FormatRow("JSON Schema validation", None, "document_validate", None, ("json_schema",), writer=False),
     FormatRow(
         "Schema rule language",

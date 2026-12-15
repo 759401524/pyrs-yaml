@@ -16163,3 +16163,13 @@ passed against the committed baseline, so no floor moved and no drift was accept
 integration row in `QUALITY_MATRIX.md` was re-derived with `scripts/quality_matrix.py --write-rows`;
 it was already current at 2,432 Python test functions after that repair landed, so the bump wrote
 no row by hand.
+
+### (ni) INI's missing external authority is registered as a measured blind spot (2026-12-15)
+
+`FORMAT_ROWS` now carries the shipped read-only INI row, and the outward declarations name it, but
+`ini_to_node` is this repository's own parser: `scripts/quality_matrix.py` derives
+`authority-tier:ini` because no outside INI grammar corpus can disagree with the row's authority
+cell. The hole is registered in `.ci/quality-holes.json` and in QUALITY_MATRIX.md's *Registered
+blind spots* table with a checkable exit - a test replayed on every leg asks an external grammar
+authority independent of `ini_to_node` to judge the parser. The measurement is unchanged by the
+registration; only the declaration caught up. No IR baseline, tolerance or INI implementation moved.

@@ -15,12 +15,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   value scalar, so every serialization indented it one level deeper and `yaml_roundtrip` never
   reached a fixed point (libFuzzer crash-8fe3f76d). Alias values and sequence items are unchanged:
   their notes still ride the next node that can emit them.
+- **INI is declared where it is shipped** — `load_ini` and `pyq from-ini` have been public since
+  v0.16.0, but the README format markers, package/storefront descriptions and localized home
+  pages still listed the library without INI. The declarations now name INI as read-only; the
+  quality matrix registers the format with its missing test tiers recorded as `no`/`n/a` rather
+  than implied; and the doc-freshness gate now flags a shipped format that a storefront omits.
 
 ## [v0.20.2] — 2026-12-15
 
 <details markdown="1">
 <summary>Wheel-leg publish fixes · cargo-free parity skip · numpy optional dependency</summary>
-<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
+<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
 
 ### Fixed
 

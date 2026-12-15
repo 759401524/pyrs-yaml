@@ -16,9 +16,10 @@ prose:
 Four rules, each a relation between a declaration and a derived truth:
 
 1. The format families named in both READMEs equal the families the code owns. The truth source is
-   `scripts/quality_matrix.py:FORMAT_ROWS`, filtered to real format engines (a crate and a
-   cross-library reader; the two capability rows are excluded) and expanded to the dialect names
-   the docs use. A new engine that lands without a README update reddens the gate.
+   `scripts/quality_matrix.py:FORMAT_ROWS`, filtered to real format engines (a crate plus either a
+   cross-library reader or the explicit `outward_format` flag for a shipped reader-only format;
+   the two capability rows are excluded) and expanded to the dialect names the docs use. A new
+   engine that lands without a README update reddens the gate.
 2. The families in the latest release block explain every family the README advertises. A README
    may never claim a format no release shipped, and every released engine must be named once.
 3. `ROADMAP.md` does not carry a shipped format as pending scope. The `## Planned` section may keep
@@ -70,9 +71,11 @@ FAMILY_ALIASES = {
     "tsv": "csv",
     "csv/tsv": "csv",
     "xml": "xml",
+    "ini": "ini",
 }
-# A row is a format engine when it owns a crate and a cross-library reader. The two capability rows
-# (JSON Schema validation, schema rule language) have no crosslib_stem and are not outward formats.
+# A row is a format engine when it owns a crate and either a cross-library reader or the explicit
+# `outward_format` flag (INI ships as read-only and owns no crosslib module). Rows predating the flag
+# keep the crate + crosslib test; the two capability rows have no crate and stay excluded.
 PENDING_WORDS = re.compile(r"\b(?:in progress|not started|planned|upcoming|slice\s*\d+|todo)\b", re.I)
 
 # Storefront prose that tells a reader what the library parses. Each entry names the file and a
@@ -121,9 +124,15 @@ def owned_families(root: pathlib.Path) -> set[str]:
         raise RuntimeError("quality_matrix.py exposes no FORMAT_ROWS")
     families: set[str] = set()
     for row in rows:
-        if not row.crate or not row.crosslib_stem:
+        # `getattr` keeps three-field stubs (the gate's own tests) on the legacy crate + crosslib
+        # rule; `or row.crosslib_stem` keeps the seven rows that predate the new flag in the set.
+        if not row.crate or not (getattr(row, "outward_format", False) or row.crosslib_stem):
             continue
-        stem = row.crosslib_stem
+        # INI has no crosslib module, so its family comes from the row's format fragment. Rows
+        # without that field (the stubs) still take the family from their crosslib stem.
+        stem = row.crosslib_stem or getattr(row, "fragment", None)
+        if not stem:
+            raise RuntimeError(f"a FORMAT_ROWS row has no family stem: {row.label}")
         # An engine whose reader is not a known alias is still a family: fall back to its own
         # name, so a new engine moves the truth source without a code edit to this checker.
         families.add(FAMILY_ALIASES.get(stem, stem))

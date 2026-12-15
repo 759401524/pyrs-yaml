@@ -10,13 +10,13 @@
 
 [![GitHub 分支](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 关注](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 问题](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
 
-高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
-<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
+高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、只读 INI 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
+<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
 
 ## 特性
 
 - **YAML 1.2 合规** — 使用 granit-parser 实现完整 YAML 1.2 支持，原生保留注释
-- **七种格式，同一文档树** — 原生 TOML、JSON、JSONC、JSON5 读取器（`load_*`、`from_*`）与写入器（`to_toml`、`doc.to_json` / `to_jsonc` / `to_json5`）共享 YAML 文档树；只要目标方言能承载，注释与源码写法都会保留。CSV/TSV 作为交换 spoke 加入（`from_csv` / `to_csv` / `load_csv`），行走的始终是源文本，因此 CSV → YAML → CSV 一轮往返可逐字节复现；XML 则只读地映射到同一 AST（`from_xml` / `load_xml`），本切片没有写入器。YAML 仍是唯一可编辑的表示
+- **八种格式，同一文档树** — 原生 TOML、JSON、JSONC、JSON5 读取器（`load_*`、`from_*`）与写入器（`to_toml`、`doc.to_json` / `to_jsonc` / `to_json5`）共享 YAML 文档树；只要目标方言能承载，注释与源码写法都会保留。CSV/TSV 作为交换 spoke 加入（`from_csv` / `to_csv` / `load_csv`），行走的始终是源文本，因此 CSV → YAML → CSV 一轮往返可逐字节复现；INI（`load_ini` / `pyq from-ini`）与 XML（`from_xml` / `load_xml`）则只读地映射到同一 AST，本切片没有写入器。YAML 仍是唯一可编辑的表示
 - **行分隔 JSON** — `load_json_lines(text)` 返回一个 `JsonLines` 迭代器，每行解析为一个文档，因此读取 `.jsonl` / NDJSON 分片时同一时刻只有一条记录是活的
 - **完美往返** — 保留注释、锚点、标签、chomping 指示符、标量样式和流式/块式格式
 - **就地编辑** — 通过 JSONPath 风格路径（`doc.set("$.a.b", v)`）或 `Node` 树 API 编辑已解析文档，不丢失格式

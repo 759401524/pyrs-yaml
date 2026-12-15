@@ -11,13 +11,13 @@
 
 [![GitHub forks](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub watchers](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub issues](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
 
-A high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML with perfect round-trip support, built with Rust and PyO3.
-<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->
+A high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and read-only XML with perfect round-trip support, built with Rust and PyO3.
+<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
 
 ## Features
 
 - **YAML 1.2 compliant** - Uses granit-parser for full YAML 1.2 support with native comment preservation
-- **Seven formats, one document tree** - Native TOML, JSON, JSONC and JSON5 readers (`load_*`, `from_*`) and writers (`to_toml`, `doc.to_json` / `to_jsonc` / `to_json5`) share the YAML document tree, keeping comments and source spellings wherever the target dialect can carry them. CSV/TSV join as an exchange spoke (`from_csv` / `to_csv` / `load_csv`, source spellings preserved so a CSV → YAML → CSV cycle reproduces the bytes), and XML reads into the same AST (`from_xml` / `load_xml`) without a writer in this slice. YAML remains the only editable representation
+- **Eight formats, one document tree** - Native TOML, JSON, JSONC and JSON5 readers (`load_*`, `from_*`) and writers (`to_toml`, `doc.to_json` / `to_jsonc` / `to_json5`) share the YAML document tree, keeping comments and source spellings wherever the target dialect can carry them. CSV/TSV join as an exchange spoke (`from_csv` / `to_csv` / `load_csv`, source spellings preserved so a CSV → YAML → CSV cycle reproduces the bytes); INI (`load_ini` / `pyq from-ini`) and XML (`from_xml` / `load_xml`) read into the same AST without a writer in this slice. YAML remains the only editable representation
 - **Line-delimited JSON** - `load_json_lines(text)` returns a `JsonLines` iterator that resolves one document per line, so a `.jsonl` / NDJSON shard is read with only one record live at a time
 - **Perfect Round-Trip** - Preserves comments, anchors, tags, chomping, scalar styles, and flow/block formatting
 - **In-Place Editing** - Edit parsed documents via JSONPath-style paths (`doc.set("$.a.b", v)`) or the `Node` tree API, without losing formatting
