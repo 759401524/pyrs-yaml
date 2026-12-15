@@ -16198,3 +16198,63 @@ an apostrophe immediately followed by `:` greens the 11-byte case but still redd
 input (there the apostrophe is followed by `)`) — which is why both cases are kept. No IR
 baseline, tolerance or gate assertion moved; the report-only IR run is a diagnostic on a different
 host and toolchain, not a judgement.
+
+### (nz) INI's grammar authority became an independent second reader (2026-12-16)
+
+`.ci/quality-holes.json` registered `authority-tier:ini` on 2026-12-15 with an exit that asked an
+"external INI grammar authority" to judge `ini_to_node`. That premise cannot be met: INI has no
+official grammar and no official conformance corpus (docs/en/guides/formats.md, the v0.16.0
+release entry), `load_ini` is this repository's `configparser` wrapper, and the CLI's `ini_to_node`
+mirrors its output. A committed `Reference/` corpus would have been a self-decided authority, and
+calling configparser one would have been self-certification - the exact shape the hole was filed
+to exclude. The exit was therefore rewritten into a stronger, checkable contract rather than
+dropped:
+
+`tests/test_ini_spec_table.py` replays every INI rule on every leg through iniconfig 2.1.x — an
+independent implementation maintained outside this repository, called as
+`iniconfig.IniConfig(path, data=text)` — and this repository's `load_ini` (the CLI `ini_to_node`
+mirror is outside this round's dual-read claim): the eight agreed rules, including the two
+version-bound inline-comment rows (`#` and `;` trailing text is kept by both readers under 2.1.x),
+are asserted rule by rule against both readers; the five divergences (DEFAULT inheritance, duplicate
+section, duplicate key, a keyless line inside a section, and a key before any section header) are
+pinned as explicit boundary assertions with both readers' concrete types and messages; no leg skips
+any comparison; and removing the iniconfig call site from a still-present table makes
+`scripts/quality_matrix.py` report the INI row's `authority.verdict = "no"` with
+`authority_file_gaps` emitting `authority-tier:ini-spec-table`, while removing the whole table
+leaves `authority.files` empty and re-emits `authority-tier:ini`.
+
+**API correction before writing the table.** The cached 2.3.1 distribution exposes a classmethod
+`parse` and strips inline trailing comments, which would have produced a 6-agree/7-differ split;
+2.1.0 has no such entry point and keeps both `#` and `;` trailing text. The table therefore calls
+the constructor `iniconfig.IniConfig("case.ini", data=text)`, pins `iniconfig>=2.1.0,<2.2` with no
+marker so the reader reaches the 3.8 floor, and records A7/A8 as version-bound agreements:
+upgrading iniconfig requires re-deriving the rule table, not letting those rows flip silently.
+`Requires-Python >=3.8` on 2.1.0 was checked from the distribution metadata.
+
+**Measured before and after.** Thirteen samples were replayed on 2.1.0: 8 agree, 5 differ. B2/B3
+are pinned verbatim on both sides, including the engine's two spaces in `[line  3]` and the
+configparser type on `__cause__` (`iniconfig.ParseError: case.ini:3: duplicate section 's'` vs
+`ValueError: INI parse error: While reading from '<string>' [line  3]: section 's' already exists`,
+cause `DuplicateSectionError`; and the `duplicate name 'a'` / `option 'a' in section 's' already
+exists` pair with `DuplicateOptionError`). Adding `"iniconfig": "iniconfig"` to `ORACLE_IMPORTS`
+turns the INI cell into `{'verdict': 'yes', 'files': ['test_ini_spec_table.py'], 'bounded': []}`
+with the other seven authority rows and every non-authority format cell unchanged. `--holes` then
+emits exactly one id, the untouched orphan gate.
+
+**Three negative controls, all measured.** Removing the `iniconfig.IniConfig(` call from a
+still-present table leaves `files == ['test_ini_spec_table.py']` but flips the verdict to `no`
+and emits `authority-tier:ini-spec-table`; removing the whole table empties `files` and re-emits
+`authority-tier:ini`. Giving the dependency a `python_version` marker makes
+`_reader_bounded('iniconfig')` true while a live, unguarded parametrized call is still credited
+`yes` — existing gate semantics — and only a `skipif`/`pytestmark` naming the reader (or deleting
+the call) turns it `no`. A module-level gate naming `iniconfig` denies credit even with the call
+present; one that does not name the reader does not. These four shapes are now pure-function tests
+in `tests/test_quality_matrix.py`.
+
+**Closure.** `uv.lock` was edited the minimal 25-line way (one 2.1.0 package block, no 2.3.1,
+pytest 9.1.1's dependency and the dev/test declarations moved to 2.1.0); `uv lock --check` exits 0
+and no full re-lock churn was accepted. The registry entry was deleted, QUALITY_MATRIX.md's derived
+cell, authority-column explanation, closed row and hole count were re-derived, and the per-format
+row is checked cell by cell by `test_the_ini_row_is_a_derived_row`. No IR baseline, tolerance,
+IR gate, INI implementation, CLI `Format` enum, `STDLIB_SINCE`, gate assertion or orphan-gate
+entry moved; the spec table has no skip of any kind.

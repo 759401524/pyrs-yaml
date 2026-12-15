@@ -728,6 +728,115 @@ def test_an_authority_file_gated_on_its_reader_does_not_count(matrix, tmp_path):
     assert matrix.authority_cell(free)["verdict"] == "yes"
 
 
+# Built by concatenation rather than written at a line start: `_IMPORT_LINE` scans source text, and
+# a fixture that literally starts a line with `import iniconfig` would make this module look like
+# another reader of the table even though it only feeds pure-function probes. The generated fixture
+# itself stays unindented, because an indented module cannot be parsed into the calls it must show.
+INICONFIG_IMPORT = "import iniconfig\n"
+
+INI_LIVE = (
+    INICONFIG_IMPORT
+    + "import pytest\n\n"
+    + "import pyrs_yaml\n\n\n"
+    + '@pytest.mark.parametrize("text", ["[s]\\na=1\\n"])\n'
+    + "def test_the_two_readers_agree(text):\n"
+    + '    reference = iniconfig.IniConfig("case.ini", data=text)\n'
+    + "    assert pyrs_yaml.load_ini(text) == {\n"
+    + "        name: dict(section) for name, section in reference.sections.items()\n"
+    + "    }\n"
+)
+
+INI_UNUSED = (
+    INICONFIG_IMPORT
+    + "import pytest\n\n"
+    + "import pyrs_yaml\n\n\n"
+    + '@pytest.mark.parametrize("text", ["[s]\\na=1\\n"])\n'
+    + "def test_the_two_readers_agree(text):\n"
+    + '    assert pyrs_yaml.load_ini(text) == {"s": {"a": "1"}}\n'
+)
+
+INI_GATED_UNIT = (
+    INICONFIG_IMPORT
+    + "import pytest\n\n"
+    + "import pyrs_yaml\n\n\n"
+    + '@pytest.mark.skipif(iniconfig is None, reason="reader absent")\n'
+    + "def test_the_two_readers_agree():\n"
+    + '    reference = iniconfig.IniConfig("case.ini", data="[s]\\na=1\\n")\n'
+    + '    assert pyrs_yaml.load_ini("[s]\\na=1\\n") == {\n'
+    + "        name: dict(section) for name, section in reference.sections.items()\n"
+    + "    }\n"
+)
+
+INI_GATED_MODULE = (
+    INICONFIG_IMPORT
+    + "import pytest\n\n"
+    + "import pyrs_yaml\n\n"
+    + 'pytestmark = pytest.mark.skipif(iniconfig is None, reason="reader absent")\n\n\n'
+    + "def test_the_two_readers_agree():\n"
+    + '    reference = iniconfig.IniConfig("case.ini", data="[s]\\na=1\\n")\n'
+    + '    assert pyrs_yaml.load_ini("[s]\\na=1\\n") == {\n'
+    + "        name: dict(section) for name, section in reference.sections.items()\n"
+    + "    }\n"
+)
+
+
+def test_ini_authority_needs_a_live_iniconfig_call(matrix, tmp_path):
+    """The reader's import alone credits nothing: the table must actually reach its API."""
+    live = tmp_path / "test_ini_spec_table.py"
+    live.write_text(INI_LIVE, encoding="utf-8")
+    assert matrix.authority_cell(live)["verdict"] == "yes"
+    unused = tmp_path / "test_ini_unused_table.py"
+    unused.write_text(INI_UNUSED, encoding="utf-8")
+    assert matrix.authority_cell(unused)["verdict"] == "no"
+
+
+def test_ini_holes_distinguish_empty_column_from_uncredited_file(matrix):
+    """A missing column emits the tier id; a present but uncredited file emits the file id."""
+    empty = {"INI": {"authority": {"verdict": "no", "files": [], "bounded": []}}}
+    assert matrix.authority_gaps(empty) == ["ini"]
+    assert matrix.authority_file_gaps(empty) == []
+
+    uncredited = {
+        "INI": {
+            "authority": {
+                "verdict": "no",
+                "files": ["test_ini_spec_table.py"],
+                "bounded": ["test_ini_spec_table.py"],
+            }
+        }
+    }
+    assert matrix.authority_gaps(uncredited) == []
+    assert matrix.authority_file_gaps(uncredited) == [("ini-spec-table", "test_ini_spec_table.py")]
+
+
+def test_bounded_iniconfig_is_credited_only_by_a_live_call(matrix, monkeypatch, tmp_path):
+    """A marker bounds the reader, but an unguarded call still earns credit on every leg."""
+    monkeypatch.setattr(
+        matrix,
+        "_dependency_marker",
+        lambda package: "python_version >= '3.10'" if package == "iniconfig" else None,
+    )
+    assert matrix._reader_bounded("iniconfig") is True
+    cases = ((INI_LIVE, "yes"), (INI_GATED_UNIT, "no"), (INI_GATED_MODULE, "no"))
+    for index, (source, verdict) in enumerate(cases):
+        path = tmp_path / f"test_ini_case_{index}.py"
+        path.write_text(source, encoding="utf-8")
+        cell = matrix.authority_cell(path)
+        assert cell == {
+            "verdict": verdict,
+            "readers": ["iniconfig"],
+            "bounded": ["iniconfig"],
+        }, (index, cell)
+
+
+def test_ini_authority_gated_on_iniconfig_does_not_count(matrix, tmp_path):
+    """A blanket gate naming the reader denies the table even while the call is present."""
+    path = tmp_path / "test_ini_spec_table.py"
+    path.write_text(INI_GATED_MODULE, encoding="utf-8")
+    cell = matrix.authority_cell(path)
+    assert cell == {"verdict": "no", "readers": ["iniconfig"], "bounded": []}, cell
+
+
 AUTHORITY_USES = [
     (
         "the reader is imported and never reached",
@@ -1259,14 +1368,16 @@ def test_the_ini_row_is_a_derived_row(measured):
 def test_the_derived_table_is_not_vacuous(measured):
     """A row whose fragments matched nothing would still print `no`s, so the inputs are pinned too."""
     rows = measured["format_matrix"]
-    # INI ships read-only with only the CLI crate's unit tier: pin both the non-zero count and the
-    # honest absences, so a future row cannot turn those `no`/`n/a` cells green without real tests.
+    # INI ships read-only with only the CLI crate's unit tier: pin the non-zero count, the honest
+    # absences and the now-filled authority column, so a future row cannot regress the dual read.
     ini = rows["INI"]
     assert ini["unit"] > 0, ini
     assert not ini["property_rust"] and not ini["property_python"], ini
     assert not ini["fuzz_parse"] and not ini["fuzz_round_trip"], ini
     assert ini["cross_library"]["verdict"] == "n/a", ini
-    assert ini["authority"]["verdict"] == "no" and ini["authority"]["files"] == [], ini
+    assert ini["authority"]["verdict"] == "yes", ini
+    assert ini["authority"]["files"] == ["test_ini_spec_table.py"], ini
+    assert ini["authority"]["bounded"] == [], ini
     assert not ini["writer"], ini
     assert rows["YAML"]["unit"] > 0, rows["YAML"]
     assert rows["YAML"]["fuzz_parse"], "parse_yaml.rs must count as fuzz coverage"

@@ -20,6 +20,11 @@ status: new
 
 #### 修复
 
+- **INI 解析规则由独立实现交叉验证** —— INI 没有官方语法，
+  `tests/test_ini_spec_table.py` 在每个 leg 对 iniconfig 2.1.x（本仓库之外独立维护）与
+  `load_ini` 双读八条一致规则和五条显式钉死的分歧，全程不跳过。质量矩阵的 INI
+  `authority` 现为 `yes`，对应盲区登记已闭合。CLI 的 `ini_to_node` mirror
+  不在本次双读声明内。
 - **merge 重挂到 alias 键上的注释在重新读取后保持原位** —— 读取器现在会接管写在 `? *alias`
   键上方的独立注释，也就是写入器发射该注释的同一个槽位。此前 merge 阶段把 `<<` 的注释搬到
   alias 键上，但重新读取时该注释仍处于待定状态，随后被值纯量收走，导致每次序列化都把它

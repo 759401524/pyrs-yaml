@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **INI parsing rules are cross-checked by an independent implementation** — INI has no official
+  grammar, so `tests/test_ini_spec_table.py` replays eight agreed rules and five explicitly pinned
+  divergences against both `iniconfig` 2.1.x (maintained outside this repository) and `load_ini`, on
+  every leg without skips. The quality matrix now reads `authority=yes` for INI and its registered
+  blind spot is closed. The CLI `ini_to_node` mirror is outside this round's dual-read claim.
 - **Merge notes re-homed onto an alias key stay there on re-read** — the reader now takes a
   standalone note written above a `? *alias` key, the same slot the writer emits it into. Before,
   the merge pass moved the `<<` note onto the alias key but the re-read left it pending for the
