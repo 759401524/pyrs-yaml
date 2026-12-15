@@ -17,6 +17,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+#### Fixed
+
+- **Merge notes re-homed onto an alias key stay there on re-read** — the reader now takes a
+  standalone note written above a `? *alias` key, the same slot the writer emits it into. Before,
+  the merge pass moved the `<<` note onto the alias key but the re-read left it pending for the
+  value scalar, so every serialization indented it one level deeper and `yaml_roundtrip` never
+  reached a fixed point (libFuzzer crash-8fe3f76d). Alias values and sequence items are unchanged:
+  their notes still ride the next node that can emit them.
+
 ### [v0.20.2] — 2026-12-15
 
 <details markdown="1">

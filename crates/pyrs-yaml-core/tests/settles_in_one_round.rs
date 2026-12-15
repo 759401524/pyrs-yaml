@@ -1760,3 +1760,77 @@ fn yaml_roundtrip_is_idempotent_for_apostrophe_key_with_keep_block_scalar() {
     let one = emit(src);
     assert_eq!(emit(&one), one, "not a fixed point in one round: {one:?}");
 }
+
+/// libFuzzer `yaml_roundtrip` crash-8fe3f76d49142190c18bc21a705af904781df44b: a note a merge
+/// re-homed onto the alias key it contributed.
+///
+/// The merge pass moves the `<<` entry's notes onto the key of the pair it contributes — here
+/// an alias written with the explicit `?` marker. The writer emits that key's leading notes
+/// above the marker, but the reader used to leave the pending note stack untouched at
+/// `? *name`: the value scalar then took all of it and the second emission indented the notes
+/// inside the `:`, so the first emission was never a fixed point. The reader now takes the
+/// stack above an alias key, exactly as `on_scalar_event` does for a scalar key; an alias value
+/// or sequence item still leaves the notes for the next node that can emit them.
+#[test]
+fn a_merge_note_rehomed_onto_an_alias_key_settles_in_one_round() {
+    let minimal = "a: &a 1\n<<: # n\n  ? *a\n  : 2\n";
+    let full = std::str::from_utf8(include_bytes!(
+        "../../../fuzz/seeds/yaml_roundtrip/former-crash-8fe3f76d.seed"
+    ))
+    .expect("seed is utf-8");
+
+    for (src, notes) in [(minimal, 1), (full, 3)] {
+        let one = emit(src);
+        let two = emit(&one);
+        assert_eq!(
+            two, one,
+            "not a fixed point in one round: {src:?} -> {one:?} -> {two:?}"
+        );
+        assert_eq!(
+            one.matches("# ").count(),
+            notes,
+            "every note survives the re-homing, none is folded or copied: {one:?}"
+        );
+
+        let reparsed = parse(&one, Schema::Core).expect("the emission re-parses");
+        let CustomNode::Mapping { pairs, .. } = &reparsed else {
+            panic!("expected a mapping, got {one:?}");
+        };
+        let (key, value) = pairs
+            .iter()
+            .last()
+            .unwrap_or_else(|| panic!("expected a pair, got {one:?}"));
+        assert!(
+            matches!(key, CustomNode::Alias { .. }),
+            "the last pair's key is the alias: {one:?}"
+        );
+        assert_eq!(
+            key.leading_comments().len(),
+            notes,
+            "the notes re-read onto the alias key, not its value: {one:?}"
+        );
+        assert!(
+            value.leading_comments().is_empty(),
+            "the value must not steal the alias key's notes: {one:?}"
+        );
+    }
+}
+
+/// The other half of the alias takeover: a standalone note above an *alias value* is not the
+/// alias's. `write_alias_node` emits only `*name`, so claiming that note here would move it into
+/// a slot no writer reads back. It stays pending and rides the following line as before — the
+/// same emission the engine produced before the alias-key takeover existed.
+#[test]
+fn a_note_above_an_alias_value_still_rides_the_following_line() {
+    for src in [
+        "d: &d 1\nk:\n  # carry me\n  *d\n",
+        "d: &d 1\nk:\n# carry me\n  *d\n",
+    ] {
+        let one = emit(src);
+        assert_eq!(
+            one, "d: &d 1\nk: *d\n# carry me\n",
+            "an alias value does not take the note above it: {src:?} -> {one:?}"
+        );
+        assert_eq!(emit(&one), one, "not a fixed point in one round: {one:?}");
+    }
+}
