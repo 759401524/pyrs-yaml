@@ -30,6 +30,16 @@ status: new
 
 #### 修正
 
+- **タグなしの alias キーが writer に重複キーを書かせなくなった** — 2 番目の null キーによって
+  `push_node` がアンカー定義を持つ値のペアを捨てると、`repair_orphaned_anchors` がその定義を
+  キー位置の alias にインライン化していました。再構築されたマップには元の `k` とインライン化
+  された `&b k` が並び、完全ノードの等価性はアンカーで両者を分けますが、リーダーはタグなし
+  スカラーキーをテキストだけで識別するため、`to_yaml` は自らのリーダーに `duplicate key` と
+  拒否されるテキストを出力していました（issue #865、libFuzzer `yaml_roundtrip`
+  crash-bb3903fa / crash-8cbf0059）。`fold_rewritten_key` はタグなしスカラーキーにも merge
+  filter の `same_emitted_key` による同一性を適用するようになりました — issue #810 bug A の
+  tagged 分岐の同族です。31 バイトと 45 バイトの 1-最小再現例は `former-crash-*` seed として
+  保存されています。
 - **INI に双読が一致する部分集合上の property tier を追加** — `tests/test_property_ini.py` は
   文字で始まる文法から任意のセクション・キー・値を生成し、すべてのテキストに二つの不変条件を
   課します：`load_ini` と本リポジトリ外の iniconfig 2.1.x リーダーが同じ木を返すことと、

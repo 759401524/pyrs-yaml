@@ -22,6 +22,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Untagged alias keys no longer make the writer emit a duplicate key** — when a second null key
+  made `push_node` drop a pair whose value defined an anchor, `repair_orphaned_anchors` inlined that
+  definition into an alias used as a key. The rebuilt mapping then held both the map's own `k` and
+  the inlined `&b k`: whole-node equality split them by the anchor, but the reader identifies
+  untagged scalar keys by text alone, so `to_yaml` emitted text its own reader refused with
+  `duplicate key` (issue #865, libFuzzer `yaml_roundtrip` crash-bb3903fa / crash-8cbf0059).
+  `fold_rewritten_key` now applies the merge filter's `same_emitted_key` identity to untagged scalar
+  keys too — the sibling of issue #810 bug A's tagged arm. The two 1-minimal reproducers are 31 and
+  45 bytes and are archived as `former-crash-*` seeds.
 - **INI gets a property tier over the two readers' agreed subset** — `tests/test_property_ini.py`
   generates arbitrary sections, keys and values from a letter-led grammar and asks two invariants
   of every text: `load_ini` and the outside `iniconfig` 2.1.x reader must agree on the tree, and

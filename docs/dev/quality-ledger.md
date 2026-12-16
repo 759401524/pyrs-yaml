@@ -16295,3 +16295,42 @@ grammar found no further I1 or I2 disagreement, and `safe_dump` quotes every let
 row back to `no` and reddens the gate. The derived cell, the count sentence (by `--write-rows`), the
 five-locale changelog and this entry move together; no baseline, tolerance, IR gate,
 `load_ini` / `ini_to_node` implementation, other format row or `.ci/quality-holes.json` changed.
+
+### (ob) An untagged alias key made the writer emit a duplicate key (2026-12-17)
+
+Issue #865 arrived as two `yaml_roundtrip` crashes from the CSV-fuzz merge push, with a third
+signature: neither idempotence drift nor a lost chomping claim, but `fmt output failed to
+re-parse: duplicate key` at `fuzz/fuzz_targets/yaml_roundtrip.rs:35`. Both artifacts parse and
+serialize successfully; re-reading `to_yaml`'s own output is what fails, so the twice/idempotence
+assertion is never reached.
+
+**Minimisation.** Greedy byte deletion (no sanitizer DLL on this host, so `cargo fuzz tmin` was
+unavailable) took the 79-byte `crash-bb3903fa` to 31 bytes
+(`: &b /  !? |2\r? /  !? |2\r?\n? *b`) and the 233-byte `crash-8cbf0059` to 45 bytes
+(`: &.?- IIII ? &.??&\n:\n ? IIII ? &.??&\n ? *.?-`). Both are 1-minimal: deleting any single
+byte stops the crash. CR is incidental (LF and space spellings still crash), and every note and
+every `<<` disappears under minimisation — so neither merge folding nor note ownership is the
+cause.
+
+**Mechanism.** A second null key makes `push_node` fold away the first one
+(`parser/mod.rs:1675-1705`), and `collect_anchored_nodes` (`:158-176`) keeps the anchor its value
+defined as an orphan. `repair_orphaned_anchors` (`:133-149`) later inlines that node into an alias
+used as a key (`:195-239`), and the rebuilt mapping inserts it with the plain `IndexMap::insert`
+at `:228`. Whole-node equality includes the anchor (`pyrs-ast/src/ast.rs:986-1014`), so the inlined
+`&b k` sits beside the map's own `k`; the reader identifies untagged scalar keys by text alone
+(`:1742-1769`), so the emission is refused. `fold_rewritten_key` (`:250-300`) already folded
+rewritten merge, null and tagged keys, but returned early for an untagged scalar at `:267-274`.
+
+**Fix and family.** The fold now answers the untagged scalar arm with the same `same_emitted_key`
+predicate the tagged arm and the merge filter use; one predicate keeps this fold, the null fold and
+the reader from drifting apart. This is the untagged sibling of issue #810 bug A (tagged twin), not
+a new rule. It is not caused by PR #857's alias-key note hand-off: that change only moves
+standalone notes in `on_alias_event`, and both 1-minimal inputs crash with no comment at all.
+Mutation: forcing the new arm false reddens only the new settles test with `duplicate key` (54
+green, 1 red); restoring it returns 55 green.
+
+**Gates.** `cargo nextest run --all` 1169 passed; `cargo test -p pyrs-yaml-core` with and without
+default features passed; clippy and fmt clean; the two archived seeds reach their assertion so
+`.ci/seed-reach.txt` stays empty; `quality_matrix.py --write-rows` moves 1181 -> 1182 Rust tests,
+371 -> 373 seeds, 235 -> 237 `former-crash-*` and 188 -> 190 `yaml_roundtrip` seeds. No baseline,
+tolerance, merge fold, serializer or #810 code moved.

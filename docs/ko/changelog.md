@@ -31,6 +31,15 @@ status: new
 
 #### 수정
 
+- **태그 없는 alias 키가 writer로 하여금 중복 키를 내보내지 않도록 수정** — 두 번째 null 키로
+  인해 `push_node`가 앵커 정의를 담은 값의 쌍을 제거하면, `repair_orphaned_anchors`가 그 정의를
+  키 위치의 alias에 인라인했습니다. 재구성된 매핑에는 기존 `k`와 인라인된 `&b k`가 함께 남았는데,
+  전체 노드 동등성은 앵커로 둘을 구분하지만 판독기는 태그 없는 스칼라 키를 텍스트만으로 식별하므로,
+  `to_yaml`은 자기 판독기가 `duplicate key`로 거부하는 텍스트를 출력했습니다(issue #865,
+  libFuzzer `yaml_roundtrip` crash-bb3903fa / crash-8cbf0059). 이제 `fold_rewritten_key`는
+  태그 없는 스칼라 키에도 merge filter의 `same_emitted_key` 동등성을 적용합니다 — issue #810
+  bug A의 tagged 분기와 같은 계열입니다. 31바이트와 45바이트의 1-최소 재현 입력은
+  `former-crash-*` seed로 보관됩니다.
 - **두 판독기가 동의하는 부분 집합에 대한 INI property tier 추가** — `tests/test_property_ini.py`는
   문자로 시작하는 문법에서 임의의 섹션·키·값을 생성하고 모든 텍스트에 두 가지 불변식을 적용합니다:
   `load_ini`와 이 저장소 외부의 iniconfig 2.1.x 판독기가 같은 트리를 반환해야 하고, 그 트리가

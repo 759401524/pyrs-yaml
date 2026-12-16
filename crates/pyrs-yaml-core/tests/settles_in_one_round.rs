@@ -1745,6 +1745,42 @@ fn yaml_roundtrip_emission_re_parses_for_tagged_explicit_key_beside_merge_key() 
     }
 }
 
+/// GitHub issue #865: the untagged sibling of issue #810 bug A above.
+///
+/// A mapping's second null key makes `push_node` fold away the first one; the anchored value it
+/// carried (`&b k`) is collected as an orphan. `repair_orphaned_anchors` later inlines that node
+/// into an alias used as a key (`? *b`), so the rebuilt mapping holds both the map's own `k` and
+/// the inlined `&b k`. Whole-node equality splits them by the anchor, but the reader identifies
+/// an untagged scalar key by its text alone, so the emission `k: ~` beside `&b k: ~` is refused
+/// with "duplicate key" - the writer produced text its own reader rejects, not merely an unstable
+/// document. `fold_rewritten_key` now folds an untagged scalar key against the sibling whose
+/// emitted text it duplicates, using the same `same_emitted_key` predicate the tagged arm, the
+/// merge filter and the receiver's duplicate checks use. No note is involved: unlike the #857
+/// alias-key note work, these shapes are crashes with every comment removed.
+///
+/// The minimized inputs are the 31-byte `crash-bb3903fa` and its LF-equivalent spelling, and the
+/// 45-byte `crash-8cbf0059`, archived as
+/// `fuzz/seeds/yaml_roundtrip/former-crash-bb3903fa.seed` and
+/// `fuzz/seeds/yaml_roundtrip/former-crash-8cbf0059.seed`.
+#[test]
+fn yaml_roundtrip_emission_re_parses_for_untagged_alias_key_after_null_fold() {
+    for src in [
+        ": &b /  !? |2\r? /  !? |2\r?\n? *b",
+        ": &b /  !? |2\n? /  !? |2\n?\n? *b",
+        ": &.?- IIII ? &.??&\n:\n ? IIII ? &.??&\n ? *.?-",
+    ] {
+        let one = emit(src);
+        let reparsed = parse(&one, Schema::Core).unwrap_or_else(|e| {
+            panic!("the emission is not parseable: {e}\n---\n{one}\n---\n{src}")
+        });
+        let again = to_yaml(&reparsed);
+        assert_eq!(
+            again, one,
+            "not a fixed point in one round: {src:?} -> {one:?}"
+        );
+    }
+}
+
 /// GitHub issue #810, bug B: an explicit key whose plain text holds an apostrophe, mapping to a
 /// content-less Keep block scalar.
 ///
