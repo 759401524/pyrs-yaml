@@ -16258,3 +16258,40 @@ cell, authority-column explanation, closed row and hole count were re-derived, a
 row is checked cell by cell by `test_the_ini_row_is_a_derived_row`. No IR baseline, tolerance,
 IR gate, INI implementation, CLI `Format` enum, `STDLIB_SINCE`, gate assertion or orphan-gate
 entry moved; the spec table has no skip of any kind.
+
+### (oa) INI's property tier asks an arbitrary-text question (2026-12-16)
+
+The authority row closed on 2026-12-16 with thirteen pinned shapes, eight agreed and five forced to
+disagree. A second question stayed open: whether an arbitrary text in the region the two readers
+agree on still agrees with them, and whether its tree survives the YAML hub. The new
+`tests/test_property_ini.py` asks both. I1 compares `load_ini(text)` with the tree the spec table's
+own outside-reader call
+builds (`iniconfig.IniConfig("case.ini", data=text).sections` converted to plain dicts); I2 requires
+`safe_load(safe_dump(tree)) == tree`. Both are driven by one strategy and both run on every leg -
+no skip, and no softening of the spec table.
+
+**Generator boundary (the five OQ decisions).** Sections and keys are identifier-shaped and unique,
+values are letter-led atoms so they cannot spell a YAML number or boolean, separators are `=` or
+`:`, and a single indented continuation line is drawn (A3 in). Whole-line comments (A5) are out
+because their tokenize behaviour next to a continuation is not pinned; version-bound trailing
+`#` / `;` text (A7/A8) is out because upgrading iniconfig must re-derive the spec table rather than
+flip a property silently. DEFAULT, duplicate sections, duplicate keys, bare lines and missing
+headers (B1-B5) are excluded by `filter` / `unique_by` / template lines during generation, and the
+OQ5 meta-test points any leak at the generator. A third "both readers refuse alike" invariant (I3,
+the CSV precedent) was not added: B1 is an accepted text whose two trees differ, and B2-B5 pin
+different exception types and full messages in the spec table, so forcing agreement there would
+have to relax an assertion the gate relies on.
+
+**One boundary found by measurement, not by review.** The strategy sketch allowed an empty value
+and a continuation independently. Replaying that cross product on 2.1.0 showed iniconfig reads
+`[s]\na=\n  two\n` as `{'a': 'two'}` while `load_ini` reads `{'a': '\ntwo'}`. That shape is in
+neither A3 (non-empty first line) nor A6 (no continuation), so the generator now draws a non-empty
+value whenever it draws a continuation. A 20,000-case differential replay over the remaining atom
+grammar found no further I1 or I2 disagreement, and `safe_dump` quotes every letter-led lexeme
+(`yes`, `true`, `a: b`, embedded newlines) back to the same string.
+
+**Wiring and controls.** The exact credit assertion in `tests/test_quality_matrix.py` now pins
+`property_python == ["test_property_ini.py"]`, so removing the file or its `load_ini` call turns the
+row back to `no` and reddens the gate. The derived cell, the count sentence (by `--write-rows`), the
+five-locale changelog and this entry move together; no baseline, tolerance, IR gate,
+`load_ini` / `ini_to_node` implementation, other format row or `.ci/quality-holes.json` changed.

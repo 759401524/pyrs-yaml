@@ -1368,11 +1368,13 @@ def test_the_ini_row_is_a_derived_row(measured):
 def test_the_derived_table_is_not_vacuous(measured):
     """A row whose fragments matched nothing would still print `no`s, so the inputs are pinned too."""
     rows = measured["format_matrix"]
-    # INI ships read-only with only the CLI crate's unit tier: pin the non-zero count, the honest
-    # absences and the now-filled authority column, so a future row cannot regress the dual read.
+    # INI ships read-only with the CLI crate's unit tier, a Python property tier over the agreed
+    # dual-read subset, and the now-filled authority column: pin the exact file so a row that
+    # matched nothing cannot read the same as one that is defended, and keep the honest absences
+    # on the fuzz / cross-library cells.
     ini = rows["INI"]
     assert ini["unit"] > 0, ini
-    assert not ini["property_rust"] and not ini["property_python"], ini
+    assert not ini["property_rust"] and ini["property_python"] == ["test_property_ini.py"], ini
     assert not ini["fuzz_parse"] and not ini["fuzz_round_trip"], ini
     assert ini["cross_library"]["verdict"] == "n/a", ini
     assert ini["authority"]["verdict"] == "yes", ini

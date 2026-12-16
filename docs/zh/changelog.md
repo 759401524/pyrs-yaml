@@ -20,6 +20,12 @@ status: new
 
 #### 修复
 
+- **补齐 INI 在双读一致子集上的 property tier** —— `tests/test_property_ini.py` 从字母起始的文法
+  生成任意段、键与值，并对每段文本提出两条不变量：`load_ini` 与仓库外的 iniconfig 2.1.x
+  读取器必须得到同一棵树，且该树经过 YAML hub 的 `safe_dump` / `safe_load` 后保持不变。
+  生成器只取 spec table 已一致定稿的形状（`=` 与 `:`、保留大小写的键、单行续行、值内冒号、
+  空值），排除版本敏感的 `;` / `#` 尾注与整行注释，并在生成期就杜绝 DEFAULT、重名、裸行与
+  缺失段头。质量矩阵的 INI 由 `no` 变为 `property=yes`。
 - **INI 解析规则由独立实现交叉验证** —— INI 没有官方语法，
   `tests/test_ini_spec_table.py` 在每个 leg 对 iniconfig 2.1.x（本仓库之外独立维护）与
   `load_ini` 双读八条一致规则和五条显式钉死的分歧，全程不跳过。质量矩阵的 INI
