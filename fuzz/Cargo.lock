@@ -387,6 +387,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pyrs-csv"
+version = "0.20.2"
+dependencies = [
+ "indexmap",
+ "pyrs-ast",
+ "pyrs-schema",
+]
+
+[[package]]
 name = "pyrs-direct-gate"
 version = "0.1.0"
 dependencies = [
@@ -406,6 +415,7 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "pyrs-ast",
+ "pyrs-csv",
  "pyrs-event",
  "pyrs-json",
  "pyrs-schema",

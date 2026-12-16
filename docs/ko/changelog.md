@@ -16,6 +16,19 @@ status: new
 
 ### [Unreleased]
 
+#### 추가
+
+- **CSV의 읽기/쓰기 계약을 두 fuzz target이 각각 지킵니다** —
+  `fuzz/fuzz_targets/parse_csv.rs`는 `from_csv`가 받아들인 트리를 `to_csv_text`가 쓰고
+  같은 판독기가 다시 읽을 수 있어야 한다고 요구합니다. 형식적 거부는 pass이며,
+  쓰기기가 자기 판독기의 트리를 거부하면 버그입니다. `csv_roundtrip.rs`는 정규화 이후의
+  고정점을 요구하며 TOML의 한 라운드 `S1 == S2`가 아니라 `S2 == S3`와 `A1 == A2`를
+  주장합니다. 빈 필드는 빈 줄로 기록되고 재판독 시 건너뛰어지므로 `a\n""\n`은
+  첫 라운드에서만 흔들립니다. 두 target 모두 진입점에서 U+FEFF 입력을 제외합니다 —
+  BOM 이중 정체성이라는 별도로 등록된 결함이며, 입력 축소이지 단언 완화가 아닙니다.
+  품질 매트릭스의 CSV는 fuzz parse와 fuzz round trip이 모두 `yes`이고,
+  두 target은 CI matrix, seed, seed_reach에 등록되었습니다.
+
 #### 수정
 
 - **두 판독기가 동의하는 부분 집합에 대한 INI property tier 추가** — `tests/test_property_ini.py`는

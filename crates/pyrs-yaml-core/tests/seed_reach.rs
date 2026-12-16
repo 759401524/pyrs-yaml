@@ -2,10 +2,11 @@
 //!
 //! Each target in `SKIP_ON_REFUSAL` opens its body with a typed refusal as a pass: `yaml_roundtrip`
 //! and `edit_yaml` `return` when `parse` refuses, `json_roundtrip` and `parse_json` `continue` when
-//! all three JSON dialects refuse, `toml_roundtrip` and `parse_toml` when both TOML gates refuse.
-//! Every assertion in those six files sits behind that guard, so a seed whose document is refused
-//! there replays clean under `-runs=0` with the writer promise it was filed for never asked of it,
-//! while the corpus total still counts it and the matrix row still credits the target.
+//! all three JSON dialects refuse, `toml_roundtrip` and `parse_toml` when both TOML gates refuse,
+//! and `parse_csv` and `csv_roundtrip` when `pyrs_csv::from_csv` refuses. Every assertion in those
+//! eight files sits behind that guard, so a seed whose document is refused there replays clean
+//! under `-runs=0` with the writer promise it was filed for never asked of it, while the corpus
+//! total still counts it and the matrix row still credits the target.
 //!
 //! A refusal is not the same thing as no protection, and this gate does not claim it is. What the
 //! registry denies is the stronger credit — that the input keeps the writer or placement defect
@@ -30,10 +31,10 @@
 //!
 //! The set of targets read is checked against the corpus, not trusted: `fuzz/seeds` is the
 //! authority, and `every_seed_corpus_is_walked_or_explained` refuses a directory that is neither in
-//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured 2026-11-18: nine seed directories, six
-//! walked and three explained. Without that pair a tenth target would replay clean and reach no
-//! assertion - the exact hole this file exists to close - while every number here stayed green,
-//! because a hand-written list cannot notice a corpus it never heard of.
+//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured after the CSV fuzz targets landed: eleven
+//! seed directories, eight walked and three explained. Without that pair a twelfth target would
+//! replay clean and reach no assertion - the exact hole this file exists to close - while every
+//! number here stayed green, because a hand-written list cannot notice a corpus it never heard of.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -62,13 +63,15 @@ use pyrs_yaml_core::parser::yaml::Schema;
 /// cannot make. Before the replay existed the gap was measured instead: with the harness
 /// instrumented to panic at each precondition and every seed replayed in its own process, 62 of 62
 /// seeds reached an assertion (ledger (jm) carries that method).
-const SKIP_ON_REFUSAL: [&str; 6] = [
+const SKIP_ON_REFUSAL: [&str; 8] = [
     "yaml_roundtrip",
     "edit_yaml",
     "json_roundtrip",
     "toml_roundtrip",
     "parse_json",
     "parse_toml",
+    "parse_csv",
+    "csv_roundtrip",
 ];
 
 /// The seed corpora this gate does not walk, each for the reason its target needs no reach check.
@@ -94,6 +97,7 @@ fn reaches(target: &str, document: &[u8]) -> bool {
         "toml_roundtrip" | "parse_toml" => {
             pyrs_toml::from_toml(text).is_ok() || pyrs_toml::from_toml_v1_0(text).is_ok()
         }
+        "parse_csv" | "csv_roundtrip" => pyrs_csv::from_csv(text).is_ok(),
         _ => true,
     }
 }
@@ -115,9 +119,9 @@ fn seeds_of(target: &str, dir: &Path) -> Vec<(String, Option<Vec<u8>>)> {
             let raw = fs::read(&path).ok()?;
             // Only `edit_yaml` stores `document NUL script`: its harness parses up to that NUL and
             // returns at `fuzz/edit_driver.rs:386` when the separator is absent, so a seed without
-            // one reaches no assertion however well its document parses. The other five targets are
-            // handed the whole byte string, and splitting theirs would measure a shorter input than
-            // the assertion ever sees.
+            // one reaches no assertion however well its document parses. The other seven targets
+            // are handed the whole byte string, and splitting theirs would measure a shorter input
+            // than the assertion ever sees.
             let document = if target == "edit_yaml" {
                 raw.iter()
                     .position(|byte| *byte == 0)
@@ -140,7 +144,7 @@ fn corpus_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds")
 }
 
-/// The unreachable seeds per target, and how many seeds the walk found in the six targets at all -
+/// The unreachable seeds per target, and how many seeds the walk found in the eight targets at all -
 /// the second number is what keeps the first one honest, because a walk that found nothing would
 /// otherwise report the same empty blind spot as a corpus that has none.
 fn measure() -> (BTreeMap<String, Vec<String>>, usize) {
@@ -165,7 +169,7 @@ fn render(map: &BTreeMap<String, Vec<String>>) -> String {
     let mut out = String::new();
     for line in [
         "Seeds that reach NO assertion, measured by `crates/pyrs-yaml-core/tests/seed_reach.rs` against",
-        "the engine call each of the six targets opens with, where a typed refusal is a pass. Replaying",
+        "the engine call each of the eight targets opens with, where a typed refusal is a pass. Replaying",
         "one of these inputs runs no writer and asks no round-trip promise. A line appears the moment an",
         "input stops reaching and drops when it is re-mined into a document that parses, or moved to a",
         "target that asks something of a refusal. An empty list is a measured state: the gate re-derives",

@@ -17,6 +17,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### [Unreleased]
 
+#### Added
+
+- **CSV has fuzz targets for both halves of its reader/writer contract** —
+  `fuzz/fuzz_targets/parse_csv.rs` requires every tree `from_csv` accepts to be writable by
+  `to_csv_text` and re-readable by that same reader; typed refusals pass, while a writer that
+  rejects its own reader's tree is a bug. `csv_roundtrip.rs` asks the writer to settle after
+  normalisation, asserting `S2 == S3` and `A1 == A2` instead of copying TOML's one-round
+  `S1 == S2`: a blank field writes as an empty line that the reader skips, so `a\n""\n` drifts
+  on the first round but settles on the next. Both targets narrow U+FEFF inputs at the entry —
+  a known, separately filed BOM double-identity defect — so narrowing the input never weakens
+  an assertion. The quality matrix now reads `fuzz parse=yes` and `fuzz round trip=yes` for
+  CSV; both targets are in the CI matrix, seeded, and measured by `seed_reach`.
+
 #### Fixed
 
 - **INI gets a property tier over the two readers' agreed subset** — `tests/test_property_ini.py`

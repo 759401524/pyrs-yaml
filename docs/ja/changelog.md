@@ -16,6 +16,18 @@ status: new
 
 ### [Unreleased]
 
+#### 追加
+
+- **CSV の読み書き契約を二つの fuzz target が個別に守る** —
+  `fuzz/fuzz_targets/parse_csv.rs` は `from_csv` が受け入れた木を `to_csv_text` が書き出し、
+  同じリーダーが再読できることを要求します。型付き拒否は pass で、
+  書き出し側が自らのリーダーの木を拒む場合はバグです。`csv_roundtrip.rs` は正規化後の
+  固定点を要求し、TOML の一段 `S1 == S2` ではなく `S2 == S3` と `A1 == A2` を主張します。
+  空フィールドは空行として書き出され再読時に飛ばされるため、`a\n""\n` は初回だけ漂移します。
+  両 target は入口で U+FEFF 入力を絞ります — BOM の二重識別という別案件の既知の欠陥で、
+  入力の絞り込みであり主張の緩和ではありません。品質マトリクスの CSV は fuzz parse と
+  fuzz round trip の両方が `yes` となり、両 target は CI matrix、seed、seed_reach に登録済みです。
+
 #### 修正
 
 - **INI に双読が一致する部分集合上の property tier を追加** — `tests/test_property_ini.py` は
