@@ -19,6 +19,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **INI gets a property tier over the two readers' agreed subset** — `tests/test_property_ini.py`
+  generates arbitrary sections, keys and values from a letter-led grammar and asks two invariants
+  of every text: `load_ini` and the outside `iniconfig` 2.1.x reader must agree on the tree, and
+  that tree must survive the YAML hub's `safe_dump` / `safe_load` unchanged. The generator stays
+  inside the spec table's agreed shapes (`=` and `:`, case-kept keys, one-line continuations,
+  colons in values, empty values), excludes the version-bound `;` / `#` trailing text and
+  whole-line comments, and rules out DEFAULT, duplicate names, bare lines and missing headers
+  while generating. The quality matrix now reads `property=yes` for INI instead of `no`.
 - **INI parsing rules are cross-checked by an independent implementation** — INI has no official
   grammar, so `tests/test_ini_spec_table.py` replays eight agreed rules and five explicitly pinned
   divergences against both `iniconfig` 2.1.x (maintained outside this repository) and `load_ini`, on

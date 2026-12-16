@@ -22,7 +22,7 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,181 Rust `#[test]`, 2,442 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| unit / integration | 1,181 Rust `#[test]`, 2,445 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
 | fuzz | 9 targets, 367 seeds of which 235 are `former-crash-*`, thinnest 7 (`parse_json`) / fullest 188 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
@@ -102,7 +102,7 @@ Per-format matrix, derived by `format_matrix()` and asserted cell-by-cell agains
 | JSON / JSONC / JSON5 | yes | yes | yes | yes | yes | yes |
 | TOML | yes | yes | yes | yes | yes | yes |
 | CSV | yes | yes | no | no | yes | yes |
-| INI | yes | no | no | n/a | n/a | yes |
+| INI | yes | yes | no | n/a | n/a | yes |
 | XML | yes | yes | no | n/a | yes | yes |
 | JSON Schema validation | no | yes | no | n/a | n/a | yes |
 | Schema rule language | yes | yes | yes | n/a | n/a | yes |
@@ -220,6 +220,20 @@ wrapper around its `configparser`-based `load_ini` - and the engine the same eig
 five places they disagree, and skips no comparison on any leg. The CLI's `ini_to_node` mirror is
 outside this round's dual-read claim; the `yes` is two independent readers on the Python surface,
 not an official specification vouching for every INI path.
+
+**INI's property cell asks the same two readers over an arbitrary agreed text.** The spec table
+pins thirteen shapes; `tests/test_property_ini.py` instead generates sections and keys from an
+identifier grammar, values from a letter-led atom, both `=` and `:` separators and the one-line
+indent continuation that A3 agrees on, and asks two questions of every text: `load_ini` must equal
+the `iniconfig` 2.1.x tree, and that tree must survive `safe_dump` / `safe_load` unchanged. The
+generator covers A1-A4 and A6 but leaves out A5 (whole-line comments) and the version-bound A7/A8
+tail comments, and it excludes DEFAULT, duplicate names, bare lines and missing headers by
+construction rather than by an assertion after the fact. An empty first line with a continuation
+is excluded too: it is outside the agreed rules and the two readers spell it differently. That is
+why the cell reads `yes` without claiming a grammar this repository does not own; the fuzz and
+cross-library cells stay honest absences, and the CLI `ini_to_node` mirror stays outside the dual
+read.
+
 The JSON Schema row reads `yes` through `tests/test_document_validate_suite.py`. The rule language's
 row reads `yes` too: `tests/test_parse_schema_spec_table.py` asks each `type:` name the `rules:`
 grammar accepts whether the value it resolves is really an instance of the JSON Schema type that name
