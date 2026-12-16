@@ -1,5 +1,5 @@
 # Seeds that reach NO assertion, measured by `crates/pyrs-yaml-core/tests/seed_reach.rs` against
-# the engine call each of the six targets opens with, where a typed refusal is a pass. Replaying
+# the engine call each of the eight targets opens with, where a typed refusal is a pass. Replaying
 # one of these inputs runs no writer and asks no round-trip promise. A line appears the moment an
 # input stops reaching and drops when it is re-mined into a document that parses, or moved to a
 # target that asks something of a refusal. An empty list is a measured state: the gate re-derives

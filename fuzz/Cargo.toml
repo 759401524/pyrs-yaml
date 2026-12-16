@@ -17,6 +17,7 @@ libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 pyrs-yaml-core = { path = "../crates/pyrs-yaml-core" }
 pyrs-json = { path = "../crates/pyrs-json" }
 pyrs-toml = { path = "../crates/pyrs-toml" }
+pyrs-csv = { path = "../crates/pyrs-csv" }
 pyrs-schema = { path = "../crates/pyrs-schema" }
 # The replay target compares the notes the two walks report, and a note is two facts now - the
 # source fact and the owner - so it names the vocabulary that carries them.
@@ -67,6 +68,23 @@ bench = false
 [[bin]]
 name = "toml_roundtrip"
 path = "fuzz_targets/toml_roundtrip.rs"
+test = false
+doc = false
+bench = false
+
+# CSV has the same reader/writer pair as the formats above, but no fuzz entry at all until these
+# two: one asks the reader to accept its own writer's output, the other asks the writer to settle
+# after normalisation. U+FEFF is narrowed at each entry (a known, separately filed BOM defect).
+[[bin]]
+name = "parse_csv"
+path = "fuzz_targets/parse_csv.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "csv_roundtrip"
+path = "fuzz_targets/csv_roundtrip.rs"
 test = false
 doc = false
 bench = false

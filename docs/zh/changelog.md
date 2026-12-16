@@ -18,6 +18,18 @@ status: new
 
 ### [Unreleased]
 
+#### 新增
+
+- **CSV 的读写契约由两个 fuzz target 分别守护** ——
+  `fuzz/fuzz_targets/parse_csv.rs` 要求 `from_csv` 接受的每棵树都能被 `to_csv_text` 写出、
+  并被同一读取器重读；typed 拒绝算 pass，写入器拒绝自己读取器的产物则是 bug。
+  `csv_roundtrip.rs` 要求写入器在规范化后收敛，断言 `S2 == S3` 与 `A1 == A2`，
+  而不是照搬 TOML 的一次定点 `S1 == S2`：空字段会写成空行并被读取器跳过，
+  因此 `a\n""\n` 第一轮漂移、下一轮收敛。两个 target 都在入口收窄 U+FEFF 输入 ——
+  这是已知的 BOM 双重身份缺陷，另行立项 —— 收窄输入不等于放宽断言。
+  质量矩阵现在把 CSV 的 fuzz parse 与 fuzz round trip 都记为 `yes`；
+  两个 target 已进入 CI matrix、配有 seed，并纳入 `seed_reach` 测量。
+
 #### 修复
 
 - **补齐 INI 在双读一致子集上的 property tier** —— `tests/test_property_ini.py` 从字母起始的文法
