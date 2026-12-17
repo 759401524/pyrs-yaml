@@ -499,7 +499,16 @@ _ONES = [
     "eighteen",
     "nineteen",
 ]
-_TENS = {2: "twenty", 3: "thirty", 4: "forty", 5: "fifty"}
+_TENS = {
+    2: "twenty",
+    3: "thirty",
+    4: "forty",
+    5: "fifty",
+    6: "sixty",
+    7: "seventy",
+    8: "eighty",
+    9: "ninety",
+}
 
 
 def _count_word(n: int) -> str:
