@@ -37,6 +37,22 @@ MAX = dict(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.t
 name = st.from_regex(r"[A-Za-z][A-Za-z0-9_-]{0,8}", fullmatch=True)
 # No XML metacharacters here: escaping is covered by the spec-table tier.
 text = st.from_regex(r"[A-Za-z0-9 ._/-]{0,24}", fullmatch=True)
+
+
+def spellable_comment(value: str) -> str:
+    """Fold runs of hyphens so a generated comment body is XML-spellable.
+
+    XML forbids `--` inside a comment, and the writer correctly refuses it with
+    E-XML-018. Generators must stay inside the writer's accepted domain so that
+    an unguarded `to_xml` call remains an assertion rather than a skip; the
+    refusal itself is pinned positively in `writer.rs`'s write-code table.
+    """
+    while "--" in value:
+        value = value.replace("--", "-")
+    return value
+
+
+comment_body = text.map(spellable_comment)
 CONTENT = "+content"
 
 
@@ -197,7 +213,7 @@ def element_value(draw: st.DrawFn, depth: int = 0) -> Any:
             if kind == "text":
                 parts.append(draw(text))
             elif kind == "comment":
-                parts.append({f"+c_{draw(st.integers(0, 99))}": draw(text)})
+                parts.append({f"+c_{draw(st.integers(0, 99))}": draw(comment_body)})
             elif kind == "pi":
                 parts.append(
                     {
