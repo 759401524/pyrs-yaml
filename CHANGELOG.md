@@ -9,6 +9,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **XML now has a parse-only fuzz target** — `fuzz/fuzz_targets/parse_xml.rs` asks two questions of
+  every UTF-8 byte stream: `from_xml` under the default caps (depth 256 / one million nodes), and
+  `from_xml_with_options` under a tight cap (depth 1 / three nodes) where the E-XML-011 and
+  E-XML-012 branches are reachable from a few bytes. Both results are held in `let _ =`: a typed
+  `XmlError`, including the DTD/ENTITY refusal, is the engine's answer and a pass; only a panic,
+  stack overflow or OOM is a bug, and non-UTF-8 bytes return before either call. Three depth-one
+  seeds cover the `+` mapping, a DTD refusal and nested multibyte names/entities. The target is
+  registered in `fuzz/Cargo.toml` and the CI matrix, and `seed_reach` files it under
+  `EXPLAINED_ABSENT` beside `parse_schema` — both calls are `let _ =`, so a refused seed still
+  reaches the no-panic assertion. The quality matrix now reads `fuzz parse=yes` for XML; the
+  read-only engine itself is unchanged.
+
 - **CSV has fuzz targets for both halves of its reader/writer contract** —
   `fuzz/fuzz_targets/parse_csv.rs` requires every tree `from_csv` accepts to be writable by
   `to_csv_text` and re-readable by that same reader; typed refusals pass, while a writer that

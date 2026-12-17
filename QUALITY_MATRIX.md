@@ -24,7 +24,7 @@ Measured inventory of the three tiers:
 | --- | --- | --- | --- |
 | unit / integration | 1,184 Rust `#[test]`, 2,445 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
-| fuzz | 11 targets, 377 seeds of which 237 are `former-crash-*`, thinnest 4 (`csv_roundtrip`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
+| fuzz | 12 targets, 380 seeds of which 237 are `former-crash-*`, thinnest 3 (`parse_xml`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
 **The ninth target drives a *change*, not a document.** The eight before it hand the engine text to
 parse or a tree to write; the layer that rewrites one region of a document - `doc.set()`, the `pyq`
@@ -103,7 +103,7 @@ Per-format matrix, derived by `format_matrix()` and asserted cell-by-cell agains
 | TOML | yes | yes | yes | yes | yes | yes |
 | CSV | yes | yes | yes | yes | yes | yes |
 | INI | yes | yes | no | n/a | n/a | yes |
-| XML | yes | yes | no | n/a | yes | yes |
+| XML | yes | yes | yes | n/a | yes | yes |
 | JSON Schema validation | no | yes | no | n/a | n/a | yes |
 | Schema rule language | yes | yes | yes | n/a | n/a | yes |
 

@@ -420,6 +420,7 @@ dependencies = [
  "pyrs-json",
  "pyrs-schema",
  "pyrs-toml",
+ "pyrs-xml",
  "pyrs-yaml-core",
 ]
 
@@ -445,6 +446,15 @@ dependencies = [
  "indexmap",
  "pyrs-ast",
  "pyrs-event",
+ "pyrs-schema",
+]
+
+[[package]]
+name = "pyrs-xml"
+version = "0.20.2"
+dependencies = [
+ "indexmap",
+ "pyrs-ast",
  "pyrs-schema",
 ]
 

@@ -18,6 +18,19 @@ status: new
 
 #### 추가
 
+- **XML에 parse-only fuzz target 추가** — `fuzz/fuzz_targets/parse_xml.rs`는 모든 UTF-8
+  바이트 스트림에 두 가지 질문을 던집니다. 기본 제한(깊이 256 / 노드 100만)의
+  `from_xml`과, 엄격한 제한(깊이 1 / 노드 3)의 `from_xml_with_options`입니다.
+  후자는 몇 바이트만으로도 E-XML-011과 E-XML-012 분기를 도달할 수 있게 합니다.
+  두 결과 모두 `let _ =`에 담습니다. DTD/ENTITY 거부를 포함한 형식적 `XmlError`는
+  엔진의 답이며 pass이고, 패닉·스택 오버플로·OOM만 버그입니다. UTF-8이 아닌
+  바이트는 두 호출 전에 반환합니다. 한 단계 깊이의 seed 세 개가 `+` 접두사 매핑,
+  DTD 거부, 다중 바이트 이름과 엔티티의 중첩을 다룹니다. target은
+  `fuzz/Cargo.toml`과 CI matrix에 등록되었고, `seed_reach`는 `parse_schema`와
+  함께 `EXPLAINED_ABSENT`로 분류합니다. 두 경로 모두 `let _ =`이므로 거부된
+  seed도 "두 경로가 무너지지 않는다"는 단언에 도달하기 때문입니다. 품질 매트릭스의
+  XML은 이제 fuzz parse가 `yes`이며, 읽기 전용 엔진 자체는 바뀌지 않았습니다.
+
 - **CSV의 읽기/쓰기 계약을 두 fuzz target이 각각 지킵니다** — `fuzz/fuzz_targets/parse_csv.rs`는
   `from_csv`가 받아들인 트리를 `to_csv_text`가 쓰고 같은 판독기가 다시 읽을 수 있어야 한다고
   요구합니다. 형식적 거부는 pass이며, 쓰기기가 자기 판독기의 트리를 거부하면 버그입니다.
