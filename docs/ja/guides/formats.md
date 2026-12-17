@@ -163,7 +163,7 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 
 読み取り専用です。このスライスでは XML から YAML へ変換するだけで、逆向きはありません。
 要素、属性、コメント、 processing instruction、文字データは保持され、XML 宣言、BOM、
-CDATA の区切り、実体の綴り、自己閉じ形、属性の引用符スタイルは正規化されます。
+CDATA の区切り、実体の綴り、自己閉じ形、属性の引用符スタイル、属性間の空白は正規化されます。
 
 ```python title="XML 入力"
 import pyrs_yaml

@@ -168,8 +168,8 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 
 Read-only: XML goes into YAML, never the other way in this slice. Elements,
 attributes, comments, processing instructions and character data are kept;
-the XML declaration, BOM, CDATA delimiters, entity spelling, self-closing form
-and attribute quote style are normalised away.
+the XML declaration, BOM, CDATA delimiters, entity spelling, self-closing form,
+attribute quote style and inter-attribute whitespace are normalised away.
 
 ```python title="XML input"
 import pyrs_yaml

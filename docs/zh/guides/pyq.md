@@ -1,7 +1,7 @@
 ---
 title: pyq - Rust 原生 CLI
 lang: zh-CN
-description: 基于 pyrs-yaml-core 的 jq/yq 风格 Rust 命令行工具，支持 YAML、JSON、TOML 与 INI，运行时无需 Python。
+description: 基于 pyrs-yaml-core 的 jq/yq 风格 Rust 命令行工具，支持 YAML、JSON、TOML、INI、CSV/TSV 与只读 XML，运行时无需 Python。
 tags:
   - docs
 status: new
@@ -107,6 +107,7 @@ pyq from-ini settings.ini        # INI -> YAML（值均为字符串）
 pyq from-csv table.csv           # CSV -> YAML（表头行成为各行的键）
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV：同一引擎，改用制表符
+pyq from-xml document.xml       # XML -> YAML（只读；没有 to-xml）
 pyq validate k8s.yaml            # 解析检查：成功打印 `ok`，解析错误则退出码 1
 pyq frontmatter README.md --body-out body.md # 分离 Markdown front matter
 ```
