@@ -72,6 +72,7 @@ mmap = ["std", "dep:memmap2"]
 pyrs-json = { path = "../pyrs-json", version = "0.20.2", default-features = false }
 pyrs-toml = { path = "../pyrs-toml", version = "0.20.2", default-features = false }
 pyrs-csv = { path = "../pyrs-csv", version = "0.20.2", default-features = false }
+pyrs-xml = { path = "../pyrs-xml", version = "0.20.2", default-features = false }
 proptest = "1.5"
 similar = "3"
 pyrs-ast = { path = "../pyrs-ast", version = "0.20.2", default-features = false, features = ["test-strategy"] }

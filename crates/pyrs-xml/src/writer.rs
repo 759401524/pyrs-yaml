@@ -29,7 +29,8 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use pyrs_ast::ast::{CustomNode, NodeMap};
+use pyrs_ast::ast::{CustomNode, NodeMap, ScalarStyle};
+use pyrs_schema::types::YamlType;
 
 use crate::error::XmlError;
 use crate::mapping::XmlOptions;
@@ -141,6 +142,27 @@ impl WriteContext {
     }
 }
 
+/// Whether a node is the hub's null shape.
+///
+/// The core parser keeps a plain `null` / `~` / empty scalar as a `Scalar`
+/// (TOML's writer resolves it the same way); only an explicitly quoted node is
+/// text. Treating plain null as empty is what makes
+/// `W(safe_dump(load_xml(x))) == W(from_xml(x))` hold for a hub edit.
+fn is_null_like(node: &CustomNode) -> bool {
+    match node {
+        CustomNode::Null { .. } => true,
+        CustomNode::Scalar {
+            value,
+            style: ScalarStyle::Plain,
+            ..
+        } => matches!(
+            pyrs_schema::schema::resolve_core_type(value.as_ref()),
+            YamlType::Null
+        ),
+        _ => false,
+    }
+}
+
 /// The classified contents of one element mapping.
 struct Shape<'a> {
     /// `(attribute QName, value)` pairs in insertion order.
@@ -199,7 +221,10 @@ fn classify<'a>(value: &'a CustomNode, path: &str) -> Result<Shape<'a>, XmlError
         CustomNode::Null { .. } | CustomNode::Scalar { .. } => {
             // A bare scalar/null element value is the reader's short-circuit
             // shape: it behaves exactly like a content-only mapping (N1/N8).
-            shape.content = Some(value);
+            // A plain YAML null is the hub's Null, not the text "null".
+            if !is_null_like(value) {
+                shape.content = Some(value);
+            }
             return Ok(shape);
         }
         CustomNode::Sequence { .. } | CustomNode::Alias { .. } => {
@@ -234,6 +259,12 @@ fn classify<'a>(value: &'a CustomNode, path: &str) -> Result<Shape<'a>, XmlError
                     detail: format!("attribute +@{attr} must be a scalar"),
                 });
             };
+            if is_null_like(val) {
+                return Err(XmlError::UnsupportedShape {
+                    path: path.to_string(),
+                    detail: format!("attribute +@{attr} cannot be null"),
+                });
+            }
             shape.attrs.push((attr.to_string(), text.as_ref()));
         } else if word == "+content" {
             if shape.content.is_some() {
@@ -327,7 +358,9 @@ fn emit_element_body(
     let has_elements = !shape.elements.is_empty();
     let empty = match shape.content {
         None | Some(CustomNode::Null { .. }) => !has_elements,
-        Some(CustomNode::Scalar { value, .. }) => value.is_empty() && !has_elements,
+        Some(CustomNode::Scalar { value, .. }) => {
+            (value.is_empty() || is_null_like(shape.content.unwrap())) && !has_elements
+        }
         Some(_) => false,
     };
     if empty {
@@ -367,7 +400,7 @@ fn emit_content(
     match content {
         CustomNode::Null { .. } => Ok(()),
         CustomNode::Scalar { value, .. } => {
-            if value.is_empty() {
+            if value.is_empty() || is_null_like(content) {
                 return Ok(());
             }
             flush_text(value.as_ref(), path, ctx, out)
@@ -394,7 +427,7 @@ fn emit_parts(
         let item_path = format!("{path}[+content][{index}]");
         match item {
             CustomNode::Scalar { value, .. } => {
-                if !value.is_empty() {
+                if !value.is_empty() && !is_null_like(item) {
                     pending.push_str(value.as_ref());
                 }
             }
@@ -866,6 +899,20 @@ mod tests {
         assert!(matches!(root(&back), CustomNode::Null { .. }));
     }
 
+    #[test]
+    fn plain_yaml_null_is_the_hub_null_not_the_text_null() {
+        let mut plain = scalar("null");
+        if let CustomNode::Scalar { style, .. } = &mut plain {
+            *style = pyrs_ast::ast::ScalarStyle::Plain;
+        }
+        assert_eq!(to_xml(&doc("r", plain.clone())).unwrap(), "<r/>");
+        let mut quoted = plain;
+        if let CustomNode::Scalar { style, .. } = &mut quoted {
+            *style = pyrs_ast::ast::ScalarStyle::DoubleQuoted;
+        }
+        assert_eq!(to_xml(&doc("r", quoted)).unwrap(), "<r>null</r>");
+    }
+
     // ---------- useful shapes ----------
 
     #[test]
@@ -1130,7 +1177,7 @@ mod tests {
                 meta: NodeMeta::default(),
             },
             CustomNode::Scalar { value, .. } => {
-                if value.is_empty() {
+                if value.is_empty() || is_null_like(v) {
                     null()
                 } else {
                     scalar(value.as_ref())
@@ -1181,12 +1228,16 @@ mod tests {
                         }
                     }
                     CustomNode::Scalar { value, .. } => {
-                        if attrs.is_empty() {
-                            if value.is_empty() {
+                        if value.is_empty() || is_null_like(content) {
+                            // N8 then N5: an empty text has no XML spelling.
+                            return if attrs.is_empty() {
                                 null()
                             } else {
-                                scalar(value.as_ref())
-                            }
+                                mapping(attrs)
+                            };
+                        }
+                        if attrs.is_empty() {
+                            scalar(value.as_ref())
                         } else {
                             let mut out = attrs;
                             out.push((reserved_key("+content"), scalar(value.as_ref())));

@@ -1,0 +1,9 @@
+r:
+  +content:
+    - +c_99: note
+    - +p_7:
+        target: pi
+        data: go
+    - text
+    - b: x
+    - tail

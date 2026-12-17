@@ -165,6 +165,23 @@ def test_from_xml_matches_the_committed_golden_text(name: str, source: str) -> N
     assert pyrs_yaml.from_xml(source) == expected, name
 
 
+@pytest.mark.parametrize(
+    "name,source",
+    [(name, source) for name, source in corpus() if "<!DOCTYPE" not in source and "<!ENTITY" not in source],
+    ids=lambda value: value if isinstance(value, str) else "",
+)
+def test_writer_output_matches_elementtree_infoset(name: str, source: str) -> None:
+    """The writer's canonical spelling is a document ElementTree reads the same way.
+
+    DTD/entity fixtures are never fed to the oracle: ElementTree expands
+    entities before either engine can refuse them. Every other golden input is
+    written, re-read by both implementations, and compared as an infoset.
+    """
+    written = pyrs_yaml.to_xml(pyrs_yaml.from_xml(source))
+    assert pyrs_yaml.load_xml(written) == normalise(written), name
+    assert pyrs_yaml.to_xml(pyrs_yaml.from_xml(written)) == written, name
+
+
 def test_elementtree_reads_the_golden_example_the_same_way() -> None:
     source = (
         '<root id="7"><name>Ada</name><item>a</item><item>b</item>'
