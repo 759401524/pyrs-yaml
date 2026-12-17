@@ -502,7 +502,7 @@ def from_toml(toml_str: "str") -> "str":
 
 def from_xml(xml_str: "str", comments: "bool" = True, pi: "bool" = True) -> "str":
     """
-    Convert XML text to a YAML string (read-only; no `to_xml` exists).
+    Convert XML text to a YAML string. The writer counterpart is `to_xml`.
 
     Element, attribute, comment, PI and character-data structure is kept under
     the `+` key convention. DTDs and entity declarations are refused with the
@@ -802,6 +802,15 @@ def to_toml(yaml: "str", schema: "str" = "core") -> "str":
     Render a YAML document as TOML text. Rejects shapes TOML cannot hold
     (non-table root, null values, aliases, non-scalar keys) with stable
     `toml-serialize-error` messages.
+    """
+
+def to_xml(yaml: "str") -> "str":
+    """
+    Render a YAML document as XML text with the default options.
+
+    The YAML must be the document shape `from_xml` returns: one mapping whose
+    scalar key is the root element name. Unspellable shapes are refused with
+    the localized `xml-serialize-error` carrying a stable write code.
     """
 
 def validate_custom_types(obj: "Any") -> None:

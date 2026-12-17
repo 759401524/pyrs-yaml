@@ -1,9 +1,9 @@
-"""The Python XML API: two readers, no writer, localized refusals.
+"""The Python XML API: two readers, one writer, localized refusals.
 
 `from_xml` returns YAML text through the hub's serializer, `load_xml` returns
-the Python value graph. Both carry the engine's stable code in the localized
-`xml-parse-error` detail. There is no `to_xml`: the write direction belongs to
-a later slice and must not appear on the wheel surface.
+the Python value graph, and `to_xml` renders a YAML document back to XML. Read
+refusals carry the stable code in `xml-parse-error`, write refusals in
+`xml-serialize-error`.
 """
 
 from __future__ import annotations
@@ -99,7 +99,20 @@ def test_ten_level_billion_laughs_is_refused_without_expansion() -> None:
     assert "E-XML-001" in str(caught.value)
 
 
-def test_there_is_no_writer_on_the_wheel_surface() -> None:
-    assert not hasattr(pyrs_yaml, "to_xml")
+def test_to_xml_writes_the_hub_shape_and_settles() -> None:
+    source = '<root id="7"><name>Ada</name><empty/></root>'
+    yaml_text = pyrs_yaml.from_xml(source)
+    written = pyrs_yaml.to_xml(yaml_text)
+    assert written == '<root id="7"><name>Ada</name><empty/></root>'
+    assert pyrs_yaml.to_xml(pyrs_yaml.from_xml(written)) == written
+    assert pyrs_yaml.load_xml(written)["root"]["name"] == "Ada"
+
+
+def test_to_xml_reports_write_refusals_as_serialize_errors() -> None:
+    with pytest.raises(pyrs_yaml.YamlSerializeError) as caught:
+        pyrs_yaml.to_xml("- 1\n- 2\n")
+    assert "E-XML-015" in str(caught.value), str(caught.value)
+    with pytest.raises(pyrs_yaml.YamlSerializeError):
+        pyrs_yaml.to_xml("root: [a, b]\n")
     assert hasattr(pyrs_yaml, "from_xml")
     assert hasattr(pyrs_yaml, "load_xml")

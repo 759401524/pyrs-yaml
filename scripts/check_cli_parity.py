@@ -89,6 +89,7 @@ RUST_ONLY = frozenset(
         "diff",
         "merge",
         "to-csv",
+        "to-xml",
         "from-csv",
         "from-ini",
         "from-xml",

@@ -44,6 +44,7 @@ const NATIVE_COMMANDS: &[&str] = &[
     "to-json",
     "to-toml",
     "to-csv",
+    "to-xml",
     "from-json",
     "from-toml",
     "from-ini",
@@ -1067,12 +1068,12 @@ mod tests {
     }
 
     #[test]
-    fn to_xml_is_refused_without_a_hint() {
-        // `to-xml` is two edits from `to-toml`, yet deliberately absent while
-        // XML is read-only here. A hint would overturn the documented refusal.
-        let why = refused(&["pyq", "to-xml"]);
-        assert!(why.contains("does not implement"), "{why}");
-        assert!(!why.contains("did you mean"), "{why}");
+    fn to_xml_is_a_native_command() {
+        // XML is bidirectional: `to-xml` is a native verb, so the
+        // compatibility shell passes it straight through without translating
+        // it into a jq/yq expression.
+        assert_eq!(translated(&["pyq", "to-xml", "-"]), ["pyq", "to-xml", "-"]);
+        assert_eq!(translated(&["yq", "to-xml", "-"]), ["yq", "to-xml", "-"]);
     }
 
     #[test]
