@@ -1,14 +1,15 @@
-//! The XML engine's read refusals: fourteen stable codes, each with a position.
+//! The XML engine's refusals: fourteen stable read codes and four write codes.
 //!
-//! Every variant that comes from input names a line and column (or an option
-//! field) rather than only a shape, because XML is edited by hand: the
-//! engine's job is to say *where*. The codes are stable strings because the
-//! Python layer maps them onto the localized `xml-parse-error` catalog key,
-//! and a script matching on a code must not have to parse a message that is
-//! translated four ways.
+//! Read variants name a line and column (or an option field) rather than only
+//! a shape, because XML is edited by hand: the engine's job is to say *where*.
+//! Write variants name the AST path instead: there are no source coordinates
+//! for a shape the writer cannot spell.
 //!
-//! There is no write-side refusal: this crate has no writer, so every variant
-//! is a parse error (`is_parse_error()` is always `true`).
+//! The codes are stable strings because the Python layer maps them onto the
+//! localized `xml-parse-error` / `xml-serialize-error` catalog keys, and a
+//! script matching on a code must not have to parse a message that is
+//! translated four ways. `E-XML-001` through `E-XML-014` are parse refusals;
+//! `E-XML-015` through `E-XML-018` are write refusals.
 
 use alloc::string::String;
 use core::fmt;
@@ -124,6 +125,35 @@ pub enum XmlError {
         /// Why the value is invalid.
         detail: String,
     },
+    /// The document root is not a single scalar-keyed element mapping, or an
+    /// element value is a sequence/alias where XML has no spelling (`E-XML-015`).
+    UnsupportedRoot {
+        /// What the root (or element) shape was, and what XML requires.
+        detail: String,
+    },
+    /// A reserved key or content shape has no XML spelling (`E-XML-016`).
+    UnsupportedShape {
+        /// Where the offending node sits (`$.root.a`, ...).
+        path: String,
+        /// What cannot be spelled.
+        detail: String,
+    },
+    /// An element/attribute name is not an XML `Name`, or its prefix is
+    /// unbound (`E-XML-017`).
+    InvalidName {
+        /// The offending QName.
+        name: String,
+        /// Why it cannot be written.
+        detail: String,
+    },
+    /// A value cannot be written without producing XML the reader refuses,
+    /// or an output cap was exceeded (`E-XML-018`).
+    UnspellableValue {
+        /// Where the offending node sits (`$.root.a`, ...).
+        path: String,
+        /// What cannot be spelled.
+        detail: String,
+    },
 }
 
 impl XmlError {
@@ -144,13 +174,34 @@ impl XmlError {
             Self::NodeLimitExceeded { .. } => "E-XML-012",
             Self::UndeclaredPrefix { .. } => "E-XML-013",
             Self::InvalidOptions { .. } => "E-XML-014",
+            Self::UnsupportedRoot { .. } => "E-XML-015",
+            Self::UnsupportedShape { .. } => "E-XML-016",
+            Self::InvalidName { .. } => "E-XML-017",
+            Self::UnspellableValue { .. } => "E-XML-018",
         }
     }
 
-    /// This crate is read-only: every refusal is a parse refusal, so the
-    /// question the Python layer asks to pick its catalog key is always true.
+    /// Whether the refusal came from the reader (`xml-parse-error`) or from
+    /// the writer (`xml-serialize-error`). The Python binding uses this to
+    /// choose the catalog key, so the classification belongs here.
     pub fn is_parse_error(&self) -> bool {
-        true
+        matches!(
+            self,
+            Self::DtdDeclared { .. }
+                | Self::EntityDeclaration { .. }
+                | Self::UndeclaredEntity { .. }
+                | Self::MalformedMarkup { .. }
+                | Self::MismatchedEndTag { .. }
+                | Self::MultipleRoots { .. }
+                | Self::UnsupportedDocumentNode { .. }
+                | Self::UnsupportedDeclaration { .. }
+                | Self::DuplicateAttribute { .. }
+                | Self::InvalidCharacterReference { .. }
+                | Self::DepthLimitExceeded { .. }
+                | Self::NodeLimitExceeded { .. }
+                | Self::UndeclaredPrefix { .. }
+                | Self::InvalidOptions { .. }
+        )
     }
 }
 
@@ -224,6 +275,18 @@ impl fmt::Display for XmlError {
             Self::InvalidOptions { field, detail } => {
                 write!(f, "invalid XML option {field}: {detail}")
             }
+            Self::UnsupportedRoot { detail } => {
+                write!(f, "unsupported XML document root: {detail}")
+            }
+            Self::UnsupportedShape { path, detail } => {
+                write!(f, "unsupported XML shape at {path}: {detail}")
+            }
+            Self::InvalidName { name, detail } => {
+                write!(f, "invalid XML name {name:?}: {detail}")
+            }
+            Self::UnspellableValue { path, detail } => {
+                write!(f, "unspellable XML value at {path}: {detail}")
+            }
         }
     }
 }
@@ -237,7 +300,7 @@ mod tests {
 
     #[test]
     fn every_refusal_carries_its_own_code() {
-        let cases: [(XmlError, &str); 14] = [
+        let cases: [(XmlError, &str); 18] = [
             (XmlError::DtdDeclared { line: 1, column: 1 }, "E-XML-001"),
             (
                 XmlError::EntityDeclaration { line: 1, column: 1 },
@@ -316,6 +379,33 @@ mod tests {
                 },
                 "E-XML-014",
             ),
+            (
+                XmlError::UnsupportedRoot {
+                    detail: "x".to_string(),
+                },
+                "E-XML-015",
+            ),
+            (
+                XmlError::UnsupportedShape {
+                    path: "$.r".to_string(),
+                    detail: "x".to_string(),
+                },
+                "E-XML-016",
+            ),
+            (
+                XmlError::InvalidName {
+                    name: "1x".to_string(),
+                    detail: "x".to_string(),
+                },
+                "E-XML-017",
+            ),
+            (
+                XmlError::UnspellableValue {
+                    path: "$.r".to_string(),
+                    detail: "x".to_string(),
+                },
+                "E-XML-018",
+            ),
         ];
         for (error, code) in cases {
             assert_eq!(error.code(), code);
@@ -323,9 +413,80 @@ mod tests {
     }
 
     #[test]
-    fn a_read_only_engine_has_only_parse_refusals() {
-        assert!(XmlError::DepthLimitExceeded { limit: 1 }.is_parse_error());
-        assert!(XmlError::DtdDeclared { line: 1, column: 1 }.is_parse_error());
+    fn read_refusals_are_parse_errors_and_write_refusals_are_not() {
+        let read: [XmlError; 14] = [
+            XmlError::DtdDeclared { line: 1, column: 1 },
+            XmlError::EntityDeclaration { line: 1, column: 1 },
+            XmlError::UndeclaredEntity {
+                name: "x".to_string(),
+                line: 1,
+                column: 1,
+            },
+            XmlError::MalformedMarkup {
+                line: 1,
+                column: 1,
+                detail: "x".to_string(),
+            },
+            XmlError::MismatchedEndTag {
+                expected: "a".to_string(),
+                found: "b".to_string(),
+                line: 1,
+                column: 1,
+            },
+            XmlError::MultipleRoots { line: 1, column: 1 },
+            XmlError::UnsupportedDocumentNode {
+                kind: "comment".to_string(),
+                line: 1,
+                column: 1,
+            },
+            XmlError::UnsupportedDeclaration {
+                detail: "x".to_string(),
+            },
+            XmlError::DuplicateAttribute {
+                name: "x".to_string(),
+                line: 1,
+                column: 1,
+            },
+            XmlError::InvalidCharacterReference {
+                text: "&#0;".to_string(),
+                line: 1,
+                column: 1,
+            },
+            XmlError::DepthLimitExceeded { limit: 1 },
+            XmlError::NodeLimitExceeded { limit: 1 },
+            XmlError::UndeclaredPrefix {
+                prefix: "p".to_string(),
+                line: 1,
+                column: 1,
+            },
+            XmlError::InvalidOptions {
+                field: "max_depth",
+                detail: "x".to_string(),
+            },
+        ];
+        for error in read {
+            assert!(error.is_parse_error(), "{error}");
+        }
+        let write: [XmlError; 4] = [
+            XmlError::UnsupportedRoot {
+                detail: "x".to_string(),
+            },
+            XmlError::UnsupportedShape {
+                path: "$.r".to_string(),
+                detail: "x".to_string(),
+            },
+            XmlError::InvalidName {
+                name: "x".to_string(),
+                detail: "x".to_string(),
+            },
+            XmlError::UnspellableValue {
+                path: "$.r".to_string(),
+                detail: "x".to_string(),
+            },
+        ];
+        for error in write {
+            assert!(!error.is_parse_error(), "{error}");
+        }
     }
 
     #[test]

@@ -1,14 +1,29 @@
-//! Read-only XML -> YAML engine — the hub's XML spoke.
+//! Bidirectional XML <-> YAML engine — the hub's XML spoke.
 //!
-//! One direction only: XML text in, shared [`pyrs_ast::ast::CustomNode`] out.
-//! There is no writer, no `to_xml` symbol, and no edit substrate — YAML stays
-//! the only editable representation. YAML -> XML is a later slice.
+//! XML text goes in through [`from_xml`] and comes back out through
+//! [`to_xml`], with the shared [`pyrs_ast::ast::CustomNode`] as the hub's
+//! editable representation. There is no editing substrate in this crate:
+//! edit the YAML hub, then write it back.
 //!
 //! ```
-//! use pyrs_xml::from_xml;
+//! use pyrs_xml::{from_xml, to_xml};
 //! let node = from_xml("<root id=\"7\"><name>Ada</name></root>").unwrap();
 //! assert!(matches!(node, pyrs_ast::ast::CustomNode::Mapping { .. }));
+//! assert_eq!(to_xml(&node).unwrap(), "<root id=\"7\"><name>Ada</name></root>");
 //! ```
+//!
+//! # Round-trip contract (layered)
+//!
+//! - **C0**: byte-exact `W(R(x)) == x` is explicitly *not* promised — see the
+//!   seven lexical normalisations below.
+//! - **C1**: for every tree the writer accepts, `R(W(t)) == C(t)`, where `C`
+//!   is the closed eight-rule normalisation (N1–N8).
+//! - **C2**: for every input the reader accepts, `W(R(W(R(x)))) == W(R(x))`
+//!   and the writer's output is always accepted by the reader.
+//!
+//! The contract holds for the default options. `to_xml_with_options` with
+//! comments/PIs disabled has a narrower contract: its output is accepted by a
+//! reader with the same options and is idempotent under that pair.
 //!
 //! # The key convention
 //!
@@ -53,8 +68,11 @@ pub mod error;
 pub mod mapping;
 pub mod model;
 pub mod scanner;
+pub mod writer;
 
 pub use error::XmlError;
 pub use mapping::{XmlOptions, from_xml, from_xml_with_options};
-// No `writer` module. No `to_xml` symbol. No `pub fn to_*` at all — this keeps
-// SERIALIZER_RE (quality_matrix.py) silent for this crate.
+pub use writer::{to_xml, to_xml_with_options};
+// `to_xml` is a real serializer symbol: SERIALIZER_RE (quality_matrix.py)
+// intentionally detects it so the XML round-trip row moves from `n/a` to
+// `yes`. Do not hide the export to keep that probe silent.
