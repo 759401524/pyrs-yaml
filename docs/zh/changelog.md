@@ -20,6 +20,17 @@ status: new
 
 #### 新增
 
+- **XML 写回开放：`to_xml` 与 `pyq to-xml`** —— XML 辐条现在是双向的。
+  `pyrs-xml` 新增 `no_std` 写入器，把枢纽里单根的 `+` 前缀映射渲染为确定的单行 XML：
+  属性按插入序、一律双引号、空元素统一 `<e/>`。往返是分层契约而非逐字节承诺：
+  C0 明确放弃读取器规范化掉的七项字面拼写，C1 保证封闭 N1–N8 规则下的
+  `R(W(t)) == C(t)`，C2 保证 `W(R(W(R(x)))) == W(R(x))` 且写入器输出必被自身读取器接受。
+  无法写回的枢纽形状以 `E-XML-015`..`E-XML-018` 拒绝；`is_parse_error()` 现在区分
+  十四个未改号的读取码与四个写入码，Python 绑定通过四语新增的 `xml-serialize-error`
+  路由后者。新增 `xml_roundtrip` fuzz target、N1–N8 property tier、选项矩阵、
+  ElementTree 对照、spec 表写入义务与 fixture 三元组。质量矩阵现把 XML 的
+  `fuzz round trip` 记为 `yes`；本次不升版本。
+
 - **XML 补上 parse-only fuzz target** —— `fuzz/fuzz_targets/parse_xml.rs` 对每段 UTF-8 字节流提出
   两个问题：默认上限（深度 256 / 节点一百万）下的 `from_xml`，以及紧上限（深度 1 / 节点 3）下的
   `from_xml_with_options` —— 后者让 E-XML-011 与 E-XML-012 分支几字节即可到达。两路结果都放在

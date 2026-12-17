@@ -55,7 +55,7 @@ graph TB
 | `pyrs-json` | L2 | JSON、JSONC、JSON5。ツリー不要のイベント生産者を備える |
 | `pyrs-toml` | L2 | TOML。ツリー不要のイベント生産者を備える |
 | `pyrs-csv` | L2 | ネイティブな CSV と TSV |
-| `pyrs-xml` | L2 | 読み取り専用の XML |
+| `pyrs-xml` | L2 | 双方向の XML |
 | `pyrs-yaml` | L3 | PyO3 バインディング。`cdylib` と `lib` の両方をビルドする |
 | `pyrs-yaml-cli` | L3 | `pyq` コマンド。エンジンへ直接リンクする |
 
@@ -85,7 +85,7 @@ AST は `pyrs-ast` で定義され、それ以外の場所にはありません�
 | JSON | `pyrs-json` | JSON、JSONC、JSON5 | ツリー不要のイベント生産者を備えた交換スポーク |
 | TOML | `pyrs-toml` | TOML | ツリー不要のイベント生産者を備えた交換スポーク |
 | CSV | `pyrs-csv` | CSV、TSV | ネイティブな交換スポーク |
-| XML | `pyrs-xml` | XML | 読み取り専用の交換スポーク |
+| XML | `pyrs-xml` | XML | 双方向の交換スポーク |
 
 ハブはパーサー、往復シリアライザー、注釈を保持する編集プリミティブ、そしてスプライスによる
 テキスト組立を所有します。メモリマップ読み取り経路はオプションの機能であり、既定では
@@ -98,7 +98,7 @@ graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML ハブ"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
-    XML["pyrs-xml<br/>XML、読み取り専用"] --> HUB
+    XML["pyrs-xml<br/>XML、双方向"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]
 ```

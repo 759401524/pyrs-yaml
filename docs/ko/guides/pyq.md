@@ -1,7 +1,7 @@
 ---
 title: pyq - Rust 네이티브 CLI
 lang: ko-KR
-description: pyrs-yaml-core 기반의 jq/yq 스타일 Rust CLI. 런타임 Python 없이 YAML·JSON·TOML·INI·CSV/TSV·읽기 전용 XML을 처리합니다.
+description: pyrs-yaml-core 기반의 jq/yq 스타일 Rust CLI. 런타임 Python 없이 YAML·JSON·TOML·INI·CSV/TSV·양방향 XML을 처리합니다.
 tags:
   - docs
 status: new
@@ -108,7 +108,8 @@ pyq from-ini settings.ini        # INI -> YAML (값은 모두 문자열)
 pyq from-csv table.csv           # CSV -> YAML (헤더 행이 각 행의 키가 됨)
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: 같은 엔진, 탭 구분
-pyq from-xml document.xml       # XML -> YAML (읽기 전용; to-xml 없음)
+pyq from-xml document.xml       # XML -> YAML
+pyq to-xml document.yaml        # YAML 허브 -> XML (정규화된 한 줄 표기)
 pyq validate k8s.yaml            # 파싱 검사: 성공 시 `ok` 출력, 파싱 오류면 종료 코드 1
 pyq frontmatter README.md --body-out body.md # Markdown 프런트매터 분리
 ```
@@ -226,7 +227,7 @@ pyq completion powershell > pyq.ps1                 # PowerShell
 | 다중 문서 조회 (`-A`: get/fmt/to-json) | ✅ | ✅ |
 | rename / move / frontmatter / `validate` (파싱 검사) | ✅ | ✅ |
 | 다중 문서 편집 (`-A` 모든 편집 명령, `to-json -A`) | ✅ | ✅ |
-| append / insert / diff / merge / to-csv / from-csv / from-ini / from-xml / completion | ✅ | — |
+| append / insert / diff / merge / to-csv / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
 | JSON Schema 검증 (`validate --schema`), to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 양쪽 모두 동일한 코어 plan/splice 엔진으로 레이아웃 고정 편집을 합니다.

@@ -18,6 +18,19 @@ status: new
 
 #### 追加
 
+- **XML の書き戻しを開放: `to_xml` と `pyq to-xml`** — XML スポークは双方向になりました。
+  `pyrs-xml` に `no_std` ライターを追加し、ハブの単一ルート `+` 接頭辞マッピングを
+  決定的な単行 XML として描画します。属性は挿入順、常に二重引用符、空要素は `<e/>` です。
+  往復はバイト単位ではなく階層型の契約です: C0 は読み手が正規化する七つの字面を明示的に
+  放棄し、C1 は閉じた N1–N8 規則で `R(W(t)) == C(t)` を、C2 は
+  `W(R(W(R(x)))) == W(R(x))` と書き出しが常に読み手に受け入れられることを保証します。
+  書けない形状は `E-XML-015`..`E-XML-018` で拒否され、`is_parse_error()` は十四の
+  読み取りコードと四つの書き込みコードを区別します。Python バインディングは四言語の
+  新しい `xml-serialize-error` で後者を報告します。新しい `xml_roundtrip` fuzz、
+  N1–N8 property、オプション行列、ElementTree 比較、spec 表と fixture 三組が
+  この約束を守ります。品質マトリクスの XML `fuzz round trip` は `yes` です。
+  今回の変更ではバージョンは上げません。
+
 - **XML に parse-only の fuzz target を追加** — `fuzz/fuzz_targets/parse_xml.rs` は UTF-8
   のバイト列すべてに二つの問いを投げます。既定上限（深さ 256 / ノード 100 万）の
   `from_xml` と、厳しい上限（深さ 1 / ノード 3）の `from_xml_with_options` です。

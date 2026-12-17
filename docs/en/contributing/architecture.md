@@ -53,7 +53,7 @@ The eleven members declared by the root `Cargo.toml`, grouped by layer:
 | `pyrs-json` | L2 | JSON, JSONC and JSON5, with tree-free event producers |
 | `pyrs-toml` | L2 | TOML, with a tree-free event producer |
 | `pyrs-csv` | L2 | native CSV and TSV |
-| `pyrs-xml` | L2 | read-only XML |
+| `pyrs-xml` | L2 | bidirectional XML |
 | `pyrs-yaml` | L3 | PyO3 binding, built as both `cdylib` and `lib` |
 | `pyrs-yaml-cli` | L3 | the `pyq` command, linked against the engines |
 
@@ -81,7 +81,7 @@ and `Tag`, which is what lets an event producer and a node builder agree on what
 | JSON | `pyrs-json` | JSON, JSONC, JSON5 | exchange spoke with tree-free event producers |
 | TOML | `pyrs-toml` | TOML | exchange spoke with a tree-free event producer |
 | CSV | `pyrs-csv` | CSV, TSV | native exchange spoke |
-| XML | `pyrs-xml` | XML | read-only exchange spoke |
+| XML | `pyrs-xml` | XML | bidirectional exchange spoke |
 
 The hub owns the parser, a round-trip serializer, comment-preserving editing primitives and
 splice-based text assembly. A memory-mapped read path is available as an opt-in feature, not a
@@ -94,7 +94,7 @@ graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML hub"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
-    XML["pyrs-xml<br/>XML, read only"] --> HUB
+    XML["pyrs-xml<br/>XML, bidirectional"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]
 ```

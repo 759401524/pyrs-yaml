@@ -747,6 +747,7 @@ Rendered by `mkdocstrings` from the library's own docstrings and generated type 
         - load_ini
         - to_toml
         - to_csv
+        - to_xml
         - read_markdown
         - read_markdown_str
         - register_tag

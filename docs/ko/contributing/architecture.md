@@ -54,7 +54,7 @@ graph TB
 | `pyrs-json` | L2 | JSON, JSONC, JSON5. 트리 없는 이벤트 생산자 포함 |
 | `pyrs-toml` | L2 | TOML. 트리 없는 이벤트 생산자 포함 |
 | `pyrs-csv` | L2 | 네이티브 CSV와 TSV |
-| `pyrs-xml` | L2 | 읽기 전용 XML |
+| `pyrs-xml` | L2 | 양방향 XML |
 | `pyrs-yaml` | L3 | PyO3 바인딩. `cdylib`와 `lib` 둘 다로 빌드 |
 | `pyrs-yaml-cli` | L3 | `pyq` 명령. 엔진에 직접 연결 |
 
@@ -82,7 +82,7 @@ AST는 `pyrs-ast`에 정의되어 있고 다른 곳에는 없습니다. `CustomN
 | JSON | `pyrs-json` | JSON, JSONC, JSON5 | 트리 없는 이벤트 생산자를 갖는 교환 스포크 |
 | TOML | `pyrs-toml` | TOML | 트리 없는 이벤트 생산자를 갖는 교환 스포크 |
 | CSV | `pyrs-csv` | CSV, TSV | 네이티브 교환 스포크 |
-| XML | `pyrs-xml` | XML | 읽기 전용 교환 스포크 |
+| XML | `pyrs-xml` | XML | 양방향 교환 스포크 |
 
 허브는 파서, 왕복 직렬화기, 주석 보존 편집 프리미티브, 스플라이스 기반 텍스트 조립을
 소유합니다. 메모리 매핑 읽기 경로는 기본값이 아닌 선택적 기능입니다. 국제화 메시지와
@@ -95,7 +95,7 @@ graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML 허브"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
-    XML["pyrs-xml<br/>XML, 읽기 전용"] --> HUB
+    XML["pyrs-xml<br/>XML, 양방향"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]
 ```

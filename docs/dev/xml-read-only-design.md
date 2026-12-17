@@ -1,5 +1,10 @@
 # XML slice 2 — read-only XML → YAML engine design
 
+> Historical slice-2 record. The write-back (slice 3) specification is
+> `docs/dev/xml-writer-design.md` (the slice-3 specification in this delivery); only the
+> "six" → "seven" spelling fix
+> below has been backported so this page cannot contradict the engine's seven normalisations.
+
 **Assumption (locked by team lead as `[假设]`, not by the maintainer): the key convention is the
 `+`-prefixed family — `+@attr`, `+content`, `+c_<n>`, `+p_<n>`.** `+` is outside the XML
 `NameStartChar` / `NameChar` productions, so no real XML name can collide with a reserved key.
@@ -28,8 +33,8 @@ contract for slice 2. Language: English, following `docs/dev/csv-tsv-support-des
 4. **Reader-only fidelity claim.** The mapping is **infoset-preserving, not lexically lossless**. It
    preserves element/attribute/comment/PI structure and character data; it does not preserve the XML
    declaration, BOM, CDATA delimiters, entity spelling, self-closing vs explicit end tags, attribute
-   quote style, or inter-attribute whitespace. These six normalisations are part of the contract and
-   must appear in the docs.
+   quote style, or inter-attribute whitespace. These seven normalisations are part of the contract
+   and must appear in the docs.
 5. **DTD is refused structurally.** No DTD parsing, no entity table, no external fetch. See §5.
 6. **No third-party XML crate.** Self-written restricted byte scanner (§2). This keeps `pyrs-xml`
    inside the no_std foundation.

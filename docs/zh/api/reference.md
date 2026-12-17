@@ -740,6 +740,7 @@ __version__ = "0.20.2"
         - load_ini
         - to_toml
         - to_csv
+        - to_xml
         - read_markdown
         - read_markdown_str
         - register_tag

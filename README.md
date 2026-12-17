@@ -11,7 +11,7 @@
 
 [![GitHub forks](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub watchers](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub issues](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
 
-A high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and read-only XML with perfect round-trip support, built with Rust and PyO3.
+A high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and bidirectional XML with perfect round-trip support, built with Rust and PyO3.
 <!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
 
 ## Features
@@ -305,7 +305,7 @@ cfg.name  # "Alice"
 | Merge keys (`<<: *alias`) | Resolved (opt-out via `resolve_merges=False`) |
 | **TOML / JSON / JSONC / JSON5** | **Full (load, write, round-trip; comments kept wherever the dialect carries them)** |
 | **CSV / TSV** | **Read and write via the same AST (`from_csv` / `to_csv` / `load_csv`); source spellings travel, so a cycle reproduces the bytes; ragged rows and duplicate columns are refused** |
-| **XML** | **Read-only (`from_xml` / `load_xml`); DTD and entity declarations refused; no `to_xml` in this slice** |
+| **XML** | **Bidirectional (`from_xml` / `load_xml` / `to_xml`, `pyq from-xml` / `to-xml`); DTD and entity declarations refused; tree-level round trip, not byte-exact** |
 | **Event streams** | **All five formats (YAML / TOML / JSON / JSONC / JSON5) via `parse_stream(format=...)`** |
 | **NumPy ndarray** | **Full (0-D through N-D)** |
 | **JSON Schema validation** | **Full** |

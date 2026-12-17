@@ -130,6 +130,7 @@
     "from_toml_long_strings": 108202824,
     "from_toml_medium": 121011155,
     "from_toml_notes": 149190564,
+    "from_xml_medium": 57441281,
     "load_json5_medium": 63873270,
     "load_json_long_strings": 94948740,
     "load_json_medium": 57281162,
@@ -168,7 +169,8 @@
     "to_python_small": 56883729,
     "to_toml_long_strings": 28748853,
     "to_toml_medium": 23507894,
-    "to_toml_notes": 11929759
+    "to_toml_notes": 11929759,
+    "to_xml_medium": 23451741
   },
   "tolerance_hint": 0.005,
   "toolchain": "rustc 1.97.1 (8bab26f4f 2026-07-14)"

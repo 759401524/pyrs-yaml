@@ -9,6 +9,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **XML write-back is open: `to_xml` and `pyq to-xml`** — the XML spoke is now
+  bidirectional. `pyrs-xml` gains a `no_std` writer that renders the hub's
+  single-root `+`-convention mapping as deterministic, single-line XML:
+  attributes in insertion order, always double-quoted, empty elements `<e/>`.
+  The round trip is layered rather than byte-exact: C0 explicitly declines the
+  seven lexical spellings the reader normalises away, C1 guarantees
+  `R(W(t)) == C(t)` over the closed N1–N8 rules, and C2 guarantees
+  `W(R(W(R(x)))) == W(R(x))` with every writer output re-accepted by the
+  reader. Unspellable hub shapes are refused with `E-XML-015`..`E-XML-018`;
+  `is_parse_error()` now classifies the fourteen unchanged read codes from the
+  four write codes, and the Python binding routes the latter through the new
+  `xml-serialize-error` key in all four locales. A new `xml_roundtrip` fuzz
+  target, N1–N8 property tier, options matrix, ElementTree oracle, spec-table
+  writer rows and fixture triples defend the promise. The quality matrix now
+  reads XML `fuzz round trip=yes`; no version bump in this change.
+
 - **XML now has a parse-only fuzz target** — `fuzz/fuzz_targets/parse_xml.rs` asks two questions of
   every UTF-8 byte stream: `from_xml` under the default caps (depth 256 / one million nodes), and
   `from_xml_with_options` under a tight cap (depth 1 / three nodes) where the E-XML-011 and

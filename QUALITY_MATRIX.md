@@ -22,9 +22,9 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,184 Rust `#[test]`, 2,445 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| unit / integration | 1,205 Rust `#[test]`, 2,455 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
-| fuzz | 12 targets, 380 seeds of which 237 are `former-crash-*`, thinnest 3 (`parse_xml`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
+| fuzz | 13 targets, 384 seeds of which 237 are `former-crash-*`, thinnest 3 (`parse_xml`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
 **The ninth target drives a *change*, not a document.** The eight before it hand the engine text to
 parse or a tree to write; the layer that rewrites one region of a document - `doc.set()`, the `pyq`
@@ -103,7 +103,7 @@ Per-format matrix, derived by `format_matrix()` and asserted cell-by-cell agains
 | TOML | yes | yes | yes | yes | yes | yes |
 | CSV | yes | yes | yes | yes | yes | yes |
 | INI | yes | yes | no | n/a | n/a | yes |
-| XML | yes | yes | yes | n/a | yes | yes |
+| XML | yes | yes | yes | yes | yes | yes |
 | JSON Schema validation | no | yes | no | n/a | n/a | yes |
 | Schema rule language | yes | yes | yes | n/a | n/a | yes |
 
@@ -133,10 +133,13 @@ owns the grammar. The fuzz pair uses the default API only; delimiter, header and
 stay with the property and spec-table tiers. None of that is a claim that CSV is defended exactly
 as TOML is.
 
-**XML's property cell measures what a reader-only engine can promise.** There is no `to_xml` and no
-byte round trip, so that cell stays `n/a`; `tests/test_property_xml.py` instead asks an arbitrary
-well-formed document to give `from_xml` and `load_xml` the same value graph, and a malformed one to
-be refused by both. This closes the asymmetry with CSV without inventing a writer.
+**XML's round-trip cell is layered, not byte-exact.** `to_xml` exists, so
+`fuzz/fuzz_targets/xml_roundtrip.rs` asks the measurable promise: a writer output is re-accepted by
+the reader and `W(R(W(R(x)))) == W(R(x))`. Byte-level `W(R(x)) == x` is explicitly not promised —
+the declaration, BOM, CDATA delimiters, entity spelling, self-closing form, quote style and
+inter-attribute whitespace are all normalised away. `tests/test_property_xml.py` adds the tree-level
+C1 assertion `R(W(t)) == C(t)` over the closed N1–N8 rules, with every sample asserted rather than
+guarded, and covers the default/comments-off/PI-off option matrix under its narrowed contract.
 
 **There are two schema surfaces, and both are now judged from outside.** `Document.validate()`
 accepts JSON Schema and delegates evaluation to Python's `jsonschema`, keeping the AST-to-instance conversion, schema

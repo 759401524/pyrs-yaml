@@ -1,7 +1,7 @@
 ---
 title: pyq - Rust 原生 CLI
 lang: zh-CN
-description: 基于 pyrs-yaml-core 的 jq/yq 风格 Rust 命令行工具，支持 YAML、JSON、TOML、INI、CSV/TSV 与只读 XML，运行时无需 Python。
+description: 基于 pyrs-yaml-core 的 jq/yq 风格 Rust 命令行工具，支持 YAML、JSON、TOML、INI、CSV/TSV 与双向 XML，运行时无需 Python。
 tags:
   - docs
 status: new
@@ -107,7 +107,8 @@ pyq from-ini settings.ini        # INI -> YAML（值均为字符串）
 pyq from-csv table.csv           # CSV -> YAML（表头行成为各行的键）
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV：同一引擎，改用制表符
-pyq from-xml document.xml       # XML -> YAML（只读；没有 to-xml）
+pyq from-xml document.xml       # XML -> YAML
+pyq to-xml document.yaml        # YAML 枢纽 -> XML（规范的单行拼写）
 pyq validate k8s.yaml            # 解析检查：成功打印 `ok`，解析错误则退出码 1
 pyq frontmatter README.md --body-out body.md # 分离 Markdown front matter
 ```
@@ -212,7 +213,7 @@ jq 写 JSON）；yq 的 `-n`、`-e`、`-P`、`--expression`、`--split-exp`、`-
 | 多文档查询流（`-A`：get/fmt/to-json） | ✅ | ✅ |
 | rename / move / frontmatter / `validate`（解析检查） | ✅ | ✅ |
 | 多文档编辑（`-A` 覆盖全部编辑命令，`to-json -A`） | ✅ | ✅ |
-| append / insert / diff / merge / to-csv / from-csv / from-ini / from-xml / completion | ✅ | — |
+| append / insert / diff / merge / to-csv / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
 | JSON Schema 校验（`validate --schema`）、to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 两者均经由同一核心 plan/splice 引擎做版式钉死的编辑。对多文档流，`pyq -A` 更进一步：每个文档独立 splice 状态，未触碰的文档和所有 `---` 分隔行逐字节保持原样，布局异常的文档单独回退（`to-json -A` 输出 JSON 数组）。Python CLI 仅存的差异是按注册的 CustomType 校验——那是 Python 层的概念。

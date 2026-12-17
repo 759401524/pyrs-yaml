@@ -164,9 +164,10 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 
 ## XML
 
-읽기 전용입니다. 이 슬라이스에서는 XML을 YAML로만 변환하고 반대 방향은 없습니다.
+양방향입니다. XML을 YAML로 변환하고 `to_xml`로 편집된 허브를 다시 쓸 수 있습니다.
 요소, 속성, 주석, 처리 명령, 문자 데이터는 유지되고 XML 선언, BOM, CDATA 구분자,
 엔티티 표기, 자기 닫힘 형식, 속성 인용 부호 스타일, 속성 간 공백은 정규화됩니다.
+따라서 약속은 트리 수준의 고정점이며 바이트 단위 일치가 아닙니다.
 
 ```python title="XML 입력"
 import pyrs_yaml
@@ -176,6 +177,9 @@ values = pyrs_yaml.load_xml('<root id="7"><name>Ada</name></root>')
 
 yaml_text = pyrs_yaml.from_xml("<root><item>a</item><item>b</item></root>")
 # root:\n  item:\n    - a\n    - b\n
+
+xml_text = pyrs_yaml.to_xml(yaml_text)
+# <root><item>a</item><item>b</item></root>
 ```
 
 동작 메모:
@@ -188,7 +192,11 @@ yaml_text = pyrs_yaml.from_xml("<root><item>a</item><item>b</item></root>")
   엔티티 확장도 외부 참조도 없습니다.
 - `comments=False` / `pi=False` (CLI에서는 `--no-comments` / `--no-pi`)로 해당 부분을
   버릴 수 있습니다.
-- CLI 동사는 `pyq from-xml` 뿐입니다. `to-xml` 과 `to_xml` 은 없습니다.
+- CLI는 `pyq from-xml`로 읽고 `pyq to-xml`로 허브를 다시 씁니다.
+- 쓸 수 없는 형태는 `xml-serialize-error`의 `E-XML-015`..`E-XML-018`로 거부되고,
+  읽기 거부는 그대로 `xml-parse-error`를 씁니다.
+- 왕복은 트리 수준(`R(W(t)) == C(t)`, N1–N8)과 텍스트 수준 고정점
+  (`W(R(W(R(x)))) == W(R(x))`)이며 바이트 단위가 아닙니다.
 
 ## INI
 

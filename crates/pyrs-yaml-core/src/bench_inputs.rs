@@ -324,6 +324,16 @@ pub const MEDIUM_TABLE_YAML: &str = r#"- id: r1
 /// requires these bytes to equal what `to_csv_text` emits today.
 pub const MEDIUM_CSV: &str = "id,host,port,active\nr1,web-01,8080,true\nr2,web-02,8081,false\nr3,db-01,5432,true\nr4,cache-01,6379,false\n";
 
+/// A hub document the XML writer accepts: one scalar-rooted mapping, one attribute,
+/// one short-circuited text element and one repeated sibling key. `to_xml_medium`
+/// prices the outbound XML bridge from these bytes.
+pub const MEDIUM_XML_HUB: &str = "root:\n  +@id: \"7\"\n  name: Ada\n  item:\n    - a\n    - b\n";
+
+/// [`MEDIUM_XML_HUB`] written by `pyrs_xml::to_xml`, committed rather than rendered in
+/// setup so a spelling change has to pass through `tests/ir_fixtures.rs` first.
+/// `from_xml_medium` prices the inbound bridge over exactly these bytes.
+pub const MEDIUM_XML: &str = "<root id=\"7\"><name>Ada</name><item>a</item><item>b</item></root>";
+
 /// [`MEDIUM_TOML`] with seven comments, in the positions the TOML reader's note stack and the TOML
 /// writer's note slots each decide separately: one above the first header (the document-leading
 /// slot), one trailing a key line, one standalone above a key inside a section, one trailing a

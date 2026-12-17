@@ -665,7 +665,7 @@ fn check_chars(value: &str, path: &str) -> Result<(), XmlError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{to_xml, to_xml_with_options};
+    use super::{is_null_like, to_xml, to_xml_with_options};
     use crate::mapping::{
         XmlOptions, from_xml, from_xml_with_options, name_key, reserved_key, xml_scalar,
     };
@@ -1339,15 +1339,13 @@ mod tests {
                         }
                         // A lone text part takes the reader's short-circuit
                         // branch (N1), not the +content-sequence branch.
-                        if parts.len() == 1 {
-                            if let CanonPart::Text(ref text) = parts[0] {
-                                if attrs.is_empty() {
-                                    return scalar(text);
-                                }
-                                let mut out = attrs;
-                                out.push((reserved_key("+content"), scalar(text)));
-                                return mapping(out);
+                        if let [CanonPart::Text(text)] = parts.as_slice() {
+                            if attrs.is_empty() {
+                                return scalar(text);
                             }
+                            let mut out = attrs;
+                            out.push((reserved_key("+content"), scalar(text)));
+                            return mapping(out);
                         }
                         // Mixed parts stay a +content sequence: element parts
                         // are single-key mappings, not top-level keys.
@@ -1412,23 +1410,20 @@ mod tests {
         };
         let mut out: NodeMap<CustomNode, CustomNode> = NodeMap::default();
         for (key, value) in pairs {
-            if let Some(CustomNode::Scalar { value: word, .. }) = match &key {
-                CustomNode::Scalar { .. } => Some(&key),
-                _ => None,
-            } {
-                if !word.as_ref().starts_with('+') {
-                    match out.get_mut(&key) {
-                        Some(CustomNode::Sequence { items, .. }) => items.push(value),
-                        Some(existing) => {
-                            let first = core::mem::replace(existing, null());
-                            *existing = seq(vec![first, value]);
-                        }
-                        None => {
-                            out.insert(key, value);
-                        }
+            if let CustomNode::Scalar { value: word, .. } = &key
+                && !word.as_ref().starts_with('+')
+            {
+                match out.get_mut(&key) {
+                    Some(CustomNode::Sequence { items, .. }) => items.push(value),
+                    Some(existing) => {
+                        let first = core::mem::replace(existing, null());
+                        *existing = seq(vec![first, value]);
                     }
-                    continue;
+                    None => {
+                        out.insert(key, value);
+                    }
                 }
+                continue;
             }
             out.insert(key, value);
         }

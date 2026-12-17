@@ -252,7 +252,7 @@ FORMAT_ROWS = (
     ),
     FormatRow("TOML", "pyrs-toml", "toml", "toml", ("toml",)),
     FormatRow("CSV", "pyrs-csv", "csv", "csv", ("csv",)),
-    FormatRow("XML", "pyrs-xml", "xml", "xml", ("xml",), writer=False),
+    FormatRow("XML", "pyrs-xml", "xml", "xml", ("xml",)),
     # INI has shipped since v0.16.0 (`load_ini`, `pyq from-ini`) but has no cross-library reader,
     # property tier, fuzz target or authority corpus. The empty cells below are measured absences,
     # not pending measurements; `outward_format` puts it in the doc gate's truth source anyway.
@@ -994,9 +994,9 @@ def ir_scenarios_in_baseline() -> list[str]:
 def _ir_bridge_dialects(row: FormatRow) -> tuple[str, ...]:
     """The text dialects a format row writes and reads back through the hub AST.
 
-    A row without a writer or a cross-library stem has no bridge to measure: the XML row is
-    reader-only (`writer=False`), and the validation and schema-rule rows own no serializer at
-    all. A row that declares its dialects names them at dialect granularity - the JSON family's
+    A row without a writer or a cross-library stem has no bridge to measure: the validation and
+    schema-rule rows own no serializer at all. XML now has a writer and is measured through its
+    `xml` bridge. A row that declares its dialects names them at dialect granularity - the JSON family's
     `json`, `jsonc` and `json5` each have their own scenario pair - otherwise the cross-library
     stem is the format's own name. `python` is deliberately absent everywhere: `to_python_*` is
     the language binding, not a text format, and has no reader twin - the conversion runs once,
