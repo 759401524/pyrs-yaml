@@ -16539,3 +16539,25 @@ drift and pre-commit all 0. Seven other format rows keep every verdict byte-unch
 counts (INI 171 → 172, YAML 574 → 575), a count of tests in that crate rather than a change to
 either format's measurement. All published changelog sections are byte-unchanged. Version choice
 stays **实现后裁决**: this branch does not bump the crate.
+
+### (of) A runner-image floor drift is re-based with the enforcing image, not argued away (2026-12-17)
+
+The XML write-back branch repeatedly reddened the IR gate on `parse_small` (+0.53% against a
+46,227,858 floor) and `to_python_anchors` (+0.42% against 323,670,289), while the branch touches
+no parse-path logic and the same-host A/B in (oe) measured +0.060% and +0.070% respectively. That
+is a runner/image offset: the committed floor was generated on an earlier image, and the gate's
+own `Ir baseline refresh` comment records a measured 1.45% cross-image gap on the most
+allocation-sensitive scenario. Re-running and three fresh attempt-1 runs did not close it, and
+`--admin` cannot bypass a required status check (a GitHub mechanism, not a permission).
+
+The user authorised a formal re-base. The official workflow was dispatched from the PR head with
+`accept_drift="parse_small to_python_anchors"` (run 50184640844) and measured on the same
+ubuntu-24.04 image the gate enforces, with the toolchain read from the baseline (rustc 1.97.1).
+Its artifact was committed as-is in commit `bd504fa6`: `parse_small` 46,227,858 → 46,471,458 and
+`to_python_anchors` 323,670,289 → 325,072,935 — both within 0.014% of the CI reading they replace,
+so the new floor tracks the runner instead of laundering a code cost. Nine other image rows,
+tolerance 0.005, the 60-scenario set and the toolchain pin are byte-unchanged; the ten moved
+readings on the current image are the workflow's own full-image measurement, each within the
+line the baseline enforces. The refresh also moved thirteen undated floor quotes in
+`QUALITY_MATRIX.md` via the checker's `--fix` route, the exact drift that checker was written to
+catch. `check_ir_floor_quotes.py` and `prek run --all-files` are 0 after the sync.
