@@ -16517,5 +16517,8 @@ passed at that point), `tests/test_xml_crosslib.py` 0 (46 passed),
 `quality_matrix.py --json` derives XML `fuzz round trip=yes` with 13 fuzz targets and 13 CI matrix
 rows, `--check-rows` 0 and `tests/test_quality_matrix.py` 69 passed; doc freshness, candidate sync,
 changelog coupling against `9318a9c51`, changelog mirrors, doc wrapping, CJK localisation, stub
-drift and pre-commit all 0. Seven other format rows and all published changelog sections are
-byte-unchanged. Version choice stays **实现后裁决**: this branch does not bump the crate.
+drift and pre-commit all 0. Seven other format rows keep every verdict byte-unchanged; the one new
+`#[test]` pinning `MEDIUM_XML` in the shared `pyrs-yaml-core` crate moves only two derived unit
+counts (INI 171 → 172, YAML 574 → 575), a count of tests in that crate rather than a change to
+either format's measurement. All published changelog sections are byte-unchanged. Version choice
+stays **实现后裁决**: this branch does not bump the crate.
