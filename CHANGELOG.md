@@ -22,6 +22,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **XML comments now count the seven normalisations they list** — two `pyrs-xml` module
+  comments said "all six" while enumerating seven forms; the count now matches the engine
+  and the four-locale format guides. Comment-only; no behaviour changed.
 - **XML documents now state the full read-only contract** — the four locale format guides
   list the seventh normalisation (inter-attribute whitespace) the engine already applies,
   the four pyq guides show `pyq from-xml` in their conversion examples, and their front
