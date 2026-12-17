@@ -22,9 +22,9 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,182 Rust `#[test]`, 2,445 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| unit / integration | 1,184 Rust `#[test]`, 2,445 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
-| fuzz | 11 targets, 373 seeds of which 237 are `former-crash-*`, thinnest 2 (`csv_roundtrip`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
+| fuzz | 11 targets, 377 seeds of which 237 are `former-crash-*`, thinnest 4 (`csv_roundtrip`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
 **The ninth target drives a *change*, not a document.** The eight before it hand the engine text to
 parse or a tree to write; the layer that rewrites one region of a document - `doc.set()`, the `pyq`
@@ -117,10 +117,10 @@ table (`tests/test_csv_spec_table.py`) — and later with a property tier
 writable by `to_csv_text` and then re-readable, while `csv_roundtrip.rs` requires the writer to
 settle, asserting both text (`S2 == S3`) and tree (`A1 == A2`) equality. The fixed point starts
 after one normalisation round, not at the input: `a\n""\n` writes as `a\n\n`, whose empty record is
-skipped on re-read, so `S1 != S2` for a valid document while `S2 == S3` still holds. Both targets
-narrow their input at the entry when it contains U+FEFF — the reader strips a document-leading BOM
-that the writer puts back, so a first-column BOM becomes a document BOM on re-read and is refused —
-which is a known separate defect and input narrowing, not a weakened assertion. The corpus is the
+skipped on re-read, so `S1 != S2` for a valid document while `S2 == S3` still holds. U+FEFF needs
+no entry narrowing: the writer quotes it as a character a plain field cannot carry, so a
+first-column BOM survives re-read and the BOM seeds reach the assertions; a genuine document BOM
+is still stripped. The corpus is the
 stronger of the two comparisons for this format: the fixtures are committed, and every run compares
 them byte for byte against a form the standard library generates, so a committed byte cannot drift
 from what an outside implementation calls canonical. The Rust side reads those same committed

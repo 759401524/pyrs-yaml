@@ -25,21 +25,21 @@
 //!    while `S2 == S3` and `A1 == A2` hold. Quoting, CRLF and edge whitespace are normalised
 //!    on the same first round (`a,b\r\n1,2\r\n` becomes LF), so only the settled rounds are
 //!    asked to agree.
-//! 2. U+FEFF has two identities. The reader strips a document-leading BOM while the writer
-//!    emits a first-column BOM verbatim, and a chain of BOMs loses one per round. An
-//!    `S1 == S2` assertion would red on that natural behaviour for several rounds in a row.
+//! 2. A document-leading U+FEFF is an encoding artifact that the reader strips and the
+//!    writer does not put back, so the text changes on the first round even for a valid
+//!    document. (A U+FEFF that is *data* is now quoted by the writer and no longer drifts.)
+//!    The fixed point is therefore measured from `A1`/`S2`, not from `A0`/`S1`.
 //!
 //! Typed `from_csv` rejections (`E-CSV-001/002/003`) pass; a documented writer rejection of a
 //! hub shape also passes, mirroring the TOML template (the current reader products never take
 //! that branch). Every *re-parse* of a writer output is a panic on failure, with `S0`/`S1`/`S2`
 //! attached so the input and the emitted text are both in the report.
 //!
-//! U+FEFF is excluded **at the entry**, after UTF-8 decoding and before the first `from_csv`.
-//! That is input narrowing, not a relaxed assertion: the BOM double identity is a known,
-//! independent defect (T2) filed for the CSV engine, and this PR does not change that
-//! implementation. Legal document-BOM behaviour is covered by `parser.rs:532-536`; seeds with
-//! U+FEFF are forbidden so the narrowing cannot become a seed-reach blind spot. The
-//! normalisation fixed point above is the shape this target actually promises.
+//! U+FEFF is no longer narrowed at the entry: the writer's quoting keeps a BOM-bearing
+//! column name intact, so `"\u{feff}",\n1,2\n` reaches the assertions and settles. A genuine
+//! document BOM is still stripped on the first write, covered by `parser.rs:532-536` and by
+//! the `bom-document.seed` replay. The normalisation fixed point above is the shape this
+//! target actually promises.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -49,10 +49,6 @@ fuzz_target!(|data: &[u8]| {
     let Ok(s0) = std::str::from_utf8(data) else {
         return;
     };
-    // Known independent defect T2; see the module docs. Narrow the input, never the assertion.
-    if s0.contains('\u{feff}') {
-        return;
-    }
     let Ok(a0) = from_csv(s0) else {
         return; // typed rejection is a pass
     };

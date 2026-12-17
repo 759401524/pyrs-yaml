@@ -25,13 +25,19 @@ status: new
   并被同一读取器重读；typed 拒绝算 pass，写入器拒绝自己读取器的产物则是 bug。
   `csv_roundtrip.rs` 要求写入器在规范化后收敛，断言 `S2 == S3` 与 `A1 == A2`，
   而不是照搬 TOML 的一次定点 `S1 == S2`：空字段会写成空行并被读取器跳过，
-  因此 `a\n""\n` 第一轮漂移、下一轮收敛。两个 target 都在入口收窄 U+FEFF 输入 ——
-  这是已知的 BOM 双重身份缺陷，另行立项 —— 收窄输入不等于放宽断言。
+  因此 `a\n""\n` 第一轮漂移、下一轮收敛。U+FEFF 不再需要入口收窄：writer 现在把它作为
+  plain 字段无法承载的字符加引号，于是 `bom-first-name.seed` 能到达断言而不再被跳过。
   质量矩阵现在把 CSV 的 fuzz parse 与 fuzz round trip 都记为 `yes`；
   两个 target 已进入 CI matrix、配有 seed，并纳入 `seed_reach` 测量。
 
 #### 修复
 
+- **列名为 U+FEFF 的 CSV 列不再被当成文档 BOM** —— `must_quote` 过去给分隔符、引号、换行与
+  边缘空白加引号，却漏了 U+FEFF；于是首列名恰好是 BOM 时会被原样写到 byte 0，
+  下一次读取被当作文档 BOM 剥掉，两个空列名以 `E-CSV-003` 被拒绝（issue #863）。
+  现在 writer 对字段中任意位置的 U+FEFF 都加引号 —— 与 `pyrs-schema` 对 YAML 标量的既有
+  规则一致 —— `"\u{FEFF}",\n1,2\n` 因而能走过 CSV → AST → CSV → AST 往返，
+  而真正的文档 BOM 仍会被剥掉。两个 CSV fuzz target 去掉了入口收窄并配上 BOM seed。
 - **无 tag 的 alias 键不再让 writer 输出重复键** —— 当第二个 null 键令 `push_node` 丢掉某个值带
   锚定义的条目后，`repair_orphaned_anchors` 会把该定义内联进作为键的 alias。重建后的映射同时
   持有原有的 `k` 与内联的 `&b k`：整节点相等因 anchor 把它们分开，而 reader 对无 tag 标量键

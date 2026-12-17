@@ -6,9 +6,11 @@
 //! numeric value - that is what makes a CSV -> AST -> CSV cycle
 //! byte-exact. The text is spelled plain unless it cannot be:
 //!
-//! - A plain spelling that holds the delimiter, a quote, `CR`, `LF`, or
-//!   leading or trailing whitespace is not a spelling the reader would read
-//!   back, so it is quoted and an embedded quote is doubled.
+//! - A plain spelling that holds the delimiter, a quote, `CR`, `LF`,
+//!   `U+FEFF`, or leading or trailing whitespace is not a spelling the reader
+//!   would read back, so it is quoted and an embedded quote is doubled. A
+//!   `U+FEFF` at document byte zero is the document's byte-order mark to the
+//!   reader, not data, so quoting it is the only way a cell can keep it.
 //! - A node that declares itself a string (a quoted or a block scalar) is
 //!   quoted when its text would otherwise re-infer as a non-string, so a
 //!   YAML string `"true"` comes back as a *quoted* cell and re-imports as a
@@ -293,13 +295,22 @@ fn write_cell(out: &mut String, text: &str, options: &CsvOptions, force_quote: b
 ///
 /// The reader reads a plain field as everything up to the next separator, so
 /// a field that holds the delimiter, a quote, a line break, or edge
-/// whitespace needs the quotes to survive.
+/// whitespace needs the quotes to survive. A `U+FEFF` needs them too: at
+/// document start the reader takes it for the file's byte-order mark and
+/// drops it, so a plain spelling cannot carry that character back out.
 fn must_quote(text: &str, options: &CsvOptions) -> bool {
     let bytes = text.as_bytes();
     bytes.contains(&options.delimiter.as_byte())
         || bytes.contains(&options.quote)
         || text.contains('\r')
         || text.contains('\n')
+        // Only a field's first byte can land at document byte 0, where the reader
+        // takes a leading U+FEFF for the file's byte-order mark (issue #863). The
+        // single-byte gate keeps the common ASCII path to one compare; the full
+        // confirmation runs only for 0xEF-led fields. This is narrower than the
+        // `contains` rule pyrs-schema uses for YAML scalars, but exact for CSV: a
+        // BOM anywhere else in a field is ordinary text the reader keeps.
+        || (bytes.first() == Some(&0xEF) && text.starts_with('\u{feff}'))
         || text.starts_with(is_edge_blank)
         || text.ends_with(is_edge_blank)
 }
@@ -373,6 +384,32 @@ mod tests {
     fn a_table_becomes_a_header_and_rows() {
         let node = sequence(vec![mapping(&[("a", plain("1")), ("b", plain("2"))])]);
         assert_eq!(to_csv_text(&node).unwrap(), "a,b\n1,2\n");
+    }
+
+    #[test]
+    fn a_first_column_name_holding_a_bom_is_quoted() {
+        // A plain U+FEFF at byte zero would be read back as the document's
+        // byte-order mark instead of as the column's name (issue #863).
+        let node = sequence(vec![mapping(&[("\u{feff}", plain("1")), ("", plain("2"))])]);
+        let written = to_csv_text(&node).expect("the table is writable");
+        assert_eq!(written, "\"\u{feff}\",\n1,2\n");
+        assert!(!written.starts_with('\u{feff}'));
+
+        let reparsed = crate::parser::from_csv(&written).expect("the output is re-readable");
+        let CustomNode::Sequence { items, .. } = &reparsed else {
+            panic!("a CSV document is a sequence");
+        };
+        let CustomNode::Mapping { pairs, .. } = &items[0] else {
+            panic!("a header-mode document holds mappings");
+        };
+        assert!(
+            pairs.iter().any(|(key, _)| matches!(
+                key,
+                CustomNode::Scalar { value, .. } if &**value == "\u{feff}"
+            )),
+            "the column name lost its BOM: {pairs:?}"
+        );
+        assert_eq!(to_csv_text(&reparsed).unwrap(), written);
     }
 
     #[test]

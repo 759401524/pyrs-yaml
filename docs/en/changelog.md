@@ -23,15 +23,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `fuzz/fuzz_targets/parse_csv.rs` requires every tree `from_csv` accepts to be writable by
   `to_csv_text` and re-readable by that same reader; typed refusals pass, while a writer that
   rejects its own reader's tree is a bug. `csv_roundtrip.rs` asks the writer to settle after
-  normalisation, asserting `S2 == S3` and `A1 == A2` instead of copying TOML's one-round
-  `S1 == S2`: a blank field writes as an empty line that the reader skips, so `a\n""\n` drifts
-  on the first round but settles on the next. Both targets narrow U+FEFF inputs at the entry —
-  a known, separately filed BOM double-identity defect — so narrowing the input never weakens
-  an assertion. The quality matrix now reads `fuzz parse=yes` and `fuzz round trip=yes` for
-  CSV; both targets are in the CI matrix, seeded, and measured by `seed_reach`.
+  normalisation, asserting `S2 == S3` and `A1 == A2` instead of copying TOML's one-round `S1 == S2`:
+  a blank field writes as an empty line that the reader skips, so `a\n""\n` drifts on the first
+  round but settles on the next. U+FEFF needs no entry narrowing: the writer now quotes it as a
+  character a plain field cannot carry, so a `bom-first-name.seed` reaches the assertion instead of
+  being skipped. The quality matrix now reads `fuzz parse=yes` and `fuzz round trip=yes` for CSV;
+  both targets are in the CI matrix, seeded, and measured by `seed_reach`.
 
 #### Fixed
 
+- **A CSV column named with U+FEFF no longer turns into a document mark** — `must_quote` quoted
+  the delimiter, quote, line breaks and edge blanks but not U+FEFF, so a first column name that
+  was itself a BOM was written at byte zero and stripped by the reader on the next read; the two
+  resulting empty names were refused with `E-CSV-003` (issue #863). The writer now quotes U+FEFF
+  anywhere in a field — the same rule `pyrs-schema` already applies to YAML scalars — so
+  `"\u{FEFF}",\n1,2\n` survives a CSV → AST → CSV → AST cycle, while a genuine document BOM is
+  still stripped. Both CSV fuzz targets dropped their U+FEFF input narrowing and carry BOM seeds.
 - **Untagged alias keys no longer make the writer emit a duplicate key** — when a second null key
   made `push_node` drop a pair whose value defined an anchor, `repair_orphaned_anchors` inlined that
   definition into an alias used as a key. The rebuilt mapping then held both the map's own `k` and
