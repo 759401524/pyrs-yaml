@@ -18,6 +18,19 @@ status: new
 
 #### 追加
 
+- **XML に parse-only の fuzz target を追加** — `fuzz/fuzz_targets/parse_xml.rs` は UTF-8
+  のバイト列すべてに二つの問いを投げます。既定上限（深さ 256 / ノード 100 万）の
+  `from_xml` と、厳しい上限（深さ 1 / ノード 3）の `from_xml_with_options` です。
+  後者は数バイトで E-XML-011 と E-XML-012 の分岐に到達できます。両方の結果は
+  `let _ =` に保持されます。型付きの `XmlError`（DTD/ENTITY の拒否を含む）は
+  エンジンの答えであり pass で、パニック・スタックオーバーフロー・OOM だけがバグです。
+  UTF-8 でないバイト列は二つの呼び出しの前に戻ります。三つの一段の seed が
+  `+` 接頭辞のマッピング、DTD 拒否、多バイト名と実体の入れ子を網羅します。
+  target は `fuzz/Cargo.toml` と CI matrix に登録され、`seed_reach` は
+  `parse_schema` と同じく `EXPLAINED_ABSENT` に分類します。両者の呼び出しが
+  `let _ =` なので、拒否された seed でも「二つの経路が落ちない」という主張に到達するためです。
+  品質マトリクスの XML は fuzz parse が `yes` となり、読み取り専用エンジン自体は変更していません。
+
 - **CSV の読み書き契約を二つの fuzz target が個別に守る** —
   `fuzz/fuzz_targets/parse_csv.rs` は `from_csv` が受け入れた木を `to_csv_text` が書き出し、
   同じリーダーが再読できることを要求します。型付き拒否は pass で、

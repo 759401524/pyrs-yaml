@@ -16372,3 +16372,67 @@ it returns all green. `seed_reach` stays at 5 passed with an empty registry.
 `quality_matrix.py --write-rows` moves 1182 -> 1184 Rust tests and 373 -> 377 seeds, with
 `--check-rows` green afterwards; the CSV row stays `yes / yes`. No baseline, tolerance, quality
 hole or non-CSV engine moved.
+
+### (od) XML got a parse-only fuzz target with two caps (2026-12-17)
+
+XML was the one row with unit / property / parity / authority green and `fuzz-parse=no`, and that
+was an honest denominator: the fuzz workspace did not link `pyrs-xml` at all (`fuzz/Cargo.toml`
+had no path dependency, `fuzz_targets()` in `scripts/quality_matrix.py` saw no XML bin). The engine
+has no writer (`crates/pyrs-xml/src/lib.rs:57-60`), so there is no round trip to assert; the harder
+parse-side invariant is that arbitrary UTF-8 text has only two legitimate outcomes — a tree or one
+of the 14 typed `XmlError`s (`error.rs:18-127`). A panic, stack overflow or OOM is a bug. DTD/ENTITY
+refusal is only the first boundary (`lib.rs:29-36`); scanner and recursive mapper panics before or
+after it need arbitrary bytes to find.
+
+**Two paths in one target, both unconditional.** `fuzz/fuzz_targets/parse_xml.rs` mirrors
+`parse_schema.rs`: decode UTF-8 and `return` before either call, then `let _ = from_xml(text)` and
+`let _ = from_xml_with_options(text, &tight)` with `max_depth: 1` / `max_nodes: 3`. The default
+path (256 / 1,000,000 per `mapping.rs:34-43`) drives the ordinary scanner, QName/entity decode,
+comments/PIs and the `+`-prefix tree up to the 256 cap; the tight path reaches E-XML-011 / 012
+(`model.rs:78-81/210`) from a few bytes, which the default caps make almost dead branches. There is
+no `continue`, no result inspection and no writer symbol: a typed refusal is the answer being
+asked for. The only formatting deviations from the PRD skeleton are rustfmt's import ordering and
+the expanded `let … else` block — `cargo fmt --manifest-path fuzz/Cargo.toml -- --check` requires
+both; semantics are unchanged.
+
+**Registration and seed_reach placement.** `fuzz/Cargo.toml` gains both the `pyrs-xml` path
+dependency and the `[[bin]]` (neither alone is enough: one is the compile denominator, the other
+the `fuzz_parse` derivation); `fuzz.yml` goes 11 → 12 columns. Three depth-one seeds:
+`mapping-plus.seed` (the golden `+` mapping shape), `typed-refusal-dtd.seed` (`<!DOCTYPE r
+[<!ENTITY x "y">]><r/>`, E-XML-001) and `nested-multibyte.seed` (élément / 漢字 / `&amp;` /
+`&#x4E2D;` / three levels, so the tight path sees 011 or 012 in a seed replay). None contains a
+real panic input. `seed_reach` files `parse_xml` in `EXPLAINED_ABSENT` (3 → 4), **not** in
+`SKIP_ON_REFUSAL` (still 8): all eight walked targets have a `return`/`continue` guard before their
+assertion, whereas `parse_xml`'s two `let _ =` calls — like `parse_schema`'s — leave "neither path
+panics" as the assertion every seed reaches, including a DTD refusal. `reaches()` and its `_ =>
+true` arm are untouched, so `.ci/seed-reach.txt` stays an empty measured table; adding a
+`from_xml(text).is_ok()` arm would mislabel refusals as blind and pull a parser into
+`pyrs-yaml-core`'s tests for no measurement. The prose counts move 11 / 3 / 12 → 12 / 4 / 13 only.
+
+**Negative controls, all three registrations and one mutation.** Temporarily deleting the `[[bin]]`
+drops XML to `fuzz-parse=no` and yields `fuzz-target-undeclared` plus `fuzz-corpus-orphan`;
+deleting the CI matrix item yields `fuzz-target-uncovered`; deleting the seed directory yields
+`fuzz-corpus-unseeded` and reddens `every_seed_corpus_is_walked_or_explained` with
+`targets named here with no seed corpus: ["parse_xml"]` (exit 101). Each file was restored byte-for-
+byte (sha256 compared for the two files, directory restored for the third). For the mutation, a
+throwaway worktree injected `if text.contains("MUST_CRASH") { panic!("injected") }` at the first
+line of `from_xml_with_options` and added `<r>MUST_CRASH</r>` as a seed. `cargo +nightly fuzz run
+parse_xml -- -runs=0` builds on this Windows host but cannot start — baseline and mutant both exit
+0xc0000135, STATUS_DLL_NOT_FOUND (missing sanitizer runtime DLL) — so the replay is a CI/Linux
+follow-up. The equivalent check used two out-of-tree probes with the target body copied line for
+line: clean engine 3 seeds / 0 panics, mutated engine 4 seeds / exactly 1 panic, on the `MUST_CRASH`
+marker only. That difference is the evidence that the harness really links `pyrs-xml` and that an
+engine panic surfaces; the worktree was removed afterwards and the delivery branch carries no
+mutation residue.
+
+**Gates.** `cargo check --manifest-path fuzz/Cargo.toml --bins` 0; `cargo +nightly fuzz build
+parse_xml` 0; `cargo nextest run --all` 1171 passed; `cargo clippy --all --all-targets -- -D
+warnings` 0; `cargo fmt --all -- --check` 0 (plus the fuzz workspace's own fmt check, 0 after the
+formatting above); `cargo test -p pyrs-yaml-core --test seed_reach` 5 passed;
+`tests/test_quality_matrix.py` 69 passed; `quality_matrix.py --json` derives XML
+`fuzz-parse=yes` with `fuzz_targets == fuzz_ci_matrix` (12 each) and the same single orphan-gate
+hole as before; the fuzz tier sentence moves 11 → 12 targets, 377 → 380 seeds, thinnest 4 → 3
+(`parse_xml`) and `--check-rows` is 0. Doc freshness, candidate sync, changelog mirrors, CJK
+localisation and ledger order are all 0. No IR re-measurement: this change adds no product runtime
+logic, so baseline / tolerance / IR evidence and `.ci/quality-holes.json` are untouched, as are all
+seven other format rows and the XML `round-trip=n/a` cell.

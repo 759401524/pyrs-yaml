@@ -18,6 +18,7 @@ pyrs-yaml-core = { path = "../crates/pyrs-yaml-core" }
 pyrs-json = { path = "../crates/pyrs-json" }
 pyrs-toml = { path = "../crates/pyrs-toml" }
 pyrs-csv = { path = "../crates/pyrs-csv" }
+pyrs-xml = { path = "../crates/pyrs-xml" }
 pyrs-schema = { path = "../crates/pyrs-schema" }
 # The replay target compares the notes the two walks report, and a note is two facts now - the
 # source fact and the owner - so it names the vocabulary that carries them.
@@ -120,6 +121,15 @@ bench = false
 [[bin]]
 name = "edit_yaml"
 path = "fuzz_targets/edit_yaml.rs"
+test = false
+doc = false
+bench = false
+
+# The XML engine is read-only (no `to_xml`), so the only contract left to fuzz is parse: two
+# entry points — default caps and an explicit tight cap — must never panic on UTF-8 text.
+[[bin]]
+name = "parse_xml"
+path = "fuzz_targets/parse_xml.rs"
 test = false
 doc = false
 bench = false

@@ -31,8 +31,8 @@
 //!
 //! The set of targets read is checked against the corpus, not trusted: `fuzz/seeds` is the
 //! authority, and `every_seed_corpus_is_walked_or_explained` refuses a directory that is neither in
-//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured after the CSV fuzz targets landed: eleven
-//! seed directories, eight walked and three explained. Without that pair a twelfth target would
+//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured after the CSV fuzz targets landed: twelve
+//! seed directories, eight walked and four explained. Without that pair a thirteenth target would
 //! replay clean and reach no assertion - the exact hole this file exists to close - while every
 //! number here stayed green, because a hand-written list cannot notice a corpus it never heard of.
 
@@ -80,8 +80,15 @@ const SKIP_ON_REFUSAL: [&str; 8] = [
 /// neither list: `json_events_replay` asserts that both walks refuse with the same message on its
 /// `(Err, Err)` arm, so a refusal is the claim it makes; `parse_yaml` compares the two doors'
 /// messages on its refusal arm, so no seed replays it blind; `parse_schema` holds its result in
-/// `let _ =`, which leaves "no panic on any input" as the assertion every seed does reach.
-const EXPLAINED_ABSENT: [&str; 3] = ["json_events_replay", "parse_schema", "parse_yaml"];
+/// `let _ =`, which leaves "no panic on any input" as the assertion every seed does reach;
+/// `parse_xml` is the same — both its calls are `let _ =`, so every seed (including a typed
+/// refusal) reaches the "neither path panics" assertion. Refusal is the question, not a skip.
+const EXPLAINED_ABSENT: [&str; 4] = [
+    "json_events_replay",
+    "parse_schema",
+    "parse_xml", // like parse_schema: `let _ =` on both paths; every seed reaches the no-panic assertion
+    "parse_yaml",
+];
 
 fn reaches(target: &str, document: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(document) else {

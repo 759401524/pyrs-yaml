@@ -20,6 +20,16 @@ status: new
 
 #### 新增
 
+- **XML 补上 parse-only fuzz target** —— `fuzz/fuzz_targets/parse_xml.rs` 对每段 UTF-8 字节流提出
+  两个问题：默认上限（深度 256 / 节点一百万）下的 `from_xml`，以及紧上限（深度 1 / 节点 3）下的
+  `from_xml_with_options` —— 后者让 E-XML-011 与 E-XML-012 分支几字节即可到达。两路结果都放在
+  `let _ =` 中：typed `XmlError`（包括 DTD/ENTITY 拒绝）是引擎的答案、算 pass；只有 panic、
+  栈溢出或 OOM 才是 bug，非 UTF-8 字节在两路调用之前就返回。三个单层 seed 分别覆盖 `+` 前缀映射、
+  DTD 拒绝与嵌套多字节名称/实体。target 已注册进 `fuzz/Cargo.toml` 与 CI matrix，
+  `seed_reach` 将其与 `parse_schema` 一并归入 `EXPLAINED_ABSENT` —— 两路都是 `let _ =`，
+  被拒绝的 seed 仍会到达「两路不崩」断言。质量矩阵现在把 XML 的 fuzz parse 记为 `yes`；
+  只读引擎本身未改动。
+
 - **CSV 的读写契约由两个 fuzz target 分别守护** ——
   `fuzz/fuzz_targets/parse_csv.rs` 要求 `from_csv` 接受的每棵树都能被 `to_csv_text` 写出、
   并被同一读取器重读；typed 拒绝算 pass，写入器拒绝自己读取器的产物则是 bug。
