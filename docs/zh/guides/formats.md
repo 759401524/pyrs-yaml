@@ -153,7 +153,7 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 ## XML
 
 只读：本切片只把 XML 转成 YAML，不做反向。元素、属性、注释、处理指令和字符数据会保留，
-XML 声明、BOM、CDATA 分隔符、实体拼写、自闭合形式和属性引号风格会被规范化掉。
+XML 声明、BOM、CDATA 分隔符、实体拼写、自闭合形式、属性引号风格与属性间空白会被规范化掉。
 
 ```python title="XML 输入"
 import pyrs_yaml

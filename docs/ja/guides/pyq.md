@@ -1,7 +1,7 @@
 ---
 title: pyq - Rust ネイティブ CLI
 lang: ja-JP
-description: pyrs-yaml-core ベースの jq/yq スタイル Rust CLI。YAML・JSON・TOML・INI を実行時 Python なしで処理。
+description: pyrs-yaml-core ベースの jq/yq スタイル Rust CLI。YAML・JSON・TOML・INI・CSV/TSV・読み取り専用 XML を実行時 Python なしで処理。
 tags:
   - docs
 status: new
@@ -108,6 +108,7 @@ pyq from-ini settings.ini        # INI -> YAML（値はすべて文字列）
 pyq from-csv table.csv           # CSV -> YAML（ヘッダ行が各行のキーになる）
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: 同じエンジン、タブ区切り
+pyq from-xml document.xml       # XML -> YAML（読み取り専用；to-xml はありません）
 pyq validate k8s.yaml            # 構文チェック: 成功なら `ok` を出力、解析エラーは終了コード 1
 pyq frontmatter README.md --body-out body.md # Markdown フロントマター分割
 ```

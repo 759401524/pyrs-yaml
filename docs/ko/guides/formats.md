@@ -166,7 +166,7 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 
 읽기 전용입니다. 이 슬라이스에서는 XML을 YAML로만 변환하고 반대 방향은 없습니다.
 요소, 속성, 주석, 처리 명령, 문자 데이터는 유지되고 XML 선언, BOM, CDATA 구분자,
-엔티티 표기, 자기 닫힘 형식, 속성 인용 부호 스타일은 정규화됩니다.
+엔티티 표기, 자기 닫힘 형식, 속성 인용 부호 스타일, 속성 간 공백은 정규화됩니다.
 
 ```python title="XML 입력"
 import pyrs_yaml

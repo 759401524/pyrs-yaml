@@ -1,6 +1,6 @@
 ---
 title: pyq - the Rust CLI
-description: jq/yq-style YAML, JSON, TOML and INI processing in Rust with pyrs-yaml-core - no Python required.
+description: jq/yq-style YAML, JSON, TOML, INI, CSV/TSV and read-only XML processing in Rust with pyrs-yaml-core - no Python required.
 tags:
   - docs
 status: new
@@ -109,6 +109,7 @@ pyq from-ini settings.ini        # INI -> YAML (values are strings)
 pyq from-csv table.csv           # CSV -> YAML (the header row becomes the keys)
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: the same engine, tab-delimited
+pyq from-xml document.xml       # XML -> YAML (read-only; no to-xml)
 pyq validate k8s.yaml            # parse check: prints `ok`, exit 1 on a parse error
 pyq frontmatter README.md --body-out body.md # split Markdown front matter
 ```

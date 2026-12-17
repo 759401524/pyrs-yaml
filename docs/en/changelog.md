@@ -32,6 +32,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **XML documents now state the full read-only contract** — the four locale format guides
+  list the seventh normalisation (inter-attribute whitespace) the engine already applies,
+  the four pyq guides show `pyq from-xml` in their conversion examples, and their front
+  matter names CSV/TSV and XML. No engine behaviour changed; every XML example still runs
+  with its documented output.
 - **A CSV column named with U+FEFF no longer turns into a document mark** — `must_quote` quoted
   the delimiter, quote, line breaks and edge blanks but not U+FEFF, so a first column name that
   was itself a BOM was written at byte zero and stripped by the reader on the next read; the two
