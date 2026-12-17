@@ -16436,3 +16436,86 @@ hole as before; the fuzz tier sentence moves 11 → 12 targets, 377 → 380 seed
 localisation and ledger order are all 0. No IR re-measurement: this change adds no product runtime
 logic, so baseline / tolerance / IR evidence and `.ci/quality-holes.json` are untouched, as are all
 seven other format rows and the XML `round-trip=n/a` cell.
+
+### (oe) XML's second direction opens with a layered contract, not a byte promise (2026-12-17)
+
+`charter`/`xml-writer-design` closed O1–O6 and A/B/C; the measured need is the user-confirmed path
+XML → YAML hub → edit → write back, and XML was the only one-way spoke. The root name was never
+lost: `map_document` stores the root QName as the document mapping's single scalar key, so
+`to_xml` reads that key and refuses a bare scalar or a multi-key document with `E-XML-015` rather
+than inventing a name. Byte-level `W(R(x)) == x` stays explicitly refused — three constructed
+inputs (self-closing vs explicit end, quote style, inter-attribute whitespace) map to one tree.
+The contract is instead C1 `R(W(t)) == C(t)` over the closed N1–N8 enumeration (N8 folds
+`Scalar("")` to `Null`, O5 keeps short wrapper-only scalar → scalar, `<e/>` and document-order
+`+c_/+p_` rebirth) and C2 `W(R(W(R(x)))) == W(R(x))` with every writer output re-accepted by the
+reader. C1/C2 are asserted for default options only; `with_options` with comments/PIs off promises
+same-options re-acceptance plus idempotence, and is measured in the property options matrix rather
+than the fuzz main assertion.
+
+One derivation beyond the written rules was necessary. `safe_dump(load_xml(x))` spells a hub
+`None` as plain `null`, which the core parser keeps as `Scalar{style: Plain, value: "null"}` (the
+same shape TOML resolves through `Schema::Core`). The writer now resolves a **plain** null with
+`resolve_core_type` to the empty-element shape while an explicitly quoted `"null"` stays text;
+without that, `W(safe_dump(load_xml(x))) != W(from_xml(x))` for every empty element, and the
+user-confirmed path would silently drop the distinction. Four write codes `E-XML-015`..`018` join
+the fourteen read codes unchanged; `is_parse_error()` is now `matches!` over the read variants,
+so the Python binding routes writes to the new `xml-serialize-error` key in all four locales while
+`from_xml`/`load_xml` keep `xml-parse-error`.
+
+**Defence tier.** `writer.rs` unit tests cover the three lexical variants, N1–N8 individually,
+every write code with `is_parse_error() == false`, both caps, prefix scopes and escaping; the
+reader golden at `mapping.rs:538` is byte-unchanged. `tests/test_property_xml.py` generates
+writer-accepted trees and asserts C1/C2 and the four option cells with no guard around any sample.
+`fuzz/fuzz_targets/xml_roundtrip.rs` panics if any re-parse of a writer output fails, asserts only
+`S2 == S3` and `A1 == A2` (never `S1 == S2`), and is registered in `fuzz/Cargo.toml`, the CI
+matrix (13 targets) and `seed_reach` under `SKIP_ON_REFUSAL` (nine entries) with a new
+`pyrs_xml::from_xml` reach arm, a per-target seed floor and the `<?xml version='1.1'?>` negative
+control; all four new seeds are reachable, so the registry's entry list stays empty and only its
+nine-line header moved. Seven fixture triples under `tests/fixtures/xml_roundtrip/` record the
+canonical spelling, with `<b></b> → <b/>` filed as the C0 counterexample. `test_xml_crosslib.py`
+feeds writer output to ElementTree (DTD inputs are never given to the oracle), and
+`test_xml_spec_table.py` adds nine writer spelling/refusal obligations.
+
+**Negative controls, all three with output captured and every file restored byte-for-byte.** (1) A
+throwaway worktree at `32cf54a63` injected an unescaped `&` in `writer::escape`; `cargo test -p
+pyrs-xml writer_output_is_accepted_and_settles` went red with
+`thread ... panicked at crates/pyrs-xml/src/writer.rs:716:35`, `test result: FAILED. 0 passed; 1
+failed`, exit 101 — the C2 invariant is measured, not assumed; the worktree was removed. (2)
+Deleting the `xml_roundtrip` `[[bin]]` made `tests/test_quality_matrix.py` fail 6 of 69
+(`test_measured_holes_match_the_registry`, `test_seeds_for_a_target_nothing_declares_are_a_hole`,
+`test_the_per_format_table_is_the_derived_one` among them); `fuzz/Cargo.toml` was restored with
+sha256 `e591c4884c1a27078d1e19068aa18a9fed1475ddd30efabfbade90fcb5eab383`. (3) Moving
+`fuzz/seeds/xml_roundtrip` away reddened `seed_reach` 3 passed / 2 failed with
+`targets named here with no seed corpus: ["xml_roundtrip"]` at `seed_reach.rs:339`; after restore
+5 passed / 0 failed. On Windows libFuzzer still cannot start (`STATUS_DLL_NOT_FOUND` for the
+sanitizer runtime), so `cargo +nightly fuzz build xml_roundtrip` (exit 0) is the build evidence and
+a CI/Linux `-runs=0` replay remains the follow-up, as recorded in `(od)`.
+
+**IR A/B (WSL, `rustc 1.97.1`, same host, `--repeats 1`, largest of three in gate mode).** The six
+existing core writer scenarios moved *down* at head `32cf54a63c0ea3cc54b6181aa6e8aa6321943a42`
+against base `9318a9c51d6ace386f25c29ee1a55d455de2d857`: `serialize_small` 3,041,549 → 3,041,229
+(−0.011%), `serialize_medium` 28,135,775 → 28,135,622 (−0.001%), `serialize_block` 11,155,580 →
+11,155,368 (−0.002%), `serialize_block_scalars` 8,043,080 → 8,042,983 (−0.001%),
+`serialize_anchors` 23,137,697 → 23,137,480 (−0.001%), `serialize_note_flow` 61,235,991 →
+61,235,759 (−0.0004%). Harness binaries: base core `5a37baad9b3f2ba4`, base
+`pyrs-yaml` `1d34c7ddc25c9d05`; head core `489d34f89ca9c42d`, head `pyrs-yaml`
+`90e867c61137583f`. The XML pair is new, so base has no comparable scenario: `to_xml_medium`
+23,451,741 and `from_xml_medium` 57,441,281 were measured on head and entered as *new floors* in
+`.ci/ir-baseline.json`; no existing floor, the 0.005 tolerance or `.ci/quality-holes.json` was
+rewritten, and no `--update` / `--accept-drift` was used. Gate mode over the two new scenarios
+prints `+0.00%` on this host and exits 0. The new floors are WSL-measured while the surrounding
+table was generated on a GitHub runner; that provenance difference is stated rather than smoothed
+over, and CI will confirm them on the recorded image.
+
+**Gates.** `cargo test -p pyrs-xml` 0; `cargo test -p pyrs-yaml-cli` 0; `cargo nextest run --all` 0
+(1,191 passed); `cargo clippy --all --all-targets -- -D warnings` 0; `cargo fmt --all -- --check` 0;
+`cargo +nightly fuzz build xml_roundtrip` 0; `maturin develop` 0;
+`pytest tests/test_property_xml.py tests/test_xml_api.py tests/test_xml_spec_table.py -q` 0 (44
+passed at that point), `tests/test_xml_crosslib.py` 0 (46 passed),
+`tests/test_xml_roundtrip_fixtures.py` 0 (8 passed);
+`SEED_REACH_UPDATE=1 cargo test -p pyrs-yaml-core --test seed_reach` 0 (5 passed);
+`quality_matrix.py --json` derives XML `fuzz round trip=yes` with 13 fuzz targets and 13 CI matrix
+rows, `--check-rows` 0 and `tests/test_quality_matrix.py` 69 passed; doc freshness, candidate sync,
+changelog coupling against `9318a9c51`, changelog mirrors, doc wrapping, CJK localisation, stub
+drift and pre-commit all 0. Seven other format rows and all published changelog sections are
+byte-unchanged. Version choice stays **实现后裁决**: this branch does not bump the crate.
