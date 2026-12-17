@@ -487,7 +487,7 @@ impl<'a> Scanner<'a> {
     }
 
     /// Consume the prolog declaration, accepting only 1.0 / UTF-8 and emitting
-    /// nothing — all six lexical normalisations drop it from the infoset.
+    /// nothing — all seven lexical normalisations drop it from the infoset.
     fn scan_declaration(&mut self) -> Result<(), XmlError> {
         let start = self.pos;
         let (line, _) = self.at(start);

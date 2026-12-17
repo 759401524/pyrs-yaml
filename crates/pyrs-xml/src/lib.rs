@@ -24,7 +24,7 @@
 //! Element, attribute, comment, PI and character-data structure is kept. The
 //! XML declaration, BOM, CDATA delimiters, entity spelling, self-closing vs
 //! explicit end tags, attribute quote style and inter-attribute whitespace are
-//! not: all six are normalised away by the mapping.
+//! not: all seven are normalised away by the mapping.
 //!
 //! # DTD and entities are refused structurally
 //!
