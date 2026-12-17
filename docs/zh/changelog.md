@@ -32,6 +32,14 @@ status: new
 
 #### 修复
 
+- **无 tag 的 alias 键不再让 writer 输出重复键** —— 当第二个 null 键令 `push_node` 丢掉某个值带
+  锚定义的条目后，`repair_orphaned_anchors` 会把该定义内联进作为键的 alias。重建后的映射同时
+  持有原有的 `k` 与内联的 `&b k`：整节点相等因 anchor 把它们分开，而 reader 对无 tag 标量键
+  只按文本判等，于是 `to_yaml` 发射的文本被自己的 reader 以 `duplicate key` 拒绝
+  （issue #865，libFuzzer `yaml_roundtrip` crash-bb3903fa / crash-8cbf0059）。
+  `fold_rewritten_key` 现在也用 merge filter 的 `same_emitted_key` 身份折叠无 tag 标量键 ——
+  这是 issue #810 bug A 的 tagged 分支的同族兄弟。两个 1-最小复现分别为 31 与 45 字节，
+  已归档为 `former-crash-*` seed。
 - **补齐 INI 在双读一致子集上的 property tier** —— `tests/test_property_ini.py` 从字母起始的文法
   生成任意段、键与值，并对每段文本提出两条不变量：`load_ini` 与仓库外的 iniconfig 2.1.x
   读取器必须得到同一棵树，且该树经过 YAML hub 的 `safe_dump` / `safe_load` 后保持不变。
