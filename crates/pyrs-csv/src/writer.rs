@@ -304,7 +304,13 @@ fn must_quote(text: &str, options: &CsvOptions) -> bool {
         || bytes.contains(&options.quote)
         || text.contains('\r')
         || text.contains('\n')
-        || text.contains('\u{feff}')
+        // Only a field's first byte can land at document byte 0, where the reader
+        // takes a leading U+FEFF for the file's byte-order mark (issue #863). The
+        // single-byte gate keeps the common ASCII path to one compare; the full
+        // confirmation runs only for 0xEF-led fields. This is narrower than the
+        // `contains` rule pyrs-schema uses for YAML scalars, but exact for CSV: a
+        // BOM anywhere else in a field is ordinary text the reader keeps.
+        || (bytes.first() == Some(&0xEF) && text.starts_with('\u{feff}'))
         || text.starts_with(is_edge_blank)
         || text.ends_with(is_edge_blank)
 }
