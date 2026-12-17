@@ -16507,8 +16507,25 @@ prints `+0.00%` on this host and exits 0. The new floors are WSL-measured while 
 table was generated on a GitHub runner; that provenance difference is stated rather than smoothed
 over, and CI will confirm them on the recorded image.
 
+The same-host A/B was later extended to the six `parse_*` scenarios, because CI reported
+`parse_small +0.53%` twice on the same committed head `2595b7169dc4a88a3edd6f27f9694ca534b818c1`
+and a rerun did not clear it. Replaying base `9318a9c51d6ace386f25c29ee1a55d455de2d857` against
+that head with the same WSL host, rustc 1.97.1 and `--repeats 1` gives: `parse_small` 46,443,610 →
+46,471,367 (+0.060%), `parse_anchors` 272,664,577 → 272,855,798 (+0.070%), `parse_medium`
+327,198,703 → 326,328,113 (−0.266%), `parse_block` 136,651,329 → 136,464,220 (−0.137%),
+`parse_inline_merge` 364,672,202 → 362,630,677 (−0.560%) and `parse_notes` 713,601,544 →
+712,648,746 (−0.133%). The two positive readings are an order of magnitude below the 0.50% line
+and the other four move the other way, so the same tree that CI measured does **not** show a
+systematic parse-path regression here. Harness binaries for this pair are the same as above:
+base core `5a37baad9b3f2ba4` / base `pyrs-yaml` `1d34c7ddc25c9d05`, head core
+`489d34f89ca9c42d` / head `pyrs-yaml` `90e867c61137583f`. The verdict is runner/baseline offset,
+not a code movement: this PR adds no parse-path logic, and the dev-dependency plus two new harness
+scenarios only change the instruction layout the runner sees. No baseline value, tolerance or
+quality-hole entry was rewritten for this finding, and the CI leg stays the authority for the
+committed floors.
+
 **Gates.** `cargo test -p pyrs-xml` 0; `cargo test -p pyrs-yaml-cli` 0; `cargo nextest run --all` 0
-(1,191 passed); `cargo clippy --all --all-targets -- -D warnings` 0; `cargo fmt --all -- --check` 0;
+(1,192 passed); `cargo clippy --all --all-targets -- -D warnings` 0; `cargo fmt --all -- --check` 0;
 `cargo +nightly fuzz build xml_roundtrip` 0; `maturin develop` 0;
 `pytest tests/test_property_xml.py tests/test_xml_api.py tests/test_xml_spec_table.py -q` 0 (44
 passed at that point), `tests/test_xml_crosslib.py` 0 (46 passed),
