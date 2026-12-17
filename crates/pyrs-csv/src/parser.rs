@@ -536,6 +536,36 @@ mod tests {
     }
 
     #[test]
+    fn a_bom_in_a_column_name_stays_a_name_across_a_round_trip() {
+        // The document's own BOM is an encoding artifact and is still stripped.
+        let rows = first_row("\u{feff}a\n1\n");
+        assert_eq!(rows[0].0, "a");
+
+        // A BOM that is the text of a column name is quoted by the writer, so
+        // it is not mistaken for the document mark on the way back in (#863).
+        let source = "\"\u{feff}\",\n1,2\n";
+        let first = from_csv(source).expect("the document parses");
+        let written = crate::writer::to_csv_text(&first).expect("the tree is writable");
+        assert_eq!(written, source, "the name's BOM must not reach byte zero");
+        let second = from_csv(&written).expect("the writer's output is re-readable");
+        assert_eq!(first, second);
+
+        let CustomNode::Sequence { items, .. } = &second else {
+            panic!("a CSV document is a sequence");
+        };
+        let CustomNode::Mapping { pairs, .. } = &items[0] else {
+            panic!("a header-mode document holds mappings");
+        };
+        assert!(
+            pairs.iter().any(|(key, _)| matches!(
+                key,
+                CustomNode::Scalar { value, .. } if &**value == "\u{feff}"
+            )),
+            "the column name lost its BOM: {pairs:?}"
+        );
+    }
+
+    #[test]
     fn a_crlf_record_separator_is_accepted() {
         let rows = first_row("a,b\r\n1,2\r\n");
         assert_eq!(rows.len(), 2);

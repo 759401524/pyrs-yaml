@@ -74,7 +74,8 @@ bench = false
 
 # CSV has the same reader/writer pair as the formats above, but no fuzz entry at all until these
 # two: one asks the reader to accept its own writer's output, the other asks the writer to settle
-# after normalisation. U+FEFF is narrowed at each entry (a known, separately filed BOM defect).
+# after normalisation. U+FEFF is covered at the entry: the writer quotes it, so BOM seeds
+# reach the assertions instead of being narrowed away.
 [[bin]]
 name = "parse_csv"
 path = "fuzz_targets/parse_csv.rs"

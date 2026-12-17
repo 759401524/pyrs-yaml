@@ -18,19 +18,26 @@ status: new
 
 #### 추가
 
-- **CSV의 읽기/쓰기 계약을 두 fuzz target이 각각 지킵니다** —
-  `fuzz/fuzz_targets/parse_csv.rs`는 `from_csv`가 받아들인 트리를 `to_csv_text`가 쓰고
-  같은 판독기가 다시 읽을 수 있어야 한다고 요구합니다. 형식적 거부는 pass이며,
-  쓰기기가 자기 판독기의 트리를 거부하면 버그입니다. `csv_roundtrip.rs`는 정규화 이후의
-  고정점을 요구하며 TOML의 한 라운드 `S1 == S2`가 아니라 `S2 == S3`와 `A1 == A2`를
-  주장합니다. 빈 필드는 빈 줄로 기록되고 재판독 시 건너뛰어지므로 `a\n""\n`은
-  첫 라운드에서만 흔들립니다. 두 target 모두 진입점에서 U+FEFF 입력을 제외합니다 —
-  BOM 이중 정체성이라는 별도로 등록된 결함이며, 입력 축소이지 단언 완화가 아닙니다.
-  품질 매트릭스의 CSV는 fuzz parse와 fuzz round trip이 모두 `yes`이고,
-  두 target은 CI matrix, seed, seed_reach에 등록되었습니다.
+- **CSV의 읽기/쓰기 계약을 두 fuzz target이 각각 지킵니다** — `fuzz/fuzz_targets/parse_csv.rs`는
+  `from_csv`가 받아들인 트리를 `to_csv_text`가 쓰고 같은 판독기가 다시 읽을 수 있어야 한다고
+  요구합니다. 형식적 거부는 pass이며, 쓰기기가 자기 판독기의 트리를 거부하면 버그입니다.
+  `csv_roundtrip.rs`는 정규화 이후의 고정점을 요구하며 TOML의 한 라운드 `S1 == S2`가 아니라
+  `S2 == S3`와 `A1 == A2`를 주장합니다. 빈 필드는 빈 줄로 기록되고 재판독 시 건너뛰어지므로
+  `a\n""\n`은 첫 라운드에서만 흔들립니다. 이제 U+FEFF는 진입점에서 제외할 필요가 없습니다 — writer가
+  평문 필드로는 유지할 수 없는 문자로 따옴표를 붙이므로 `bom-first-name.seed`가 건너뛰어지지 않고
+  단언에 도달합니다. 품질 매트릭스의 CSV는 fuzz parse와 fuzz round trip이 모두 `yes`이고, 두
+  target은 CI matrix, seed, seed_reach에 등록되었습니다.
 
 #### 수정
 
+- **U+FEFF라는 이름의 CSV 열이 문서 BOM으로 오인되지 않도록 수정** — `must_quote`는 구분자,
+  따옴표, 줄바꿈, 가장자리 공백에는 따옴표를 붙였지만 U+FEFF에는 붙이지 않았습니다.
+  그 결과 첫 열 이름 자체가 BOM인 경우 바이트 0에 그대로 기록되어 다음 판독에서 문서 BOM으로
+  벗겨지고, 빈 열 이름 두 개가 `E-CSV-003`으로 거부되었습니다(issue #863).
+  이제 writer는 필드 어디에 있는 U+FEFF에도 따옴표를 붙입니다(`pyrs-schema`가 YAML 스칼라에
+  적용하는 규칙과 동일). 따라서 `"\u{FEFF}",\n1,2\n`는 CSV → AST → CSV → AST 왕복을 견디고,
+  진짜 문서 BOM은 여전히 벗겨집니다. 두 CSV fuzz target에서 U+FEFF 입력 제외를 없애고
+  BOM seed를 추가했습니다.
 - **태그 없는 alias 키가 writer로 하여금 중복 키를 내보내지 않도록 수정** — 두 번째 null 키로
   인해 `push_node`가 앵커 정의를 담은 값의 쌍을 제거하면, `repair_orphaned_anchors`가 그 정의를
   키 위치의 alias에 인라인했습니다. 재구성된 매핑에는 기존 `k`와 인라인된 `&b k`가 함께 남았는데,

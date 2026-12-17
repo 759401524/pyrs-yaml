@@ -16334,3 +16334,41 @@ default features passed; clippy and fmt clean; the two archived seeds reach thei
 `.ci/seed-reach.txt` stays empty; `quality_matrix.py --write-rows` moves 1181 -> 1182 Rust tests,
 371 -> 373 seeds, 235 -> 237 `former-crash-*` and 188 -> 190 `yaml_roundtrip` seeds. No baseline,
 tolerance, merge fold, serializer or #810 code moved.
+
+### (oc) A CSV column name that is U+FEFF became a document mark (2026-12-17)
+
+Issue #863 is the CSV sibling of the YAML scalar fix recorded in v0.14.1 (`CHANGELOG.md:2138-2140`):
+`pyrs-schema`'s `text_holds_an_unemittable_char` (`crates/pyrs-schema/src/schema.rs:331-336`)
+already quotes U+FEFF because granit drops a plain one at document start, but the CSV writer's
+`must_quote` (`crates/pyrs-csv/src/writer.rs:297-305`) quoted only the delimiter, quote, `CR`, `LF`
+and edge blanks. `parser.rs:160` strips a document-leading BOM unconditionally. So
+`from_csv("\"\u{feff}\",\n1,2\n")` reads two distinct columns, `to_csv_text` writes the first name
+plain at byte zero, and the next read strips it into two empty names and refuses with `E-CSV-003`.
+Each further round loses one BOM of a leading chain.
+
+**Why the reader cannot tell the two apart.** The bytes
+`ef bb bf 2c 0a 31 2c 32 0a` are both "document BOM + two empty header names" (measured:
+`E-CSV-003`) and "first column name is U+FEFF + an empty name". There is no character class that
+separates a marker BOM from a BOM that is data, and a "try both, keep the one that parses"
+reader would silently repair `from_csv("\u{feff}a,a\n1,2\n")`, which currently refuses with
+`E-CSV-003` as promised at `parser.rs:29-30`. A reader-side fix is therefore not available at the
+pure-text layer; the defect has to be prevented on the write side.
+
+**Fix and family.** One line in `must_quote`: `text.contains('\u{feff}')`. It is reached through
+`write_cell`, the single outlet for both column names and values (`writer.rs:172` and `:243`), so a
+BOM-bearing value that lands at byte zero in a headerless row is covered too; a first-header-only
+patch would leave that case open. This adds no configuration and does not touch `parser.rs:160` or
+`a_byte_order_mark_is_stripped`, so the document marker and the `007` plain-name contract both
+survive. `007` still writes as `007`; the quoting change is syntax, not AST text.
+
+**Fuzz coupling.** Both CSV targets had excluded U+FEFF at the entry precisely because of this
+defect. The exclusion is gone and four seeds are committed: each target gets
+`bom-first-name.seed` (11 bytes `22 ef bb bf 22 2c 0a 31 2c 32 0a`, the red/green case) and
+`bom-document.seed` (7 bytes `ef bb bf 61 0a 31 0a`). A bare `ef bb bf 2c ...` seed was rejected:
+the reader refuses it, so `SKIP_ON_REFUSAL` plus `reaches()` would make it a seed-reach blind spot.
+Mutation: removing the new `must_quote` term reddens the new writer and parser tests and makes
+both replay bodies panic at `from_csv(&S1)` with `duplicate header column "" at line 1`; restoring
+it returns all green. `seed_reach` stays at 5 passed with an empty registry.
+`quality_matrix.py --write-rows` moves 1182 -> 1184 Rust tests and 373 -> 377 seeds, with
+`--check-rows` green afterwards; the CSV row stays `yes / yes`. No baseline, tolerance, quality
+hole or non-CSV engine moved.

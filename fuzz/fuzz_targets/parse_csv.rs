@@ -26,16 +26,13 @@
 //! multiply the state `seed_reach::reaches` must describe, and it asserts a different byte
 //! contract from the default one this target guards.
 //!
-//! U+FEFF is excluded **at the entry**, after UTF-8 decoding and before the first `from_csv`.
-//! This is input narrowing, not a weakened assertion: it is a known, independent defect (T2)
-//! that this PR deliberately does not fix. `from_csv_with_options` strips a document-leading
-//! BOM unconditionally (`parser.rs:160`) while the writer's `must_quote` does not treat U+FEFF
-//! specially (`writer.rs:275-305`). So `"\u{feff}",\n1,2\n"` writes back with the BOM still at
-//! byte zero, which the reader then strips as a *document* BOM, leaving two empty header
-//! names and refusing with `E-CSV-003`. Feeding that shape through this target would report
-//! a bug outside its promise. BOM-at-start of an input that is genuinely a document BOM is
-//! covered by `parser.rs:532-536`; seeds with U+FEFF are forbidden so the exclusion cannot
-//! become a seed-reach blind spot. The defect is filed separately.
+//! U+FEFF needs no narrowing at the entry. The reader still strips a document-leading BOM
+//! (`parser.rs:160`), but the writer now quotes a U+FEFF wherever it appears in a field
+//! (`writer.rs::must_quote`), so a first column name that *is* a BOM is written as
+//! `"\u{feff}",...` and re-read as that name instead of as a document mark. The
+//! `"\u{feff}",\n1,2\n` shape - once a known defect that had to be excluded - is now a seed
+//! (`bom-first-name.seed`) and asserts this target's promise. A genuine document BOM is
+//! still stripped, covered by `parser.rs:532-536` and by `bom-document.seed`.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -45,11 +42,6 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
-    // Known independent defect T2: a first-column BOM is written at document start and then
-    // stripped on re-read. Narrow the input, never the assertion; see the module docs.
-    if text.contains('\u{feff}') {
-        return;
-    }
     let Ok(node) = from_csv(text) else {
         return; // typed rejection is a pass
     };

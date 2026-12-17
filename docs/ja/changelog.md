@@ -24,12 +24,21 @@ status: new
   書き出し側が自らのリーダーの木を拒む場合はバグです。`csv_roundtrip.rs` は正規化後の
   固定点を要求し、TOML の一段 `S1 == S2` ではなく `S2 == S3` と `A1 == A2` を主張します。
   空フィールドは空行として書き出され再読時に飛ばされるため、`a\n""\n` は初回だけ漂移します。
-  両 target は入口で U+FEFF 入力を絞ります — BOM の二重識別という別案件の既知の欠陥で、
-  入力の絞り込みであり主張の緩和ではありません。品質マトリクスの CSV は fuzz parse と
+  U+FEFF は入口で絞り込む必要がなくなりました — writer が plain フィールドのままでは
+  保持できない文字として引用するようになったため、`bom-first-name.seed` が主張まで到達します。
+  品質マトリクスの CSV は fuzz parse と
   fuzz round trip の両方が `yes` となり、両 target は CI matrix、seed、seed_reach に登録済みです。
 
 #### 修正
 
+- **U+FEFF という名前の CSV 列が文書マークに化けなくなった** — `must_quote` は区切り文字、
+  引用符、改行、端の空白を引用していましたが U+FEFF は対象外でした。そのため BOM 自体が
+  最初の列名である場合、byte 0 にそのまま書き出され、次回の読み取りで文脈 BOM として
+  剥がされ、結果として二つの空列名が `E-CSV-003` で拒否されていました（issue #863）。
+  現在は writer がフィールド中の U+FEFF を常に引用します（`pyrs-schema` が YAML スカラーに
+  適用しているのと同じ規則）。これにより `"\u{FEFF}",\n1,2\n` は CSV → AST → CSV → AST
+  を往復しても保たれ、本物の文書 BOM は引き続き剥がされます。二つの CSV fuzz target から
+  U+FEFF の入力絞り込みを除き、BOM seed を追加しました。
 - **タグなしの alias キーが writer に重複キーを書かせなくなった** — 2 番目の null キーによって
   `push_node` がアンカー定義を持つ値のペアを捨てると、`repair_orphaned_anchors` がその定義を
   キー位置の alias にインライン化していました。再構築されたマップには元の `k` とインライン化
