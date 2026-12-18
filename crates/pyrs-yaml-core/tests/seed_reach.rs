@@ -3,9 +3,10 @@
 //! Each target in `SKIP_ON_REFUSAL` opens its body with a typed refusal as a pass: `yaml_roundtrip`
 //! and `edit_yaml` `return` when `parse` refuses, `json_roundtrip` and `parse_json` `continue` when
 //! all three JSON dialects refuse, `toml_roundtrip` and `parse_toml` when both TOML gates refuse,
-//! `parse_csv` and `csv_roundtrip` when `pyrs_csv::from_csv` refuses, and `xml_roundtrip` when
-//! `pyrs_xml::from_xml` or the writer refuses. Every assertion in those nine files sits behind
-//! that guard, so a seed whose document is refused there replays clean
+//! `parse_csv` and `csv_roundtrip` when `pyrs_csv::from_csv` refuses, `xml_roundtrip` when
+//! `pyrs_xml::from_xml` or the writer refuses, and `parse_ini` / `ini_roundtrip` when
+//! `pyrs_ini::ini_to_node` or the writer refuses. Every assertion in those eleven files sits
+//! behind that guard, so a seed whose document is refused there replays clean
 //! under `-runs=0` with the writer promise it was filed for never asked of it, while the corpus
 //! total still counts it and the matrix row still credits the target.
 //!
@@ -14,9 +15,9 @@
 //! from coming back. The ten lines it carried until 2026-11-17 were closed by re-mining nine inputs
 //! into documents one gate reads and moving the tenth, the duplicate-key refusal fixture, to
 //! `parse_yaml`, where a refused input is the question the target asks. The list is empty now, and
-//! that emptiness is a measurement: the counterexample test below keeps `reaches` refusing the two
-//! shapes those inputs pinned, and a target whose seed directory went missing is refused rather
-//! than read as clean.
+//! that emptiness is a measurement: the counterexample test below keeps `reaches` refusing five
+//! known shapes - the INI continuation-line and key-before-section refusals among them - and a
+//! target whose seed directory went missing is refused rather than read as clean.
 //!
 //! This asks each target's own question of its own seeds - the same engine calls, including both TOML
 //! gates, which no Python surface offers - and refuses when the set of unreachable seeds differs
@@ -32,8 +33,8 @@
 //!
 //! The set of targets read is checked against the corpus, not trusted: `fuzz/seeds` is the
 //! authority, and `every_seed_corpus_is_walked_or_explained` refuses a directory that is neither in
-//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured after the XML write-back targets landed:
-//! thirteen seed directories, nine walked and four explained. Without that pair a fourteenth target would
+//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured after the INI write-back targets landed:
+//! fifteen seed directories, eleven walked and four explained. Without that pair a sixteenth target would
 //! replay clean and reach no assertion - the exact hole this file exists to close - while every
 //! number here stayed green, because a hand-written list cannot notice a corpus it never heard of.
 
@@ -46,7 +47,7 @@ use pyrs_yaml_core::parser::yaml::Schema;
 
 /// The targets that skip their whole body on a typed refusal.
 ///
-/// Why the three in `EXPLAINED_ABSENT` need no reach check lives there, next to the list that keeps
+/// Why the four in `EXPLAINED_ABSENT` need no reach check lives there, next to the list that keeps
 /// them from being silently forgotten. `parse_json` and `parse_toml` are here for the reason the
 /// round-trip targets are: both loop over the dialects (or the two TOML gates) and `continue` when a
 /// parse refuses, so a seed no dialect accepts runs no writer and asserts nothing.
@@ -64,7 +65,7 @@ use pyrs_yaml_core::parser::yaml::Schema;
 /// cannot make. Before the replay existed the gap was measured instead: with the harness
 /// instrumented to panic at each precondition and every seed replayed in its own process, 62 of 62
 /// seeds reached an assertion (ledger (jm) carries that method).
-const SKIP_ON_REFUSAL: [&str; 9] = [
+const SKIP_ON_REFUSAL: [&str; 11] = [
     "yaml_roundtrip",
     "edit_yaml",
     "json_roundtrip",
@@ -74,6 +75,8 @@ const SKIP_ON_REFUSAL: [&str; 9] = [
     "parse_csv",
     "csv_roundtrip",
     "xml_roundtrip",
+    "parse_ini",
+    "ini_roundtrip",
 ];
 
 /// The seed corpora this gate does not walk, each for the reason its target needs no reach check.
@@ -108,6 +111,11 @@ fn reaches(target: &str, document: &[u8]) -> bool {
         }
         "parse_csv" | "csv_roundtrip" => pyrs_csv::from_csv(text).is_ok(),
         "xml_roundtrip" => pyrs_xml::from_xml(text).is_ok(),
+        // Both INI targets open with the same reader guard; their assertions
+        // (writer accepts the tree / writer settles) sit behind it. Note this
+        // is the reader predicate only: every reader-emitted shape is writable
+        // (D1-D4 included), so a writer refusal is not a reachable-input case.
+        "parse_ini" | "ini_roundtrip" => pyrs_ini::ini_to_node(text).is_ok(),
         _ => true,
     }
 }
@@ -129,7 +137,7 @@ fn seeds_of(target: &str, dir: &Path) -> Vec<(String, Option<Vec<u8>>)> {
             let raw = fs::read(&path).ok()?;
             // Only `edit_yaml` stores `document NUL script`: its harness parses up to that NUL and
             // returns at `fuzz/edit_driver.rs:386` when the separator is absent, so a seed without
-            // one reaches no assertion however well its document parses. The other seven targets
+            // one reaches no assertion however well its document parses. The other ten targets
             // are handed the whole byte string, and splitting theirs would measure a shorter input
             // than the assertion ever sees.
             let document = if target == "edit_yaml" {
@@ -154,7 +162,7 @@ fn corpus_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fuzz/seeds")
 }
 
-/// The unreachable seeds per target, and how many seeds the walk found in the eight targets at all -
+/// The unreachable seeds per target, and how many seeds the walk found in the eleven targets at all -
 /// the second number is what keeps the first one honest, because a walk that found nothing would
 /// otherwise report the same empty blind spot as a corpus that has none.
 fn measure() -> (BTreeMap<String, Vec<String>>, usize) {
@@ -179,13 +187,13 @@ fn render(map: &BTreeMap<String, Vec<String>>) -> String {
     let mut out = String::new();
     for line in [
         "Seeds that reach NO assertion, measured by `crates/pyrs-yaml-core/tests/seed_reach.rs` against",
-        "the engine call each of the nine targets opens with, where a typed refusal is a pass. Replaying",
+        "the engine call each of the eleven targets opens with, where a typed refusal is a pass. Replaying",
         "one of these inputs runs no writer and asks no round-trip promise. A line appears the moment an",
         "input stops reaching and drops when it is re-mined into a document that parses, or moved to a",
         "target that asks something of a refusal. An empty list is a measured state: the gate re-derives",
-        "it from the corpus on every `cargo nextest`, keeps `reaches` refusing three known shapes, and",
-        "refuses a target whose seed directory went missing. The XML round-trip target is one of the",
-        "nine: its assertions sit behind both a parse and a write guard. Regenerate:",
+        "it from the corpus on every `cargo nextest`, keeps `reaches` refusing five known shapes, and",
+        "refuses a target whose seed directory went missing. The XML round-trip target and the INI pair",
+        "are three of the eleven: their assertions sit behind parse and write guards. Regenerate:",
         "  SEED_REACH_UPDATE=1 cargo test -p pyrs-yaml-core --test seed_reach",
     ] {
         out.push_str(&format!("# {line}\n"));
@@ -366,10 +374,12 @@ fn every_seed_corpus_is_walked_or_explained() {
 
 /// `reaches` must still say no to a document its reader refuses.
 ///
-/// The registry is empty, so an always-true `reaches` would leave the measurement agreeing with the
-/// file while nothing reached anything. These are the two refusals the closed lines pinned - the
-/// TOML depth guard and the duplicate-key refusal - asked directly instead of through a corpus
-/// whose inputs were re-mined.
+/// An always-true `reaches` would leave the measurement agreeing with the file while nothing
+/// reached anything. These are the refusals the closed lines pinned - the TOML depth guard, the
+/// duplicate-key refusal, the XML declaration guard, and the INI key-before-section and
+/// continuation-line (`malformed INI line`) guards - asked directly instead of through a corpus
+/// whose inputs were re-mined. A refused input cannot reach a writer assertion, so these live
+/// here rather than as unreachable seeds that would open a `seed-unreachable` hole.
 #[test]
 fn reach_counterexamples_survive_the_remining() {
     let deep = format!("{} = 1\n", vec!["a"; 1100].join("."));
@@ -388,6 +398,28 @@ fn reach_counterexamples_survive_the_remining() {
     assert!(
         !reaches("xml_roundtrip", b"<?xml version='1.1'?><a/>"),
         "the XML declaration guard is gone"
+    );
+    // A key before any section is refused by `ini_to_node` with the frozen
+    // "INI key before any section" string - the guard both INI targets open
+    // with, checked against both arms so a copied-but-wrong predicate reddens.
+    assert!(
+        !reaches("parse_ini", b"a=1\n"),
+        "the INI key-before-section guard is gone"
+    );
+    assert!(
+        !reaches("ini_roundtrip", b"a=1\n"),
+        "the INI key-before-section guard is gone"
+    );
+    // The A3 continuation refusal is the typed guard whose error string is
+    // frozen as "malformed INI line: two"; it is the other half of the INI
+    // reader's refusal surface and must not drift into an accepted seed.
+    assert!(
+        !reaches("parse_ini", b"[s]\na=one\n  two\n"),
+        "the INI continuation-line guard is gone"
+    );
+    assert!(
+        !reaches("ini_roundtrip", b"[s]\na=one\n  two\n"),
+        "the INI continuation-line guard is gone"
     );
 }
 

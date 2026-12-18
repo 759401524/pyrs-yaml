@@ -73,6 +73,11 @@ pyrs-json = { path = "../pyrs-json", version = "0.20.2", default-features = fals
 pyrs-toml = { path = "../pyrs-toml", version = "0.20.2", default-features = false }
 pyrs-csv = { path = "../pyrs-csv", version = "0.20.2", default-features = false }
 pyrs-xml = { path = "../pyrs-xml", version = "0.20.2", default-features = false }
+# `seed_reach.rs` asks the two INI targets' own question of their seeds: its
+# `reaches()` arms call `ini_to_node` directly. The INI engine uses `std` and
+# declares no `std` feature, so there is no `default-features = false` form to
+# add here (unlike the three engines above); it is dev-only, off the lib graph.
+pyrs-ini = { path = "../pyrs-ini", version = "0.20.2" }
 proptest = "1.5"
 similar = "3"
 pyrs-ast = { path = "../pyrs-ast", version = "0.20.2", default-features = false, features = ["test-strategy"] }

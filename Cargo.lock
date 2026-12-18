@@ -911,6 +911,7 @@ dependencies = [
  "pyrs-csv",
  "pyrs-direct-gate",
  "pyrs-event",
+ "pyrs-ini",
  "pyrs-json",
  "pyrs-schema",
  "pyrs-toml",
