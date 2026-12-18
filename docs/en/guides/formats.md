@@ -119,8 +119,11 @@ messages instead of silently losing data:
 A table, not a document: the header row names the columns, and every data
 record becomes a mapping. Cells are typed against the YAML core schema, so
 `42` is an integer and `true` a boolean — while the cell's **source text**
-is what travels, so a CSV → YAML → CSV round trip reproduces the original
-bytes:
+is what travels, so a CSV → YAML → CSV round trip preserves the source text
+of every cell. Byte-for-byte reproduction holds on the canonical spelling
+subset (see the behavior notes below); a whole blank record is skipped on
+re-read, so that one-shot text equality is not a global contract — the
+pipeline settles after one normalisation round:
 
 ```python title="CSV input"
 import pyrs_yaml
@@ -141,10 +144,14 @@ Behavior notes:
 - a leading UTF-8 BOM is stripped, and CRLF and LF are both accepted;
 - an empty cell is null; a cell with a leading zero keeps its spelling
   (`007` stays `007`) and resolves to an integer;
-- the engine's own round trip is byte-for-byte; through the YAML *text* hop
-  three things normalize — CRLF becomes LF, a BOM is stripped and not written
-  back, and an empty cell and a cell spelled `null` are the same document,
-  because YAML has one null spelling;
+- the engine's own round trip is byte-for-byte **on the canonical spelling
+  subset** — a fixture written in CRLF round-trips when its line terminator is
+  read with the input, and a leading BOM is compared after being stripped;
+  through the YAML *text* hop three things normalize — CRLF becomes LF, a BOM
+  is stripped and not written back, and an empty cell and a cell spelled
+  `null` are the same document, because YAML has one null spelling; a *whole*
+  blank record is skipped on re-read, so one-shot text equality is not a
+  global contract — the pipeline settles after one normalisation round;
 - quoting is syntax here, not a type assertion: a cell written `"true"` is inferred as a
   boolean, so quoting is not preserved through the text hop. Use `--no-infer` (or
   `infer=False`) when every cell must stay a string; the same applies to a string that
