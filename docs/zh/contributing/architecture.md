@@ -52,7 +52,7 @@ graph TB
 | `pyrs-json` | L2 | JSON、JSONC 与 JSON5，带无树事件生产者 |
 | `pyrs-toml` | L2 | TOML，带无树事件生产者 |
 | `pyrs-csv` | L2 | 原生 CSV 与 TSV |
-| `pyrs-xml` | L2 | 只读 XML |
+| `pyrs-xml` | L2 | 双向 XML |
 | `pyrs-yaml` | L3 | PyO3 绑定，同时构建为 `cdylib` 与 `lib` |
 | `pyrs-yaml-cli` | L3 | `pyq` 命令，直接链接引擎 |
 
@@ -78,7 +78,7 @@ YAML 核心并不拥有第二套 AST。在 `crates/pyrs-yaml-core/src/lib.rs:37`
 | JSON | `pyrs-json` | JSON、JSONC、JSON5 | 交换辐条，带无树事件生产者 |
 | TOML | `pyrs-toml` | TOML | 交换辐条，带无树事件生产者 |
 | CSV | `pyrs-csv` | CSV、TSV | 原生交换辐条 |
-| XML | `pyrs-xml` | XML | 只读交换辐条 |
+| XML | `pyrs-xml` | XML | 双向交换辐条 |
 
 枢纽拥有解析器、往返序列化器、保留注释的编辑原语以及基于 splice 的文本拼装。
 内存映射读取路径是可选特性，不是默认行为。国际化消息与运行时 schema 路径仅支持 `std`。
@@ -90,7 +90,7 @@ graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML 枢纽"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
-    XML["pyrs-xml<br/>XML，只读"] --> HUB
+    XML["pyrs-xml<br/>XML，双向"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]
 ```

@@ -161,9 +161,10 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 
 ## XML
 
-読み取り専用です。このスライスでは XML から YAML へ変換するだけで、逆向きはありません。
+双方向です。XML から YAML へ変換し、`to_xml` で編集済みハブを書き戻せます。
 要素、属性、コメント、 processing instruction、文字データは保持され、XML 宣言、BOM、
 CDATA の区切り、実体の綴り、自己閉じ形、属性の引用符スタイル、属性間の空白は正規化されます。
+したがって約束は木レベルの定点であり、バイト単位の一致ではありません。
 
 ```python title="XML 入力"
 import pyrs_yaml
@@ -173,6 +174,9 @@ values = pyrs_yaml.load_xml('<root id="7"><name>Ada</name></root>')
 
 yaml_text = pyrs_yaml.from_xml("<root><item>a</item><item>b</item></root>")
 # root:\n  item:\n    - a\n    - b\n
+
+xml_text = pyrs_yaml.to_xml(yaml_text)
+# <root><item>a</item><item>b</item></root>
 ```
 
 動作の注意点:
@@ -185,7 +189,11 @@ yaml_text = pyrs_yaml.from_xml("<root><item>a</item><item>b</item></root>")
   実体展開も外部参照もありません。
 - `comments=False` / `pi=False`（CLI では `--no-comments` / `--no-pi`）で該当部分を
   捨てられます。
-- CLI 動詞は `pyq from-xml` のみです。`to-xml` や `to_xml` はありません。
+- CLI は `pyq from-xml` で読み、`pyq to-xml` でハブを書き戻します。
+- 書き込めない形状は `xml-serialize-error` の `E-XML-015`..`E-XML-018` で拒否され、
+  読み取り拒否は従来どおり `xml-parse-error` です。
+- 往復は木レベル（`R(W(t)) == C(t)`、N1–N8）とテキストレベルの定点
+  （`W(R(W(R(x)))) == W(R(x))`）であり、バイト単位ではありません。
 
 ## INI
 

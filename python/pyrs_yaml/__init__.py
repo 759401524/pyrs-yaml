@@ -85,6 +85,7 @@ from .pyrs_yaml import (
     set_language,
     to_csv,
     to_toml,
+    to_xml,
     validate_custom_types,
 )
 from .pyrs_yaml import (
@@ -502,6 +503,7 @@ __all__ = [
     "set_language",
     "to_csv",
     "to_toml",
+    "to_xml",
     "validate_custom_types",
 ]
 

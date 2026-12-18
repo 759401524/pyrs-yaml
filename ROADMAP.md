@@ -261,19 +261,23 @@ No item is open. The closed ones, each with its record:
 
 ### Named but not open
 
-Two capabilities appear in the docs but have no scope and no version commitment. They are named
-here so a reader can tell the difference between "not done yet" and "not on the roadmap":
+One capability appears in the docs but has no scope and no version commitment. It is named here
+so a reader can tell the difference between "not done yet" and "not on the roadmap":
 
-- **XML write-back** (`to_xml` / `pyq to-xml`) is slice 3. The `+`-prefixed key convention is locked
-  by the read-only design, but opening a writer would move golden fixtures, four-locale docs and the
-  stubs together. See [`docs/dev/xml-read-only-design.md`](docs/dev/xml-read-only-design.md) §10.
 - **INI writing** stays with the user's tools. INI has no official grammar; this project reads it
   through `configparser.RawConfigParser` in strict mode, and writing it would mean inventing one.
   See [`docs/en/guides/formats.md`](docs/en/guides/formats.md) §INI.
 
-Neither is a deferred item on the two-review clock: both are outside the roadmap until a measured
-need and a scope are written. The reasoning is recorded in
+It is not a deferred item on the two-review clock: it is outside the roadmap until a measured need
+and a scope are written. The reasoning is recorded in
 [`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) `(ne)`.
+
+**XML write-back is no longer named-only.** `to_xml` / `pyq to-xml` now ship on this branch with a
+layered round-trip contract (byte-exact is explicitly refused; tree-level C1 and text-level C2 are
+asserted), the `+`-prefix convention unchanged, and the version choice left for a later decision
+once implementation has landed. The derivation replaces the slice-3 note above and lives in
+[`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) and
+`docs/dev/xml-writer-design.md` (the slice-3 specification carried in this delivery).
 
 **Committed and shipped**: v0.11.0 through v0.18.0. Each scope's table ends
 [`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md), and the release entries are in

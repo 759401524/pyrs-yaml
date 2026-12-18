@@ -152,8 +152,9 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 
 ## XML
 
-只读：本切片只把 XML 转成 YAML，不做反向。元素、属性、注释、处理指令和字符数据会保留，
-XML 声明、BOM、CDATA 分隔符、实体拼写、自闭合形式、属性引号风格与属性间空白会被规范化掉。
+双向：XML 可转成 YAML，`to_xml` 也能把编辑后的枢纽写回。元素、属性、注释、处理指令和字符数据
+会保留，XML 声明、BOM、CDATA 分隔符、实体拼写、自闭合形式、属性引号风格与属性间空白会被规范化掉；
+因此写回承诺的是树级定点，而不是逐字节复现。
 
 ```python title="XML 输入"
 import pyrs_yaml
@@ -163,6 +164,9 @@ values = pyrs_yaml.load_xml('<root id="7"><name>Ada</name></root>')
 
 yaml_text = pyrs_yaml.from_xml("<root><item>a</item><item>b</item></root>")
 # root:\n  item:\n    - a\n    - b\n
+
+xml_text = pyrs_yaml.to_xml(yaml_text)
+# <root><item>a</item><item>b</item></root>
 ```
 
 行为要点：
@@ -173,7 +177,11 @@ yaml_text = pyrs_yaml.from_xml("<root><item>a</item><item>b</item></root>")
 - DTD、`<!ENTITY` 和未声明的 `&name;` 会以稳定的 `E-XML-*` 代码被拒绝：没有实体展开，
   也没有外部读取。
 - `comments=False` / `pi=False`（CLI 对应 `--no-comments` / `--no-pi`）可丢弃相应部分。
-- CLI 动词只有 `pyq from-xml`；没有 `to-xml` 或 `to_xml`。
+- CLI 中 `pyq from-xml` 读取 XML，`pyq to-xml` 写回枢纽。
+- 无法写回的枢纽形状会以 `E-XML-015`..`E-XML-018` 通过 `xml-serialize-error` 拒绝；
+  读取拒绝仍使用 `xml-parse-error`。
+- 往返是树级（`R(W(t)) == C(t)`，N1–N8）与文本级定点（`W(R(W(R(x)))) == W(R(x))`），
+  不承诺逐字节一致。
 
 ## INI
 

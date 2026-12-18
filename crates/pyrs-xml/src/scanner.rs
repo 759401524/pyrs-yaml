@@ -115,7 +115,7 @@ pub(crate) fn is_name_char(c: char) -> bool {
     is_name_start(c) || matches!(u, 45 | 46 | 48..=57 | 0xB7 | 0x300..=0x36F | 0x203F..=0x2040)
 }
 
-fn is_valid_xml_char(code: u32) -> bool {
+pub(crate) fn is_valid_xml_char(code: u32) -> bool {
     code == 0x9
         || code == 0xA
         || code == 0xD

@@ -787,13 +787,12 @@ fn from_xml_refuses_a_dtd_with_exit_one() {
 }
 
 #[test]
-fn to_xml_is_not_a_subcommand() {
-    let (code, out, err) = run(&["to-xml", "-"]);
-    assert_eq!(code, Some(2), "{err}");
-    assert!(out.is_empty(), "{out}");
-    // An unknown first word falls into the compatibility shell, which
-    // refuses it by name with exit 2; no XML document is ever emitted.
-    assert!(err.contains("pyq:"), "{err}");
+fn to_xml_is_a_subcommand() {
+    let (code, out, err) = run_with_stdin(&["to-xml", "-"], "r:\n  a: 1\n  b: two\n");
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "<r><a>1</a><b>two</b></r>", "{out}");
+    assert!(err.is_empty(), "{err}");
+    assert!(pyrs_xml::from_xml(&out).is_ok(), "{out}");
 }
 
 #[test]
@@ -867,14 +866,18 @@ fn a_misspelled_native_command_suggests_the_verb() {
 }
 
 #[test]
-fn to_xml_still_refuses_without_a_suggestion() {
-    // XML is read-only in this slice: `to-xml` must keep its documented
-    // refusal even though it is two edits from the real `to-toml` verb.
-    let (code, out, err) = run(&["to-xml"]);
-    assert_eq!(code, Some(2), "{err}");
+fn to_xml_refusals_are_typed_and_a_typo_gets_a_hint() {
+    // A sequence is not a document mapping, so the writer refuses it with its
+    // own stable code instead of inventing a root element.
+    let (code, out, err) = run_with_stdin(&["to-xml", "-"], "- 1\n- 2\n");
+    assert_eq!(code, Some(1), "{err}");
     assert!(out.is_empty(), "{out}");
-    assert!(err.contains("pyq:"), "{err}");
-    assert!(!err.contains("did you mean"), "{err}");
+    assert!(err.contains("E-XML-015"), "{err}");
+
+    // The command is native now, so a near-miss points at it.
+    let (code, _, err) = run(&["to-xm"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("did you mean 'to-xml'"), "{err}");
 }
 
 #[test]

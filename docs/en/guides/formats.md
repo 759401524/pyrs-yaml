@@ -166,10 +166,11 @@ csv_text = pyrs_yaml.to_csv("- name: web-1\n  port: 8080\n")
 
 ## XML
 
-Read-only: XML goes into YAML, never the other way in this slice. Elements,
-attributes, comments, processing instructions and character data are kept;
-the XML declaration, BOM, CDATA delimiters, entity spelling, self-closing form,
-attribute quote style and inter-attribute whitespace are normalised away.
+Bidirectional: XML goes into YAML and `to_xml` writes the edited hub back.
+Elements, attributes, comments, processing instructions and character data are
+kept; the XML declaration, BOM, CDATA delimiters, entity spelling, self-closing
+form, attribute quote style and inter-attribute whitespace are normalised away.
+The writer therefore promises a settled tree, not byte-identical input.
 
 ```python title="XML input"
 import pyrs_yaml
@@ -179,6 +180,9 @@ values = pyrs_yaml.load_xml('<root id="7"><name>Ada</name></root>')
 
 yaml_text = pyrs_yaml.from_xml("<root><item>a</item><item>b</item></root>")
 # root:\n  item:\n    - a\n    - b\n
+
+xml_text = pyrs_yaml.to_xml(yaml_text)
+# <root><item>a</item><item>b</item></root>
 ```
 
 Behavior notes:
@@ -192,7 +196,11 @@ Behavior notes:
   `E-XML-*` code: there is no entity expansion and no external fetch;
 - `comments=False` / `pi=False` (CLI `--no-comments` / `--no-pi`) drop the
   corresponding parts;
-- `pyq from-xml` is the only CLI verb -- there is no `to-xml` or `to_xml`.
+- `pyq from-xml` reads XML and `pyq to-xml` writes the hub back;
+- unwritable hub shapes are refused with `E-XML-015`..`E-XML-018` through
+  `xml-serialize-error`, while read refusals still use `xml-parse-error`;
+- the round trip is tree-level (`R(W(t)) == C(t)`, N1–N8) and text-level
+  (`W(R(W(R(x)))) == W(R(x))`), never byte-level.
 
 ## INI
 

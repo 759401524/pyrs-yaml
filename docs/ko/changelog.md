@@ -18,6 +18,18 @@ status: new
 
 #### 추가
 
+- **XML 쓰기 복원 개방: `to_xml` 과 `pyq to-xml`** — XML 스포크가 양방향이 되었습니다.
+  `pyrs-xml`에 `no_std` 기록기를 추가해 허브의 단일 루트 `+` 접두사 매핑을 결정적인
+  한 줄 XML로 렌더링합니다. 속성은 삽입 순서, 항상 이중 인용 부호, 빈 요소는 `<e/>`입니다.
+  왕복은 바이트 단위가 아니라 계층형 계약입니다: C0는 판독기가 정규화하는 일곱 가지
+  표기를 명시적으로 포기하고, C1은 닫힌 N1–N8 규칙에서 `R(W(t)) == C(t)`를,
+  C2는 `W(R(W(R(x)))) == W(R(x))`와 출력이 항상 판독기에 수용됨을 보장합니다.
+  쓸 수 없는 형태는 `E-XML-015`..`E-XML-018`로 거부되고, `is_parse_error()`는
+  14개의 읽기 코드와 4개의 쓰기 코드를 구분합니다. Python 바인딩은 네 언어의 새
+  `xml-serialize-error`로 후자를 보고합니다. 새 `xml_roundtrip` fuzz, N1–N8 property,
+  옵션 행렬, ElementTree 비교, spec 표와 fixture 삼중항이 이 약속을 지킵니다.
+  품질 매트릭스의 XML `fuzz round trip`은 `yes`입니다. 이번 변경에서는 버전을 올리지 않습니다.
+
 - **XML에 parse-only fuzz target 추가** — `fuzz/fuzz_targets/parse_xml.rs`는 모든 UTF-8
   바이트 스트림에 두 가지 질문을 던집니다. 기본 제한(깊이 256 / 노드 100만)의
   `from_xml`과, 엄격한 제한(깊이 1 / 노드 3)의 `from_xml_with_options`입니다.

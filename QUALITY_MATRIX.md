@@ -22,9 +22,9 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,184 Rust `#[test]`, 2,445 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| unit / integration | 1,205 Rust `#[test]`, 2,455 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
 | property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
-| fuzz | 12 targets, 380 seeds of which 237 are `former-crash-*`, thinnest 3 (`parse_xml`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
+| fuzz | 13 targets, 384 seeds of which 237 are `former-crash-*`, thinnest 3 (`parse_xml`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
 **The ninth target drives a *change*, not a document.** The eight before it hand the engine text to
 parse or a tree to write; the layer that rewrites one region of a document - `doc.set()`, the `pyq`
@@ -103,7 +103,7 @@ Per-format matrix, derived by `format_matrix()` and asserted cell-by-cell agains
 | TOML | yes | yes | yes | yes | yes | yes |
 | CSV | yes | yes | yes | yes | yes | yes |
 | INI | yes | yes | no | n/a | n/a | yes |
-| XML | yes | yes | yes | n/a | yes | yes |
+| XML | yes | yes | yes | yes | yes | yes |
 | JSON Schema validation | no | yes | no | n/a | n/a | yes |
 | Schema rule language | yes | yes | yes | n/a | n/a | yes |
 
@@ -133,10 +133,13 @@ owns the grammar. The fuzz pair uses the default API only; delimiter, header and
 stay with the property and spec-table tiers. None of that is a claim that CSV is defended exactly
 as TOML is.
 
-**XML's property cell measures what a reader-only engine can promise.** There is no `to_xml` and no
-byte round trip, so that cell stays `n/a`; `tests/test_property_xml.py` instead asks an arbitrary
-well-formed document to give `from_xml` and `load_xml` the same value graph, and a malformed one to
-be refused by both. This closes the asymmetry with CSV without inventing a writer.
+**XML's round-trip cell is layered, not byte-exact.** `to_xml` exists, so
+`fuzz/fuzz_targets/xml_roundtrip.rs` asks the measurable promise: a writer output is re-accepted by
+the reader and `W(R(W(R(x)))) == W(R(x))`. Byte-level `W(R(x)) == x` is explicitly not promised —
+the declaration, BOM, CDATA delimiters, entity spelling, self-closing form, quote style and
+inter-attribute whitespace are all normalised away. `tests/test_property_xml.py` adds the tree-level
+C1 assertion `R(W(t)) == C(t)` over the closed N1–N8 rules, with every sample asserted rather than
+guarded, and covers the default/comments-off/PI-off option matrix under its narrowed contract.
 
 **There are two schema surfaces, and both are now judged from outside.** `Document.validate()`
 accepts JSON Schema and delegates evaluation to Python's `jsonschema`, keeping the AST-to-instance conversion, schema
@@ -653,14 +656,14 @@ figure. Drift of that kind is
 not noise; each time it was a property of the method that has now been closed. Three things follow, and
 all three have now happened. `.github/workflows/ir-baseline.yml` regenerates the numbers
 with the steps the enforcing job uses, which is where every value in `.ci/ir-baseline.json` comes
-from — fifty-eight of them, since the binding harness joined, since each cross-format
+from — sixty of them, since the binding harness joined, since each cross-format
 bridge grew its reader, since the event path got a number of its own (`stream_medium`, added to
 price the scalar-ownership ruling in `docs/dev/event-stream.md` rather than argue it), since
 those bridges grew a long-value twin at both ends, since the long-value shape then reached the
 two dialect bridges as well, since the event path grew that same long-value twin (`stream_long_strings`,
 which costs 8.26% more than `stream_medium` on the very same eight records), since the
 line-delimited route grew a pair of its own (`documents_short_strings` and `documents_long_strings`,
-the same eight records at value widths of 9 and 256 - 65,603,789<!-- ir-floor: documents_short_strings --> against 108,173,747<!-- ir-floor: documents_long_strings -->, so the long
+the same eight records at value widths of 9 and 256 - 65,673,595<!-- ir-floor: documents_short_strings --> against 108,243,553<!-- ir-floor: documents_long_strings -->, so the long
 body costs 1.55x the short one on that route), since the TOML loader's own route joined
 (`load_toml_medium` and `load_toml_long_strings`, driven through `bench_load_toml` on the row the file
 keys `20261023.334.3` at 144,902,515<!-- ir-floor: load_toml_medium @ 20261023.334.3 --> and
@@ -681,12 +684,12 @@ the third hot computation `AGENTS.md` names had no floor at all, because no scen
 (`stream_json_medium` and `stream_json_stop`, the second stopped a quarter into the first): the
 cancellation half that `parse_stream(..., on_event=...)` sells had no number either, and one number
 alone cannot tell a slower prefix from a slower whole, which is why the pair exists; and since the
-writer's note shape joined (`serialize_note_flow`, 61,233,980<!-- ir-floor: serialize_note_flow -->) and the dialect writers' note shape
-with it (`to_jsonc_notes` 13,457,871<!-- ir-floor: to_jsonc_notes -->, `to_json5_notes` 13,629,896<!-- ir-floor: to_json5_notes --> and their reader twins `from_jsonc_notes` 51,034,264<!-- ir-floor: from_jsonc_notes --> and `from_json5_notes` 51,214,264<!-- ir-floor: from_json5_notes -->, one six-note document through
+writer's note shape joined (`serialize_note_flow`, 61,235,837<!-- ir-floor: serialize_note_flow -->) and the dialect writers' note shape
+with it (`to_jsonc_notes` 13,455,736<!-- ir-floor: to_jsonc_notes -->, `to_json5_notes` 13,627,736<!-- ir-floor: to_json5_notes --> and their reader twins `from_jsonc_notes` 51,134,029<!-- ir-floor: from_jsonc_notes --> and `from_json5_notes` 51,314,029<!-- ir-floor: from_json5_notes -->, one six-note document through
 each) — every YAML input the writer scenarios ran before them carries zero `#` and, in the five
 `serialize_*` rows, zero braces, so the flow-to-block demotion and both note lifts ran for no
 measured price until a scenario could reach them. The same fixture joined the two readers on the
-mirror gap: `parse_notes` 711,297,189<!-- ir-floor: parse_notes --> and `stream_notes` 580,037,674<!-- ir-floor: stream_notes -->,
+mirror gap: `parse_notes` 712,643,684<!-- ir-floor: parse_notes --> and `stream_notes` 580,031,615<!-- ir-floor: stream_notes -->,
 while the five `parse_*` rows and both document-carrying `stream_*` rows run over text holding zero
 `#`, so `comment.rs`'s scan, the receiver's note-owner decision and the pending-note carriage were
 priced where a note is written and nowhere it is read. One fixture, two routes, so what separates the
@@ -698,12 +701,12 @@ and 93,952,438 on the event route (+16.30 % and +19.37 %, which is 4,473 and 4,2
 note), and 31,022,014 of the first and 33,738,000 of the second sit in eight functions the note-free
 control never enters at all; `docs/dev/perf.md` names them. TOML grew both halves of the same pair on
 a fixture of its own, because a note there has a shape neither bridge shows:
-`to_toml_notes` 11,929,759<!-- ir-floor: to_toml_notes --> writes the six-note YAML document the two
+`to_toml_notes` 11,929,602<!-- ir-floor: to_toml_notes --> writes the six-note YAML document the two
 dialect writers write, so its number sits beside `to_jsonc_notes` and `to_json5_notes` as the same
-document through a third writer, and `from_toml_notes` 149,190,564<!-- ir-floor: from_toml_notes -->
+document through a third writer, and `from_toml_notes` 145,989,181<!-- ir-floor: from_toml_notes -->
 reads a seven-comment TOML document holding `MEDIUM_TOML`'s values and nothing else
 (`crates/pyrs-yaml-core/tests/ir_fixtures.rs` requires the two to render identical JSON), so that half is a measured pair
-rather than a named one: against `from_toml_medium` 121,011,155<!-- ir-floor: from_toml_medium --> the
+rather than a named one: against `from_toml_medium` 120,466,816<!-- ir-floor: from_toml_medium --> the
 seven comments cost 27,231,450 loop instructions, +22.51 % or 1,945 per comment once the harness's
 2,000 iterations are divided out, the comment bytes included. The attribution names where each half
 goes, re-profiled on this head: `pyrs_toml::writer::push_note_text` 14.98 % of the writer's loop — it
@@ -860,7 +863,7 @@ split compiled the identity code out of the default instance entirely (+0.58% / 
 one bounded inlining round confirming the residual is code shape, not instructions (+0.55% /
 +0.13%). The ruling then fixed the residual as the opt-in parameter's inherent API cost rather
 than waste inflation, and `safe_dump_small` re-pins to the enforcing-image measurement
-13,402,617<!-- ir-floor: safe_dump_small @ 20261129.29.1 --> (run 48089568216, three repeats agreeing to
+13,402,751<!-- ir-floor: safe_dump_small @ 20261129.29.1 --> (run 48089568216, three repeats agreeing to
 0.000%); `safe_dump_medium` held inside tolerance through all four rounds and its floor is
 untouched. The file's own rule — `generated_by` keys are exactly what `--update` writes, pinned
 by `test_ir_baseline_workflow.py` — is why the ruling's prose lives here and in the changelog

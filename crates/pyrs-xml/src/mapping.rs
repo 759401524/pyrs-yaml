@@ -349,7 +349,7 @@ pub(crate) fn xml_scalar(text: &str) -> CustomNode {
 
 /// Reserved keys are plain-safe by construction: `+` is not a YAML indicator,
 /// and none of the reserved spellings is a core/1.1 typed lexeme.
-fn reserved_key(name: &str) -> CustomNode {
+pub(crate) fn reserved_key(name: &str) -> CustomNode {
     scalar(name, false)
 }
 
@@ -360,7 +360,7 @@ fn attr_key(name: &str) -> CustomNode {
 /// An element name is a real name and may need quoting: a colon inside a
 /// QName, a leading indicator, or a typed-looking spelling would all change
 /// meaning if emitted plain.
-fn name_key(name: &str) -> CustomNode {
+pub(crate) fn name_key(name: &str) -> CustomNode {
     let quoted = name.is_empty()
         || name.contains(':')
         || is_yaml_indicator(name.chars().next().expect("names are non-empty"))

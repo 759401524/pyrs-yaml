@@ -1,6 +1,6 @@
 ---
 title: pyq - the Rust CLI
-description: jq/yq-style YAML, JSON, TOML, INI, CSV/TSV and read-only XML processing in Rust with pyrs-yaml-core - no Python required.
+description: jq/yq-style YAML, JSON, TOML, INI, CSV/TSV and bidirectional XML processing in Rust with pyrs-yaml-core - no Python required.
 tags:
   - docs
 status: new
@@ -109,7 +109,8 @@ pyq from-ini settings.ini        # INI -> YAML (values are strings)
 pyq from-csv table.csv           # CSV -> YAML (the header row becomes the keys)
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: the same engine, tab-delimited
-pyq from-xml document.xml       # XML -> YAML (read-only; no to-xml)
+pyq from-xml document.xml       # XML -> YAML
+pyq to-xml document.yaml        # YAML hub -> XML (canonical single-line spelling)
 pyq validate k8s.yaml            # parse check: prints `ok`, exit 1 on a parse error
 pyq frontmatter README.md --body-out body.md # split Markdown front matter
 ```
@@ -226,7 +227,7 @@ the copy of itself proves nothing.
 | sort-keys at a path | ✅ | ✅ |
 | Rename / move / frontmatter / `validate` (parse check) | ✅ | ✅ |
 | Multi-document edits (`-A` on every edit command, `to-json -A`) | ✅ | ✅ |
-| append / insert / diff / merge / to-csv / from-csv / from-ini / from-xml / completion | ✅ | — |
+| append / insert / diff / merge / to-csv / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
 | JSON Schema validation (`validate --schema`), to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 Both CLIs edit through the same core plan/splice engine. For streams, `pyq -A` goes one step further: each document gets an independent splice state, so untouched documents - and every `---` separator - keep their exact bytes, and one layout-dirty document falls back alone (`to-json -A` emits a JSON array). The Python CLI's remaining edge is validation against registered CustomTypes, a Python-layer concept.

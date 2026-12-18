@@ -63,3 +63,51 @@ def test_declaration_accepts_only_1_0_and_utf8() -> None:
     with pytest.raises(pyrs_yaml.YamlParseError):
         pyrs_yaml.from_xml("<?xml version='1.1'?><a/>")
     assert ET.fromstring("<?xml version='1.0'?><a/>").tag == "a"
+
+
+# Writer spelling obligations: (clause, hub value graph, stable write code).
+# Every refusal is a write refusal, so it must surface as xml-serialize-error
+# and carry a code from the 015-018 write family - never a parse error.
+WRITER_REFUSALS = [
+    ("legal Name start character", {"1a": "x"}, "E-XML-017"),
+    ("one root element", {"a": None, "b": None}, "E-XML-015"),
+    ("no double hyphen in comments", {"root": {"+content": [{"+c_0": "a--b"}]}}, "E-XML-018"),
+    (
+        "no xml PI target",
+        {"root": {"+content": [{"+p_0": {"target": "xml", "data": "go"}}]}},
+        "E-XML-018",
+    ),
+    ("declared namespace prefix", {"p:root": {"p:c": "x"}}, "E-XML-017"),
+]
+
+
+@pytest.mark.parametrize("clause,value,code", WRITER_REFUSALS)
+def test_writer_refuses_shapes_xml_cannot_spell(clause: str, value: object, code: str) -> None:
+    with pytest.raises(pyrs_yaml.YamlSerializeError) as caught:
+        pyrs_yaml.to_xml(pyrs_yaml.safe_dump(value))
+    assert code in str(caught.value), f"{clause}: {caught.value}"
+
+
+@pytest.mark.parametrize(
+    "clause,value,expected",
+    [
+        ("empty element spelling", {"root": None}, "<root/>"),
+        ("attribute quoting", {"root": {"+@a": "1"}}, '<root a="1"/>'),
+        (
+            "character-data escaping",
+            {"root": {"+content": "a<b&c>d"}},
+            "<root>a&lt;b&amp;c&gt;d</root>",
+        ),
+        (
+            "legal Name characters",
+            {"r-o_o.t": "x"},
+            "<r-o_o.t>x</r-o_o.t>",
+        ),
+    ],
+)
+def test_writer_spells_the_unambiguous_subset_once(clause: str, value: object, expected: str) -> None:
+    written = pyrs_yaml.to_xml(pyrs_yaml.safe_dump(value))
+    assert written == expected, clause
+    # The spelling obligation is only meaningful if the second implementation
+    # reads exactly the same infoset back.
+    assert ET.fromstring(written).tag == ET.fromstring(expected).tag, clause

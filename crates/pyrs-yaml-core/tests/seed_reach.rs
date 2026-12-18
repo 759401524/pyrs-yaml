@@ -3,8 +3,9 @@
 //! Each target in `SKIP_ON_REFUSAL` opens its body with a typed refusal as a pass: `yaml_roundtrip`
 //! and `edit_yaml` `return` when `parse` refuses, `json_roundtrip` and `parse_json` `continue` when
 //! all three JSON dialects refuse, `toml_roundtrip` and `parse_toml` when both TOML gates refuse,
-//! and `parse_csv` and `csv_roundtrip` when `pyrs_csv::from_csv` refuses. Every assertion in those
-//! eight files sits behind that guard, so a seed whose document is refused there replays clean
+//! `parse_csv` and `csv_roundtrip` when `pyrs_csv::from_csv` refuses, and `xml_roundtrip` when
+//! `pyrs_xml::from_xml` or the writer refuses. Every assertion in those nine files sits behind
+//! that guard, so a seed whose document is refused there replays clean
 //! under `-runs=0` with the writer promise it was filed for never asked of it, while the corpus
 //! total still counts it and the matrix row still credits the target.
 //!
@@ -31,8 +32,8 @@
 //!
 //! The set of targets read is checked against the corpus, not trusted: `fuzz/seeds` is the
 //! authority, and `every_seed_corpus_is_walked_or_explained` refuses a directory that is neither in
-//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured after the CSV fuzz targets landed: twelve
-//! seed directories, eight walked and four explained. Without that pair a thirteenth target would
+//! `SKIP_ON_REFUSAL` nor in `EXPLAINED_ABSENT`. Measured after the XML write-back targets landed:
+//! thirteen seed directories, nine walked and four explained. Without that pair a fourteenth target would
 //! replay clean and reach no assertion - the exact hole this file exists to close - while every
 //! number here stayed green, because a hand-written list cannot notice a corpus it never heard of.
 
@@ -63,7 +64,7 @@ use pyrs_yaml_core::parser::yaml::Schema;
 /// cannot make. Before the replay existed the gap was measured instead: with the harness
 /// instrumented to panic at each precondition and every seed replayed in its own process, 62 of 62
 /// seeds reached an assertion (ledger (jm) carries that method).
-const SKIP_ON_REFUSAL: [&str; 8] = [
+const SKIP_ON_REFUSAL: [&str; 9] = [
     "yaml_roundtrip",
     "edit_yaml",
     "json_roundtrip",
@@ -72,6 +73,7 @@ const SKIP_ON_REFUSAL: [&str; 8] = [
     "parse_toml",
     "parse_csv",
     "csv_roundtrip",
+    "xml_roundtrip",
 ];
 
 /// The seed corpora this gate does not walk, each for the reason its target needs no reach check.
@@ -105,6 +107,7 @@ fn reaches(target: &str, document: &[u8]) -> bool {
             pyrs_toml::from_toml(text).is_ok() || pyrs_toml::from_toml_v1_0(text).is_ok()
         }
         "parse_csv" | "csv_roundtrip" => pyrs_csv::from_csv(text).is_ok(),
+        "xml_roundtrip" => pyrs_xml::from_xml(text).is_ok(),
         _ => true,
     }
 }
@@ -176,12 +179,13 @@ fn render(map: &BTreeMap<String, Vec<String>>) -> String {
     let mut out = String::new();
     for line in [
         "Seeds that reach NO assertion, measured by `crates/pyrs-yaml-core/tests/seed_reach.rs` against",
-        "the engine call each of the eight targets opens with, where a typed refusal is a pass. Replaying",
+        "the engine call each of the nine targets opens with, where a typed refusal is a pass. Replaying",
         "one of these inputs runs no writer and asks no round-trip promise. A line appears the moment an",
         "input stops reaching and drops when it is re-mined into a document that parses, or moved to a",
         "target that asks something of a refusal. An empty list is a measured state: the gate re-derives",
-        "it from the corpus on every `cargo nextest`, keeps `reaches` refusing two known shapes, and",
-        "refuses a target whose seed directory went missing. Regenerate:",
+        "it from the corpus on every `cargo nextest`, keeps `reaches` refusing three known shapes, and",
+        "refuses a target whose seed directory went missing. The XML round-trip target is one of the",
+        "nine: its assertions sit behind both a parse and a write guard. Regenerate:",
         "  SEED_REACH_UPDATE=1 cargo test -p pyrs-yaml-core --test seed_reach",
     ] {
         out.push_str(&format!("# {line}\n"));
@@ -381,6 +385,10 @@ fn reach_counterexamples_survive_the_remining() {
         !reaches("yaml_roundtrip", b"? !? \"\"\n: 1\n? !? \"\"\n: 2\n"),
         "the duplicate-key refusal is gone"
     );
+    assert!(
+        !reaches("xml_roundtrip", b"<?xml version='1.1'?><a/>"),
+        "the XML declaration guard is gone"
+    );
 }
 
 /// The renderer and the reader are one format: whatever `render` writes, `committed_pairs` must
@@ -415,7 +423,7 @@ fn the_renderer_and_the_registry_reader_agree() {
     // count the matrix quotes from the file.
     assert_eq!(
         written.lines().filter(|line| line.starts_with('#')).count(),
-        8,
+        9,
         "the header changed shape; the gate's own line filter reads it"
     );
 }

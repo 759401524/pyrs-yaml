@@ -44,10 +44,10 @@ use pyrs_toml::{from_toml, to_toml};
 use pyrs_yaml_core::ast::CustomNode;
 use pyrs_yaml_core::bench_inputs::{
     ANCHOR_YAML, BLOCK_SCALAR_YAML, BLOCK_STYLE_YAML, DIALECT_NOTES_YAML, MEDIUM_CSV, MEDIUM_JSON,
-    MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TABLE_YAML, MEDIUM_TOML, MEDIUM_YAML, MERGE_INLINE_YAML,
-    METADATA_EDIT_YAML, NOTE_FLOW_YAML, NOTES_JSON, NOTES_TOML, SMALL_YAML, long_string_json,
-    long_string_json5, long_string_jsonc, long_string_ndjson, long_string_toml, long_string_yaml,
-    short_string_ndjson,
+    MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TABLE_YAML, MEDIUM_TOML, MEDIUM_XML, MEDIUM_XML_HUB,
+    MEDIUM_YAML, MERGE_INLINE_YAML, METADATA_EDIT_YAML, NOTE_FLOW_YAML, NOTES_JSON, NOTES_TOML,
+    SMALL_YAML, long_string_json, long_string_json5, long_string_jsonc, long_string_ndjson,
+    long_string_toml, long_string_yaml, short_string_ndjson,
 };
 use pyrs_yaml_core::editing::navigate::Segment;
 use pyrs_yaml_core::editing::plan::{delete_path, insert_path, set_path};
@@ -82,6 +82,10 @@ enum Work {
     /// The hub AST rendered as CSV: the table half of the bridge that had no instruction
     /// count at all, because the writer set the pairing rule used to exclude CSV.
     ToCsv,
+    /// The hub AST rendered as XML: the outbound half of the last one-way spoke.
+    ToXml,
+    /// XML text read into the hub AST: the inbound half of that bridge.
+    FromXml,
     /// TOML text read into the hub AST: the path `load_toml()` takes. The two writers
     /// above measure the outbound half of each bridge only. The inbound half is where a
     /// key's *style* is decided - a TOML or JSON key is a string by its own grammar, and
@@ -194,6 +198,11 @@ fn scenarios() -> Vec<(&'static str, &'static str, Work)> {
         // CSV needs a table-shaped input: the nested `MEDIUM_YAML` would be refused as a shape
         // rather than priced. The fixture is a four-column, four-record table of plain scalars.
         ("to_csv_medium", MEDIUM_TABLE_YAML, Work::ToCsv),
+        // The XML pair. The hub fixture carries an attribute, a short-circuited
+        // scalar and repeated siblings; the reader fixture is the writer's
+        // committed spelling, pinned in `tests/ir_fixtures.rs`.
+        ("to_xml_medium", MEDIUM_XML_HUB, Work::ToXml),
+        ("from_xml_medium", MEDIUM_XML, Work::FromXml),
         // The same two bridges read back, from committed bytes rather than bytes
         // rendered here. `tests/ir_fixtures.rs` requires the literals to equal what the
         // writers emit today, so a change in how the writers *spell* output re-derives
@@ -359,6 +368,7 @@ fn main() {
         | Work::ToJson
         | Work::ToToml
         | Work::ToCsv
+        | Work::ToXml
         | Work::ToJsonc
         | Work::ToJson5 => {
             // Setup is outside the loop on both modes, so it cancels exactly.
@@ -381,6 +391,10 @@ fn main() {
                             std::hint::black_box(to_csv_text(std::hint::black_box(&ast)))
                                 .expect("csv writes the hub AST")
                         }
+                        Work::ToXml => {
+                            std::hint::black_box(pyrs_xml::to_xml(std::hint::black_box(&ast)))
+                                .expect("xml writes the hub AST")
+                        }
                         Work::ToJsonc => {
                             std::hint::black_box(to_jsonc_text(std::hint::black_box(&ast)))
                                 .expect("jsonc writes the hub AST")
@@ -392,6 +406,26 @@ fn main() {
                         _ => unreachable!("handled by the other arms"),
                     };
                     acc += std::hint::black_box(text).len();
+                }
+                acc
+            }
+        }
+        Work::FromXml => {
+            // XML's reader reports `XmlError`; like CSV it needs its own arm, and the
+            // fixture is the writer's committed spelling rather than rendered text.
+            if setup_only {
+                std::hint::black_box(src);
+                0
+            } else {
+                let mut acc = 0usize;
+                for index in 0..ITERATIONS {
+                    let node = pyrs_xml::from_xml(std::hint::black_box(src)).unwrap_or_else(|e| {
+                        eprintln!(
+                            "{name} iteration {index}: {e} - the XML reader fixture no longer parses"
+                        );
+                        std::process::exit(3);
+                    });
+                    acc += usize::from(std::hint::black_box(&node).comment().is_some());
                 }
                 acc
             }

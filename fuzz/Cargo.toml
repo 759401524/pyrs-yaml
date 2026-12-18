@@ -125,11 +125,19 @@ test = false
 doc = false
 bench = false
 
-# The XML engine is read-only (no `to_xml`), so the only contract left to fuzz is parse: two
-# entry points — default caps and an explicit tight cap — must never panic on UTF-8 text.
+# `parse_xml` asks the two reader entry points (default caps and an explicit
+# tight cap) never to panic on UTF-8 text. `xml_roundtrip` adds the writer
+# half: the output must be re-readable and reach a settled fixed point.
 [[bin]]
 name = "parse_xml"
 path = "fuzz_targets/parse_xml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xml_roundtrip"
+path = "fuzz_targets/xml_roundtrip.rs"
 test = false
 doc = false
 bench = false

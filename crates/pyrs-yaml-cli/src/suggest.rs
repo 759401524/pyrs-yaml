@@ -67,11 +67,10 @@ pub fn looks_like_command(word: &str) -> bool {
 }
 
 /// Native "unknown command" line, without the `pyq: ` prefix the entry point
-/// adds. `to-xml` is deliberately absent in this read-only-XML slice: it is two
-/// edits from `to-toml`, so it needs an explicit exemption or a hint would
-/// break the documented refusal instead of preserving it.
+/// adds. Every native verb — including `to-xml` — is eligible for a hint, so
+/// a typo such as `to-xm` points at the command that now exists.
 pub fn native_command(word: &str, commands: &[&str]) -> Option<String> {
-    if word == "to-xml" || !looks_like_command(word) {
+    if !looks_like_command(word) {
         return None;
     }
     closest(word, commands, 2)
@@ -111,6 +110,14 @@ mod tests {
         assert_eq!(native_command(".a.b", &cmds), None);
         assert_eq!(native_command("--help", &cmds), None);
         assert_eq!(native_command("del(.a)", &cmds), None);
-        assert_eq!(native_command("to-xml", &cmds), None);
+    }
+
+    #[test]
+    fn to_xml_is_no_longer_exempt_from_command_hints() {
+        assert!(
+            native_command("to-xm", &["to-toml", "to-xml"])
+                .unwrap()
+                .contains("did you mean 'to-xml'")
+        );
     }
 }

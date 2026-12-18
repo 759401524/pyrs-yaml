@@ -905,6 +905,7 @@ dependencies = [
  "pyrs-json",
  "pyrs-schema",
  "pyrs-toml",
+ "pyrs-xml",
  "regex",
  "rust-i18n",
  "similar",

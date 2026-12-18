@@ -1061,7 +1061,7 @@ pub(crate) fn from_csv(
 
 #[pyfunction]
 #[pyo3(signature = (xml_str: "str", comments: "bool" = true, pi: "bool" = true) -> "str")]
-/// Convert XML text to a YAML string (read-only; no `to_xml` exists).
+/// Convert XML text to a YAML string. The writer counterpart is `to_xml`.
 ///
 /// Element, attribute, comment, PI and character-data structure is kept under
 /// the `+` key convention. DTDs and entity declarations are refused with the
@@ -1080,6 +1080,29 @@ pub(crate) fn from_xml(py: Python, xml_str: &str, comments: bool, pi: bool) -> P
             ))
         })?;
         yaml_of_node(&node)
+    })
+}
+
+#[pyfunction]
+#[pyo3(signature = (yaml: "str") -> "str")]
+/// Render a YAML document as XML text with the default options.
+///
+/// The YAML must be the document shape `from_xml` returns: one mapping whose
+/// scalar key is the root element name. Unspellable shapes are refused with
+/// the localized `xml-serialize-error` carrying a stable write code.
+pub(crate) fn to_xml(py: Python, yaml: &str) -> PyResult<String> {
+    let schema_enum = parse_schema("core")?;
+    let schema_clone = schema_enum.clone();
+    py.detach(|| {
+        let node =
+            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
+                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        pyrs_xml::to_xml(&node).map_err(|e| {
+            YamlSerializeError::new_err(format_i18n_error(
+                "xml-serialize-error",
+                &[("detail", &e.to_string())],
+            ))
+        })
     })
 }
 

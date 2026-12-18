@@ -24,10 +24,10 @@ use pyrs_toml::{from_toml, to_toml};
 use pyrs_yaml_core::ast::CustomNode;
 use pyrs_yaml_core::bench_inputs::{
     ANCHOR_YAML, BLOCK_STYLE_YAML, DIALECT_NOTES_YAML, LONG_RECORDS, LONG_VALUE, MEDIUM_CSV,
-    MEDIUM_JSON, MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TABLE_YAML, MEDIUM_TOML, MEDIUM_YAML,
-    MERGE_INLINE_YAML, METADATA_EDIT_YAML, NOTE_FLOW_YAML, NOTES_JSON, NOTES_TOML, SMALL_YAML,
-    long_string_json, long_string_json5, long_string_jsonc, long_string_ndjson, long_string_toml,
-    long_string_yaml, short_string_ndjson,
+    MEDIUM_JSON, MEDIUM_JSON5, MEDIUM_JSONC, MEDIUM_TABLE_YAML, MEDIUM_TOML, MEDIUM_XML,
+    MEDIUM_XML_HUB, MEDIUM_YAML, MERGE_INLINE_YAML, METADATA_EDIT_YAML, NOTE_FLOW_YAML, NOTES_JSON,
+    NOTES_TOML, SMALL_YAML, long_string_json, long_string_json5, long_string_jsonc,
+    long_string_ndjson, long_string_toml, long_string_yaml, short_string_ndjson,
 };
 use pyrs_yaml_core::editing::navigate::Segment;
 use pyrs_yaml_core::editing::plan::{delete_path, insert_path, set_path};
@@ -56,6 +56,15 @@ fn the_csv_reader_fixture_is_what_the_writer_emits() {
         "MEDIUM_CSV no longer matches `to_csv_text`"
     );
     from_csv(MEDIUM_CSV).expect("the CSV reader fixture parses");
+}
+
+#[test]
+fn the_xml_reader_fixture_is_what_the_writer_emits() {
+    let ast = parse(MEDIUM_XML_HUB, Schema::Core).expect("the XML hub fixture parses");
+    let emitted = pyrs_xml::to_xml(&ast).expect("xml writes the hub AST");
+    assert_eq!(emitted, MEDIUM_XML, "MEDIUM_XML no longer matches `to_xml`");
+    let read = pyrs_xml::from_xml(MEDIUM_XML).expect("the XML reader fixture parses");
+    assert_eq!(pyrs_xml::to_xml(&read).expect("rewrite"), emitted);
 }
 
 #[test]
