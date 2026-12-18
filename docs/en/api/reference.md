@@ -185,6 +185,22 @@ Convert a JSON string to YAML string.
 from_json(json_str: str) -> str
 ```
 
+#### `to_ini()`
+
+Render a YAML document as INI text with one deterministic canonical spelling. The YAML must be
+the hub shape the writer accepts: a mapping of sections, each a mapping of string keys to string
+values. INI has no quoting grammar, so scalar styles are dropped on write; shapes INI cannot hold
+(a non-mapping root, a sequence, a key or value with a newline) are refused with a localized
+`ini-serialize-error` carrying a stable `E-INI-*` code. Continuation lines (rule A3) are outside
+the closed domain, byte-level round-trip is not promised, and a `[DEFAULT]` section makes Python
+`load_ini` read inherited keys back that are not a Python-side C1 claim.
+
+```python
+to_ini(yaml: str) -> str
+```
+
+See [TOML, JSON, CSV/TSV & INI Formats](../guides/formats.md) §INI and `pyq to-ini`.
+
 #### `load_json()`
 
 Parse strict JSON into Python values. `duplicate_keys` answers a repeated member name, compared
@@ -745,6 +761,7 @@ Rendered by `mkdocstrings` from the library's own docstrings and generated type 
         - load_csv
         - load_xml
         - load_ini
+        - to_ini
         - to_toml
         - to_csv
         - to_xml

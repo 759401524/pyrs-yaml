@@ -18,6 +18,20 @@ status: new
 
 #### 추가
 
+- **INI 쓰기 복원 개방: `to_ini` 과 `pyq to-ini`** — INI 스포크가 양방향이 되었습니다.
+  새 `pyrs-ini` 크레이트가 `ini_to_node` 판독기를 옮기고 결정론적 정규 기록기를
+  추가했습니다(`key = value`, 공백 하나, 삽입 순서, LF 줄 끝, BOM 없음, 연속 줄 없음).
+  INI에는 공식 문법이 없으므로 이 표기는 표준이 아니라 관례입니다. 계약은 계층형입니다:
+  C0는 바이트 단위 왕복을 포기하고(주석, `=`/`:`와 공백, 들여쓴 연속 줄, 빈 값, CRLF,
+  `DEFAULT`, 버전에 묶인 줄 끝 주석은 모두 한 트리로 정규화됨), C1은 닫힌 N1–N6
+  규칙에서 `R(W(t)) == C_R(t)`를, C2는 `W(R(W(R(x)))) == W(R(x))`를 보장합니다.
+  A3 연속 줄은 닫힌 범위 밖이고, `[DEFAULT]`가 있으면 Python `load_ini`는 상속 키를
+  추가해 읽지만 이는 Python 측 C1 약속이 아닙니다. 쓸 수 없는 허브 형태는
+  `ini-serialize-error`의 `E-INI-001`..`E-INI-004`로 거부됩니다. `parse_ini`와
+  `ini_roundtrip` 두 fuzz 표적이 등록되고 시드되었으며 품질 행렬은 이제 INI에
+  `fuzz parse=yes`, `round-trip=yes`를 기록하며 parity는 여전히 `n/a`입니다.
+  이번 변경에서는 버전을 올리지 않습니다.
+
 - **XML 쓰기 복원 개방: `to_xml` 과 `pyq to-xml`** — XML 스포크가 양방향이 되었습니다.
   `pyrs-xml`에 `no_std` 기록기를 추가해 허브의 단일 루트 `+` 접두사 매핑을 결정적인
   한 줄 XML로 렌더링합니다. 속성은 삽입 순서, 항상 이중 인용 부호, 빈 요소는 `<e/>`입니다.

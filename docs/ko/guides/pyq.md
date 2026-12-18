@@ -105,6 +105,7 @@ pyq validate --input jsonc --duplicate-keys error config.jsonc # 검사만 수�
 pyq to-json --input json --duplicate-keys error config.json # JSON 계열에도 네 가지 정책 적용
 pyq validate --input json config.json       # JSONC/JSON5와 같은 엔진으로 파싱 검사
 pyq from-ini settings.ini        # INI -> YAML (값은 모두 문자열)
+pyq to-ini config.yaml           # YAML 허브 -> INI (정규화된 단일 표기)
 pyq from-csv table.csv           # CSV -> YAML (헤더 행이 각 행의 키가 됨)
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: 같은 엔진, 탭 구분

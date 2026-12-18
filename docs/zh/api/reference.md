@@ -199,6 +199,20 @@ from_dict(data: dict[str, Any], share_aliases: bool = False) -> str
 from_json(json_str: str) -> str
 ```
 
+### `to_ini()`
+
+以确定的规范拼写将 YAML 文档渲染为 INI 文本。YAML 必须是写入器接受的枢纽形状：若干段组成的
+映射，每段又是字符串键到字符串值的映射。INI 没有引号语法，写出时会剥掉标量样式；INI 无法承载的
+形状（非映射根节点、序列、含换行的键或值）会被拒绝，抛出带稳定 `E-INI-*` 错误码的本地化
+`ini-serialize-error`。续行（规则 A3）不在闭环域内，字节级往返不作承诺；存在 `[DEFAULT]` 段时，
+Python `load_ini` 读回会多出继承键，那不是 Python 侧的 C1 承诺。
+
+```python
+to_ini(yaml: str) -> str
+```
+
+参见 [TOML、JSON、CSV/TSV 与 INI 格式](../guides/formats.md) §INI 及 `pyq to-ini`。
+
 ### `load_json()`
 
 将严格 JSON 解析为 Python 值。`duplicate_keys` 决定重复成员名（按转义解码后比较、包含任意嵌套
@@ -738,6 +752,7 @@ __version__ = "0.20.2"
         - load_csv
         - load_xml
         - load_ini
+        - to_ini
         - to_toml
         - to_csv
         - to_xml

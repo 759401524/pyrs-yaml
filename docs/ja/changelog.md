@@ -18,6 +18,20 @@ status: new
 
 #### 追加
 
+- **INI の書き戻しを開放: `to_ini` と `pyq to-ini`** — INI スポークは双方向になりました。
+  新しい `pyrs-ini` crate が `ini_to_node` reader を移行し、決定的な正規 writer を追加
+  しました（`key = value`、空白一つ、挿入順、LF 行末、BOM なし、継続行なし）。INI には
+  正式な文法がないため、この表記は標準ではなく慣例です。契約は階層型です: C0 は
+  バイト単位の往復を約束せず（コメント、`=`/`:` と空白、インデント継続行、空の値、
+  CRLF、`DEFAULT`、バージョン依存の行末コメントはすべて同じ木に正規化されます）、
+  C1 は閉じた N1–N6 規則で `R(W(t)) == C_R(t)` を、C2 は
+  `W(R(W(R(x)))) == W(R(x))` を保証します。A3 継続行は閉じた域の外です。
+  `[DEFAULT]` があると Python の `load_ini` は継承キーを追加して読み戻しますが、
+  それは Python 側の C1 約束ではありません。書き込めない形状は `ini-serialize-error` の
+  `E-INI-001`..`E-INI-004` で拒否されます。二つの fuzz target `parse_ini` と
+  `ini_roundtrip` を登録・シードし、品質マトリクスは INI を `fuzz parse=yes`、
+  `round-trip=yes`、parity は `n/a` と表示します。今回はバージョンを上げません。
+
 - **XML の書き戻しを開放: `to_xml` と `pyq to-xml`** — XML スポークは双方向になりました。
   `pyrs-xml` に `no_std` ライターを追加し、ハブの単一ルート `+` 接頭辞マッピングを
   決定的な単行 XML として描画します。属性は挿入順、常に二重引用符、空要素は `<e/>` です。

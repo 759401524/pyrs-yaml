@@ -197,8 +197,9 @@ xml_text = pyrs_yaml.to_xml(yaml_text)
 
 ## INI
 
-意図的に読み取り専用 — INI には正式な文法がないため、pyrs-yaml は標準
-ライブラリのパーサで受け取り、書き出しは各ツールの裁量に委ねます:
+INI は双方向になりました。`pyrs-ini` が `ini_to_node` エンジンで読み、
+`to_ini(yaml)`（CLI は `pyq to-ini`）で YAML ハブを決定的な正規表記に書き戻します。
+INI には正式な文法がないため、この表記は標準ではなく慣例です:
 
 ```python title="INI 入力"
 import pyrs_yaml
@@ -207,13 +208,36 @@ config = pyrs_yaml.load_ini("[server]\nHost = 127.0.0.1\nPort = 8080\n")
 # {'server': {'Host': '127.0.0.1', 'Port': '8080'}}
 ```
 
+```python title="YAML ハブから INI へ"
+import pyrs_yaml
+
+yaml_text = "server:\n  Host: 127.0.0.1\n  Port: '8080'\n"
+ini_text = pyrs_yaml.to_ini(yaml_text)
+# '[server]\nHost = 127.0.0.1\nPort = 8080\n'
+```
+
 挙動のメモ:
 
-- キーの大文字小文字は保持されます（`host` ではなく `Host`）;
-- セクション、`;`/`#` コメント、複数行値は厳格モードの
-  `configparser.RawConfigParser` の意味論に従います — 重複キーや
-  セクションヘッダー欠落は `ValueError` を送出;
-- すべての値は文字列です。型が必要なら自前で変換するか、YAML 経由で:
+- キーの大文字小文字は保持されます（`host` ではなく `Host`）; 読み取りでは
+  セクション、`;`/`#` コメント、複数行値は厳格モードの
+  `configparser.RawConfigParser` の意味論に従います — 重複キーやセクションヘッダー
+  欠落は `ValueError` を送出;
+- すべての値は文字列です。型が必要なら自前で変換するか、YAML 経由で;
+- CLI は `pyq from-ini` で読み、`pyq to-ini` でハブを書き戻します;
+- 書き込めない形状（非マッピングのルート、シーケンス、改行を含むキーや値）は
+  `ini-serialize-error` の `E-INI-001`..`E-INI-004` で拒否されます;
+- バイト単位の往復は明示的に**約束しません**: 行全体の `;` コメント、`=` と `:` の
+  選択と任意の周辺空白、インデントされた継続行、空の値と末尾空白、CRLF 行末、
+  `[DEFAULT]` セクション、reader のバージョンに依存する行末コメントはすべて同じ木に
+  正規化され、writer は元のバイトを復元できません。UTF-8 BOM と引用符で囲まれた値は
+  反例ではありません — BOM は受付域の外で、引用符はデータです;
+- 往復は木レベル（`R(W(t)) == C_R(t)`、閉じた N1–N6）とテキストレベルの定点
+  （`W(R(W(R(x)))) == W(R(x))`）であり、バイト単位ではありません。インデントされた
+  継続行（規則 A3）は閉じた域の外です — 標準ライブラリの reader は受け付けますが、
+  writer が使う Rust の `ini_to_node` reader は受け付けません;
+- `[DEFAULT]` セクションがある場合、Python の `load_ini` は継承されたキーを各セクション
+  に追加して読み戻します。これは Python 側の C1 約束では**ありません**: C1 は継承を
+  行わない Rust の `ini_to_node` 木に対して定義されます。
 
 ```python title="INI から YAML へ"
 import pyrs_yaml

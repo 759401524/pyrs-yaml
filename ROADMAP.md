@@ -279,6 +279,19 @@ once implementation has landed. The derivation replaces the slice-3 note above a
 [`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) and
 `docs/dev/xml-writer-design.md` (the slice-3 specification carried in this delivery).
 
+**INI writing is no longer named-only.** The note above is kept verbatim as the historical
+reason it was once outside the roadmap; this paragraph supersedes it. The entry's own gate —
+a measured need and a scope, written in that order — is met: the need is the last remaining
+`fuzz parse=no` / `round-trip=n/a` format row plus an explicit user direction, and the scope is
+`.workbuddy/ini-writer-charter.md` (evidence, OQ-1…OQ-9) and `.workbuddy/ini-writer-design.md`.
+The direction was decided by the user, not inferred from matrix state, and the older
+`.workbuddy/ini-declaration-prd.md` "not a new pyrs-ini" line was a declaration-round unit-count
+context, not a permanent architecture ban — OQ-8 supersedes it with a new `pyrs-ini` crate.
+INI now ships `to_ini` / `pyq to-ini` on this branch under a layered contract: byte-level
+round-trip stays explicitly unpromised, C1/C2 are asserted, A3 continuation lines are outside
+the closed domain, and cross-library parity stays `n/a`. As with XML, the version number is
+**decided after implementation** — this branch does not bump the crate.
+
 **Committed and shipped**: v0.11.0 through v0.18.0. Each scope's table ends
 [`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md), and the release entries are in
 `CHANGELOG.md`.

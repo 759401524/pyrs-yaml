@@ -185,8 +185,9 @@ xml_text = pyrs_yaml.to_xml(yaml_text)
 
 ## INI
 
-按设计只读 — INI 没有官方语法，pyrs-yaml 用标准库解析器接收它，写出
-交给你自己的工具：
+INI 现在是双向的。`pyrs-ini` 通过 `ini_to_node` 引擎读取它，并用 `to_ini(yaml)`
+（CLI 为 `pyq to-ini`）以一种确定性的规范拼写把 YAML 枢纽写回。INI 没有官方语法，
+因此这种拼写是一种约定，而非标准：
 
 ```python title="INI 输入"
 import pyrs_yaml
@@ -195,13 +196,31 @@ config = pyrs_yaml.load_ini("[server]\nHost = 127.0.0.1\nPort = 8080\n")
 # {'server': {'Host': '127.0.0.1', 'Port': '8080'}}
 ```
 
+```python title="YAML 枢纽转 INI"
+import pyrs_yaml
+
+yaml_text = "server:\n  Host: 127.0.0.1\n  Port: '8080'\n"
+ini_text = pyrs_yaml.to_ini(yaml_text)
+# '[server]\nHost = 127.0.0.1\nPort = 8080\n'
+```
+
 行为说明：
 
-- 键的大小写被保留（`Host` 而非 `host`）；
-- 节、`;`/`#` 注释与多行值遵循严格模式的
-  `configparser.RawConfigParser` 语义 — 重复键或缺少节头会抛
-  `ValueError`；
-- 所有值都是字符串；需要类型时自行转换，或先经 YAML 中转：
+- 键的大小写被保留（`Host` 而非 `host`）；读取时节、`;`/`#` 注释与多行值遵循严格模式的
+  `configparser.RawConfigParser` 语义 — 重复键或缺少节头会抛 `ValueError`；
+- 所有值都是字符串；需要类型时自行转换，或先经 YAML 中转；
+- `pyq from-ini` 读取 INI，`pyq to-ini` 把枢纽写回；
+- 无法写回的枢纽形状（非映射根节点、序列、含换行的键或值）会通过
+  `ini-serialize-error` 以 `E-INI-001`..`E-INI-004` 拒绝；
+- 明确**不承诺**逐字节往返：整行 `;` 注释、`=` 与 `:` 的选择及任意周边空白、缩进续行、
+  空值加尾随空白、CRLF 行尾、`[DEFAULT]` 节，以及与 reader 版本绑定的行尾注释，
+  都会归一为同一棵树，因此任何 writer 都无法还原原始字节。UTF-8 BOM 与引号包裹的值
+  不构成反例 — BOM 在接受域之外，引号只是数据；
+- 往返是树级（`R(W(t)) == C_R(t)`，封闭 N1–N6）与文本级
+  （`W(R(W(R(x)))) == W(R(x))`），而非逐字节级。缩进续行（规则 A3）不在封闭域内 —
+  标准库 reader 接受它们，但 writer 循环所用的 Rust `ini_to_node` reader 不接受；
+- 有 `[DEFAULT]` 节时，Python `load_ini` 读回时会把继承的键写入每个节。这**不是**
+  Python 侧的 C1 承诺：C1 是针对从不继承的 Rust `ini_to_node` 树定义的。
 
 ```python title="INI 转 YAML"
 import pyrs_yaml

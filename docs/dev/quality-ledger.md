@@ -16561,3 +16561,72 @@ readings on the current image are the workflow's own full-image measurement, eac
 line the baseline enforces. The refresh also moved thirteen undated floor quotes in
 `QUALITY_MATRIX.md` via the checker's `--fix` route, the exact drift that checker was written to
 catch. `check_ir_floor_quotes.py` and `prek run --all-files` are 0 after the sync.
+
+### (og) INI writing is promoted from named-only to a layered write-back contract (2026-12-18)
+
+The `(ne)` entry above stays verbatim: on 2026-12-07 INI writing was named but not scoped, and the
+recipe was "load INI → route through YAML → dump". That entry set its own gate — a measured need
+and a scope, written in that order — and this record is the closing of that gate, not a rewrite of
+history. **Measured need** (`.workbuddy/ini-writer-charter.md` §1.1): INI was the only published
+format row still `fuzz parse=no` / `round-trip=n/a`, and the user explicitly directed a full
+writer + fuzz-parse + round-trip. No market or competitor number is claimed. **Scope** (charter
+§5 / design `.workbuddy/ini-writer-design.md`): one deterministic writer plus write refusals in
+a new `pyrs-ini` crate with the `ini_to_node` reader migrated alongside; `parse_ini` +
+`ini_roundtrip` fuzz targets; Python `to_ini(yaml: str) -> str` and `pyq to-ini` in all four
+locales; layered C0/C1/C2. Explicitly out: A1–A8 / B1–B5 and both readers stay byte-unchanged,
+no crosslib parity (the external oracle is reader-only), no version bump.
+
+The user ratified OQ-1…OQ-9 on 2026-12-18, deciding C1's `C` is the Rust `ini_to_node` all-quoted
+AST (`C_R`), the write input is that `CustomNode` — matching `to_toml`/`to_csv` via the YAML hub —
+and the crate lands in a new `pyrs-ini` (OQ-8 route (b), explicitly superseding the
+`.workbuddy/ini-declaration-prd.md:171` "not a new pyrs-ini" line as a declaration-round
+unit-count context rather than a permanent ban). Byte-level `W(R(x)) == x` was refuted by seven
+run counterexamples in charter §2.2 (comments, `=`/`:` separators and whitespace, indented
+continuations, empty values and trailing blanks, CRLF, `DEFAULT` inheritance, reader-version-bound
+trailing comments); BOM and quote-wrapping were measured and honestly excluded. Four contract
+precisions were decided on run evidence: **D1** empty section name `[]` is spellable and is *not*
+a write refusal (refusing it would make `parse_ini` panic on a reader product); **D2** the refusal
+narrows from "key contains `[`/`]`" to "key starts with `[`", since `]` and non-leading `[` are
+reader-producible and spellable; **D3** an interior `\r` is data, so refusal tests edge-blank or
+`\n`, not `\r`; **D4** a `]`-ending section name is spellable and the writer appends ` ]` rather
+than refusing (a typed-refusal guard would shrink C2's ∀x). A3 continuation lines remain outside
+the closed domain and Python `load_ini` reads inherited keys back from `[DEFAULT]`, neither of
+which is a Python-side C1 claim. `C_R` is a closed N1–N6 enumeration, not an open guard.
+
+**Defence tier.** The new crate carries its own `#[test]` and two `proptest!` properties so the
+INI matrix row keeps `unit=yes property=yes`; `tests/test_property_ini.py` covers the agreed
+dual-read tree subset; `parse_ini` panics when the writer refuses a tree its own reader produced
+and treats a typed parse refusal as a pass; `ini_roundtrip` asserts `S2 == S3` / `A1 == A2` from
+after the first normalisation. Both targets are registered in `fuzz/Cargo.toml` and the CI
+matrix, seeded, and filed in `seed_reach` under `SKIP_ON_REFUSAL`. The A1–A8/B1–B5 spec table and
+the two readers are byte-unchanged. The quality matrix now derives INI
+`unit=yes property=yes fuzz-parse=yes round-trip=yes parity=n/a authority=yes`; three count
+sentences and the "0 of the 38 properties" sentence were re-derived from `--write-rows` and the
+probe, and the INI row was written from `format_verdicts`, not hand-filled.
+
+**IR A/B (WSL, rustc 1.97.1, same host, `--repeats 1`, `--report-only`).** The `to_ini`
+pyfunction lands in `crates/pyrs-yaml/src/py/functions.rs`, same location as `to_xml`, so OQ-9
+requires a same-host A/B over the six core writer scenarios, the six `parse_*` scenarios and
+`to_python_anchors` — the parse half is included deliberately, because (of) records how the
+XML round first measured only `serialize_*` and was then reddened twice by a `parse_small`
+floor offset that same-host A/B proved to be runner drift. Base `0bd493ff2` against head
+`f7ccb6d20` (both harness digests differ from the committed baseline build, so the pairing is
+base-vs-head only and is not dressed up as an image verdict): `serialize_small` 3,041,243 →
+3,041,221 (−0.0007%), `serialize_medium` 28,135,645 → 28,135,603 (−0.0001%), `serialize_block`
+11,155,472 → 11,155,365 (−0.0010%), `serialize_block_scalars` 8,042,984 → 8,042,970 (−0.0002%),
+`serialize_anchors` 23,137,526 → 23,137,502 (−0.0001%), `serialize_note_flow` 61,235,732 →
+61,235,766 (+0.0001%); `parse_small` 46,471,264 → 46,471,218 (−0.0001%), `parse_medium`
+326,325,891 → 326,326,315 (+0.0001%), `parse_block` 136,463,930 → 136,463,842 (−0.0001%),
+`parse_anchors` 272,856,443 → 272,858,815 (+0.0009%), `parse_inline_merge` 362,635,176 →
+362,635,159 (−0.0000%), `parse_notes` 712,648,838 → 712,641,390 (−0.0010%); `to_python_anchors`
+325,495,793 → 325,496,080 (+0.0001%). Every scenario moves within ±0.001%, an order of
+magnitude below the 0.50% line and in both directions: no parse-path regression and no
+binding-layer cost attributable to this change. No scenario entered `.ci/ir-baseline.json`, no
+floor, tolerance, 60-scenario set or quality-hole entry was touched, and no `--update` /
+`--accept-drift` was used. The enforcing `scripts/ir_gate.py` itself also ran on the main tree
+with the same WSL host and toolchain (`--repeats 3` from the baseline), returning
+`OK: every scenario within tolerance of the committed baseline` (exit 0) over all 60 scenarios:
+every engine scenario moved at most 0.01% and the widest binding-layer reading was
+`safe_dump_small +0.26%`, with `to_python_anchors +0.13%` — all below the 0.50% line. CI on the
+enforcing image remains the authority for the committed floors. Version choice stays
+**实现后裁决**: this branch does not bump any crate.
