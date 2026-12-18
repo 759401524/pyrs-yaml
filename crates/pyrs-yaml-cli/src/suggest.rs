@@ -120,4 +120,13 @@ mod tests {
                 .contains("did you mean 'to-xml'")
         );
     }
+
+    #[test]
+    fn to_ini_is_eligible_for_command_hints() {
+        assert!(
+            native_command("to-in", &["to-toml", "to-xml", "to-ini"])
+                .unwrap()
+                .contains("did you mean 'to-ini'")
+        );
+    }
 }

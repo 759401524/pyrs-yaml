@@ -417,11 +417,19 @@ dependencies = [
  "pyrs-ast",
  "pyrs-csv",
  "pyrs-event",
+ "pyrs-ini",
  "pyrs-json",
  "pyrs-schema",
  "pyrs-toml",
  "pyrs-xml",
  "pyrs-yaml-core",
+]
+
+[[package]]
+name = "pyrs-ini"
+version = "0.20.2"
+dependencies = [
+ "pyrs-ast",
 ]
 
 [[package]]

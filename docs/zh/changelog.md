@@ -20,6 +20,18 @@ status: new
 
 #### 新增
 
+- **INI 写回开放：`to_ini` 与 `pyq to-ini`** —— INI 辐条现在是双向的。
+  新的 `pyrs-ini` crate 迁入 `ini_to_node` reader，并新增确定性规范 writer
+  （`key = value`、单空格、插入序、LF 行尾、无 BOM、无续行）。INI 没有官方语法，
+  因此该拼写是约定而非标准。契约是分层的：C0 不承诺逐字节往返（注释、`=`/`:`
+  与空白、缩进续行、空值、CRLF、`DEFAULT`、与版本绑定的行尾注释都会归一为同一棵树），
+  C1 保证封闭 N1–N6 规则下的 `R(W(t)) == C_R(t)`，C2 保证
+  `W(R(W(R(x)))) == W(R(x))`。A3 续行不在闭环域内；有 `[DEFAULT]` 时，Python
+  `load_ini` 读回会多出继承键，那不是 Python 侧的 C1 承诺。无法写回的枢纽形状通过
+  `ini-serialize-error` 以 `E-INI-001`..`E-INI-004` 拒绝。`parse_ini` 与
+  `ini_roundtrip` 两个 fuzz target 已注册并加种，质量矩阵现读 INI
+  `fuzz parse=yes`、`round-trip=yes`，parity 仍为 `n/a`。本次不改版本。
+
 - **XML 写回开放：`to_xml` 与 `pyq to-xml`** —— XML 辐条现在是双向的。
   `pyrs-xml` 新增 `no_std` 写入器，把枢纽里单根的 `+` 前缀映射渲染为确定的单行 XML：
   属性按插入序、一律双引号、空元素统一 `<e/>`。往返是分层契约而非逐字节承诺：

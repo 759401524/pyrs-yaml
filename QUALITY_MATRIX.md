@@ -22,9 +22,9 @@ Measured inventory of the three tiers:
 
 | tier | artefacts | what it can prove | what it structurally cannot reach |
 | --- | --- | --- | --- |
-| unit / integration | 1,205 Rust `#[test]`, 2,455 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
-| property | 36 proptest properties (32 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
-| fuzz | 13 targets, 384 seeds of which 237 are `former-crash-*`, thinnest 3 (`parse_xml`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
+| unit / integration | 1,255 Rust `#[test]`, 2,460 Python test functions | a named shape behaves as documented | anything not named — the whole reason the other two tiers exist |
+| property | 38 proptest properties (34 named `prop_*`, 4 named in prose: 3 in `pyrs-event`, 1 in `pyrs-yaml-core`), default 256 cases each | no crash + an invariant over a generated grammar | shapes outside the generator; invariants weaker than equality |
+| fuzz | 15 targets, 406 seeds of which 237 are `former-crash-*`, thinnest 3 (`parse_xml`) / fullest 190 (`yaml_roundtrip`) | a historical crash cannot regress (the PR tier replays seeds with `-runs=0`, and a clean replay is only the promise `crates/pyrs-yaml-core/tests/seed_reach.rs` turns into a reached assertion) | the discovery tier runs on a schedule, so a new shape is found weekly rather than per-PR |
 
 **The ninth target drives a *change*, not a document.** The eight before it hand the engine text to
 parse or a tree to write; the layer that rewrites one region of a document - `doc.set()`, the `pyq`
@@ -102,7 +102,7 @@ Per-format matrix, derived by `format_matrix()` and asserted cell-by-cell agains
 | JSON / JSONC / JSON5 | yes | yes | yes | yes | yes | yes |
 | TOML | yes | yes | yes | yes | yes | yes |
 | CSV | yes | yes | yes | yes | yes | yes |
-| INI | yes | yes | no | n/a | n/a | yes |
+| INI | yes | yes | yes | yes | n/a | yes |
 | XML | yes | yes | yes | yes | yes | yes |
 | JSON Schema validation | no | yes | no | n/a | n/a | yes |
 | Schema rule language | yes | yes | yes | n/a | n/a | yes |
@@ -140,6 +140,18 @@ the declaration, BOM, CDATA delimiters, entity spelling, self-closing form, quot
 inter-attribute whitespace are all normalised away. `tests/test_property_xml.py` adds the tree-level
 C1 assertion `R(W(t)) == C(t)` over the closed N1–N8 rules, with every sample asserted rather than
 guarded, and covers the default/comments-off/PI-off option matrix under its narrowed contract.
+
+**INI's round-trip cell is layered too, not byte-exact.** `to_ini` exists in the new `pyrs-ini`
+crate, so `fuzz/fuzz_targets/parse_ini.rs` asks every reader-accepted tree to stay writable and
+re-readable, while `ini_roundtrip.rs` asks the writer to settle, asserting `S2 == S3` and `A1 == A2`.
+Byte-level `W(R(x)) == x` is explicitly not promised: INI has no official grammar, and comments,
+`=` versus `:` separators, whitespace and indentation, empty values, CRLF, `DEFAULT` inheritance
+and reader-version-bound trailing comments all normalise away. `tests/test_property_ini.py` pins
+the tree-level C1 `R(W(t)) == C_R(t)` over the closed N1–N6 rules with every sample asserted; A3
+continuation lines are outside that closed domain, and a `[DEFAULT]` section makes Python
+`load_ini` read inherited keys back that are not a Python-side C1 claim. Unwritable hub shapes are
+refused with `E-INI-*` codes. The cross-library parity cell stays an honest `n/a`: the external
+oracle reads INI but has no writer to agree with.
 
 **There are two schema surfaces, and both are now judged from outside.** `Document.validate()`
 accepts JSON Schema and delegates evaluation to Python's `jsonschema`, keeping the AST-to-instance conversion, schema
@@ -976,7 +988,7 @@ The question that filled it again on 2026-10-14 was about the tier itself: `prop
 counts properties, and a count is satisfied by a property that never asserts.
 `conditional_property_assertions()` therefore reads each property body for a guard of the shape
 `if let Some(_) = try_*(..)` and reported seven of the 25 properties on the day it was registered; the
-round-trip classifier has since replaced that guard, and the probe now reports 0 of the 36 properties.
+round-trip classifier has since replaced that guard, and the probe now reports 0 of the 38 properties.
 Those are the measured
 `property_conditional_assertions` and `property_function_count`, and the page test pins this sentence
 to them — the wording written here first said 7 of 23, and #414 landed the flow-note property that made it

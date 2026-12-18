@@ -204,8 +204,9 @@ Behavior notes:
 
 ## INI
 
-Read-only by design — INI has no official grammar, so pyrs-yaml ingests it
-via the standard library parser and leaves writing to your tools of choice:
+INI is bidirectional. `pyrs-ini` reads it through the `ini_to_node` engine and writes
+the YAML hub back with `to_ini(yaml)` (CLI `pyq to-ini`) in one deterministic canonical
+spelling. INI has no official grammar, so that spelling is a convention, not a standard:
 
 ```python title="INI input"
 import pyrs_yaml
@@ -214,14 +215,36 @@ config = pyrs_yaml.load_ini("[server]\nHost = 127.0.0.1\nPort = 8080\n")
 # {'server': {'Host': '127.0.0.1', 'Port': '8080'}}
 ```
 
+```python title="YAML hub to INI"
+import pyrs_yaml
+
+yaml_text = "server:\n  Host: 127.0.0.1\n  Port: '8080'\n"
+ini_text = pyrs_yaml.to_ini(yaml_text)
+# '[server]\nHost = 127.0.0.1\nPort = 8080\n'
+```
+
 Behavior notes:
 
-- key case is preserved (`Host`, not `host`);
-- sections, `;`/`#` comments and multiline values follow
-  `configparser.RawConfigParser` semantics in strict mode —
-  duplicate keys or missing section headers raise `ValueError`;
-- all values are strings; convert types yourself or route the data
-  through YAML first:
+- key case is preserved (`Host`, not `host`); sections and `;`/`#` comments and
+  multiline values follow `configparser.RawConfigParser` semantics in strict mode on
+  read — duplicate keys or missing section headers raise `ValueError`;
+- all values are strings; convert types yourself or route the data through YAML first;
+- `pyq from-ini` reads INI and `pyq to-ini` writes the hub back;
+- unwritable hub shapes (a non-mapping root, a sequence, a key or value with a newline)
+  are refused with `E-INI-001`..`E-INI-004` through `ini-serialize-error`;
+- byte-level round-trip is explicitly **not** promised: a whole-line `;` comment,
+  choosing `=` or `:` with arbitrary surrounding whitespace, indented continuation
+  lines, empty values with trailing blanks, CRLF line endings, a `[DEFAULT]` section,
+  and a reader-version-bound trailing comment all normalise to the same tree, so no
+  writer can restore the original bytes. A UTF-8 BOM and quote-wrapped values are not
+  counterexamples — a BOM is outside the accepted domain and quotes are data;
+- the round trip is tree-level (`R(W(t)) == C_R(t)`, closed N1–N6) and text-level
+  (`W(R(W(R(x)))) == W(R(x))`), never byte-level. Indented continuation lines (rule A3)
+  are outside the closed domain — the standard-library reader accepts them but the Rust
+  `ini_to_node` reader the writer loops with does not;
+- with a `[DEFAULT]` section, Python `load_ini` reads inherited keys back into each
+  section. That is not a Python-side C1 promise: C1 is defined against the Rust
+  `ini_to_node` tree, which never inherits.
 
 ```python title="INI to YAML"
 import pyrs_yaml

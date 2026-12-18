@@ -106,6 +106,7 @@ pyq validate --input jsonc --duplicate-keys error config.jsonc # check only, no 
 pyq to-json --input json --duplicate-keys error config.json # same four policies on JSON
 pyq validate --input json config.json       # same engine and parse check as JSONC/JSON5
 pyq from-ini settings.ini        # INI -> YAML (values are strings)
+pyq to-ini config.yaml           # YAML hub -> INI (canonical single spelling)
 pyq from-csv table.csv           # CSV -> YAML (the header row becomes the keys)
 pyq to-csv config.yaml           # YAML -> CSV
 pyq from-csv --input tsv rows.tsv # TSV: the same engine, tab-delimited

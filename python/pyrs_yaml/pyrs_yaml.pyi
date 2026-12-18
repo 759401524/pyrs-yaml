@@ -797,6 +797,18 @@ def to_csv(yaml: "str", delimiter: "str" = ",") -> "str":
     messages.
     """
 
+def to_ini(yaml: "str") -> "str":
+    """
+    Render a YAML document as INI text.
+
+    The YAML must be the hub shape the INI writer accepts: a mapping of
+    sections, each a mapping of string keys to string values. INI has no
+    quoting grammar, so scalar styles are dropped on write; shapes INI cannot
+    hold (a non-mapping root, a sequence, a key or value with a newline) are
+    refused with the localized `ini-serialize-error` carrying a stable
+    `E-INI-xxx` code. Continuation lines (A3) are outside the closed domain.
+    """
+
 def to_toml(yaml: "str", schema: "str" = "core") -> "str":
     """
     Render a YAML document as TOML text. Rejects shapes TOML cannot hold

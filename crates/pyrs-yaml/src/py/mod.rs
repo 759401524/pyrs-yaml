@@ -300,6 +300,8 @@ mod pyrs_yaml {
     #[pymodule_export]
     pub(crate) use super::functions::to_csv;
     #[pymodule_export]
+    pub(crate) use super::functions::to_ini;
+    #[pymodule_export]
     pub(crate) use super::functions::to_toml;
     #[pymodule_export]
     pub(crate) use super::functions::to_xml;

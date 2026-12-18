@@ -200,8 +200,9 @@ xml_text = pyrs_yaml.to_xml(yaml_text)
 
 ## INI
 
-의도적으로 읽기 전용 — INI에는 공식 문법이 없으므로 pyrs-yaml은 표준
-라이브러리 파서로 받아들이고 쓰기는 각 도구의 판단에 맡깁니다:
+INI는 이제 양방향입니다. `pyrs-ini`가 `ini_to_node` 엔진으로 읽고
+`to_ini(yaml)`(CLI는 `pyq to-ini`)로 YAML 허브를 결정론적 정규 표기로 다시 씁니다.
+INI에는 공식 문법이 없으므로 이 표기는 표준이 아니라 관례입니다:
 
 ```python title="INI 입력"
 import pyrs_yaml
@@ -210,14 +211,35 @@ config = pyrs_yaml.load_ini("[server]\nHost = 127.0.0.1\nPort = 8080\n")
 # {'server': {'Host': '127.0.0.1', 'Port': '8080'}}
 ```
 
+```python title="YAML 허브에서 INI로"
+import pyrs_yaml
+
+yaml_text = "server:\n  Host: 127.0.0.1\n  Port: '8080'\n"
+ini_text = pyrs_yaml.to_ini(yaml_text)
+# '[server]\nHost = 127.0.0.1\nPort = 8080\n'
+```
+
 동작 메모:
 
-- 키 대소문자는 보존됩니다(`host`가 아니라 `Host`);
-- 섹션, `;`/`#` 주석, 다중 줄 값은 엄격 모드의
-  `configparser.RawConfigParser` 의미론을 따릅니다 — 중복 키나 섹션
-  헤더 누락은 `ValueError`를 발생시킵니다;
-- 모든 값은 문자열입니다. 타입이 필요하면 직접 변환하거나 YAML을
-  거치세요:
+- 키 대소문자는 보존됩니다(`host`가 아니라 `Host`); 읽기 시 섹션, `;`/`#` 주석,
+  여러 줄 값은 엄격 모드의 `configparser.RawConfigParser` 의미론을 따릅니다 —
+  중복 키나 섹션 헤더 누락은 `ValueError`를 발생시킵니다;
+- 모든 값은 문자열입니다. 타입이 필요하면 직접 변환하거나 YAML을 거치세요;
+- CLI는 `pyq from-ini`로 읽고 `pyq to-ini`로 허브를 다시 씁니다;
+- 쓸 수 없는 형태(매핑이 아닌 루트, 시퀀스, 줄바꿈을 포함한 키나 값)는
+  `ini-serialize-error`의 `E-INI-001`..`E-INI-004`로 거부됩니다;
+- 바이트 단위 왕복은 명시적으로 **보장하지 않습니다**: 주석 줄 전체, `=` 또는 `:`의
+  선택과 임의의 주변 공백, 들여쓴 연속 줄, 빈 값과 후행 공백, CRLF 줄 끝,
+  `[DEFAULT]` 섹션, reader 버전에 묶인 줄 끝 주석은 모두 같은 트리로 정규화되므로
+  writer는 원래 바이트를 복원할 수 없습니다. UTF-8 BOM과 따옴표로 감싼 값은 반례가
+  아닙니다 — BOM은 허용 범위 밖이고 따옴표는 데이터입니다;
+- 왕복은 트리 수준(`R(W(t)) == C_R(t)`, 닫힌 N1–N6)과 텍스트 수준 고정점
+  (`W(R(W(R(x)))) == W(R(x))`)이며 바이트 단위가 아닙니다. 들여쓴 연속 줄(규칙 A3)은
+  닫힌 범위 밖입니다 — 표준 라이브러리 reader는 받아들이지만 writer가 사용하는
+  Rust `ini_to_node` reader는 받아들이지 않습니다;
+- `[DEFAULT]` 섹션이 있으면 Python `load_ini`는 상속된 키를 각 섹션에 추가해 읽습니다.
+  이는 Python 측 C1 약속이 **아닙니다**: C1은 상속하지 않는 Rust `ini_to_node` 트리에
+  대해 정의됩니다.
 
 ```python title="INI에서 YAML로"
 import pyrs_yaml

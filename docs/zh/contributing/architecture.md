@@ -7,12 +7,12 @@ tags:
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-ini, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## 架构
 
 pyrs-yaml 是一组纯 Rust 引擎，配合 PyO3 绑定与 `pyq` 命令行工具。YAML 是唯一可编辑的枢纽；
-其它格式都是交换辐条，文本被投影进枢纽再投影回去。工作区包含十一个 crate，分为四个层级，
+其它格式都是交换辐条，文本被投影进枢纽再投影回去。工作区包含十二个 crate，分为四个层级，
 所有依赖都只向下指向。
 
 ### 四个层级
@@ -40,7 +40,7 @@ graph TB
 
 ## 工作区结构
 
-根 `Cargo.toml` 声明的十一个成员，按层级分组：
+根 `Cargo.toml` 声明的十二个成员，按层级分组：
 
 | Crate | 层级 | 职责 |
 |:--|:--|:--|
@@ -52,6 +52,7 @@ graph TB
 | `pyrs-json` | L2 | JSON、JSONC 与 JSON5，带无树事件生产者 |
 | `pyrs-toml` | L2 | TOML，带无树事件生产者 |
 | `pyrs-csv` | L2 | 原生 CSV 与 TSV |
+| `pyrs-ini` | L2 | INI 读写引擎 |
 | `pyrs-xml` | L2 | 双向 XML |
 | `pyrs-yaml` | L3 | PyO3 绑定，同时构建为 `cdylib` 与 `lib` |
 | `pyrs-yaml-cli` | L3 | `pyq` 命令，直接链接引擎 |
@@ -179,7 +180,7 @@ Python 扩展重建。
 
 | 声明 | 真相源 | 门禁 |
 |:--|:--|:--|
-| 十一个 workspace crate | 根 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| 十二个 workspace crate | 根 `Cargo.toml` | `scripts/check_architecture_freshness.py` |
 | `no_std` 成员 | 各 crate 根的 `#![no_std]` 声明 | `tests/test_no_std_gate.py` 与 `AGENTS.md` |
 | 格式族 | `scripts/quality_matrix.py` 的 `FORMAT_ROWS` | `scripts/check_doc_freshness.py` |
 | Rust/Python 解耦 | 各 crate 的 `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |

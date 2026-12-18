@@ -196,6 +196,23 @@ JSON 文字列を YAML 文字列に変換します。
 from_json(json_str: str) -> str
 ```
 
+### `to_ini()`
+
+YAML ドキュメントを決定的な正規表記で INI テキストにレンダリングします。YAML は writer が
+受け付けるハブの形状でなければなりません: セクションのマッピングで、各セクションは文字列キー
+から文字列値へのマッピングです。INI には引用構文がないため、書き出し時にスカラーのスタイルは
+落とされます。INI が保持できない形状（非マッピングのルート、シーケンス、改行を含むキーや値）は
+安定した `E-INI-*` コードを持つローカライズ済み `ini-serialize-error` で拒否されます。継続行
+（規則 A3）は閉じた域の外で、バイト単位の往復は約束されません。`[DEFAULT]` セクションがある
+場合、Python の `load_ini` は継承キーを追加して読み戻しますが、それは Python 側の C1 約束では
+ありません。
+
+```python
+to_ini(yaml: str) -> str
+```
+
+[TOML・JSON・CSV/TSV・INI 形式](../guides/formats.md) §INI と `pyq to-ini` を参照してください。
+
 ### `load_json()`
 
 厳密 JSON を Python 値として解析します。`duplicate_keys` は（エスケープ復号後の名前で比較し、
@@ -747,6 +764,7 @@ __version__ = "0.20.2"
         - load_csv
         - load_xml
         - load_ini
+        - to_ini
         - to_toml
         - to_csv
         - to_xml

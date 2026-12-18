@@ -19,6 +19,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Added
 
+- **INI write-back is open: `to_ini` and `pyq to-ini`** — the INI spoke is now bidirectional.
+  A new `pyrs-ini` crate migrates the `ini_to_node` reader and adds a deterministic
+  canonical writer (`key = value`, one space, insertion order, LF, no BOM, no continuation
+  lines). INI has no official grammar, so the spelling is a convention, not a standard.
+  The contract is layered: C0 declines byte-level round-trip (comments, `=`/`:` and
+  whitespace, indented continuations, empty values, CRLF, `DEFAULT`, version-bound
+  trailing comments all collapse to one tree), C1 guarantees `R(W(t)) == C_R(t)` over the
+  closed N1–N6 rules, and C2 guarantees `W(R(W(R(x)))) == W(R(x))`. A3 continuation
+  lines are outside the closed domain; with `[DEFAULT]`, Python `load_ini` reads
+  inherited keys back that are not a Python-side C1 claim. Unwritable hub shapes are
+  refused with `E-INI-001`..`E-INI-004` through `ini-serialize-error`. Two fuzz targets,
+  `parse_ini` and `ini_roundtrip`, are registered and seeded; the quality matrix now
+  reads INI `fuzz parse=yes` and `round-trip=yes` with parity still `n/a`. No version
+  bump in this change.
+
 - **XML write-back is open: `to_xml` and `pyq to-xml`** — the XML spoke is now
   bidirectional. `pyrs-xml` gains a `no_std` writer that renders the hub's
   single-root `+`-convention mapping as deterministic, single-line XML:

@@ -90,6 +90,7 @@ RUST_ONLY = frozenset(
         "merge",
         "to-csv",
         "to-xml",
+        "to-ini",
         "from-csv",
         "from-ini",
         "from-xml",

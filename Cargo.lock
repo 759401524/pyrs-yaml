@@ -826,6 +826,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pyrs-ini"
+version = "0.20.2"
+dependencies = [
+ "proptest",
+ "pyrs-ast",
+]
+
+[[package]]
 name = "pyrs-json"
 version = "0.20.2"
 dependencies = [
@@ -868,6 +876,7 @@ dependencies = [
  "pyo3",
  "pyo3-build-config",
  "pyrs-csv",
+ "pyrs-ini",
  "pyrs-json",
  "pyrs-toml",
  "pyrs-xml",
@@ -883,6 +892,7 @@ dependencies = [
  "codspeed-divan-compat",
  "indexmap",
  "pyrs-csv",
+ "pyrs-ini",
  "pyrs-json",
  "pyrs-toml",
  "pyrs-xml",
@@ -902,6 +912,7 @@ dependencies = [
  "pyrs-csv",
  "pyrs-direct-gate",
  "pyrs-event",
+ "pyrs-ini",
  "pyrs-json",
  "pyrs-schema",
  "pyrs-toml",

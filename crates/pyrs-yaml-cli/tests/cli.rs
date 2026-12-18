@@ -796,6 +796,46 @@ fn to_xml_is_a_subcommand() {
 }
 
 #[test]
+fn to_ini_is_a_subcommand() {
+    let (code, out, err) = run_with_stdin(&["to-ini", "-"], "s:\n  a: 1\n  b: two\n");
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "[s]\na = 1\nb = two\n", "{out}");
+    assert!(err.is_empty(), "{err}");
+    // The canonical output is readable by the paired reader, and a second
+    // parse/write is a fixed point (C2 at the CLI edge).
+    let (code, yaml, err) = run_with_stdin(&["from-ini", "-"], &out);
+    assert_eq!(code, Some(0), "{err}");
+    let (code, out2, err) = run_with_stdin(&["to-ini", "-"], &yaml);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out2, out, "{out2}");
+}
+
+#[test]
+fn to_ini_accepts_a_file_argument() {
+    let dir = fixture_dir("pyq-to-ini");
+    let path = dir.join("doc.yaml");
+    std::fs::write(&path, "s:\n  a: 1\n").unwrap();
+    let (code, out, err) = run(&["to-ini", path.to_str().unwrap()]);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(out, "[s]\na = 1\n", "{out}");
+}
+
+#[test]
+fn to_ini_refusals_are_typed_and_a_typo_gets_a_hint() {
+    // A sequence is not a document mapping, so the writer refuses it with its
+    // own stable code instead of inventing a section.
+    let (code, out, err) = run_with_stdin(&["to-ini", "-"], "- 1\n- 2\n");
+    assert_eq!(code, Some(1), "{err}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("E-INI-001"), "{err}");
+
+    // The command is native, so a near-miss points at it.
+    let (code, _, err) = run(&["to-in"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("did you mean 'to-ini'"), "{err}");
+}
+
+#[test]
 fn an_xml_file_is_read_by_the_ordinary_verbs_via_extension() {
     let dir = fixture_dir("pyq-xml-get");
     let path = dir.join("doc.xml");

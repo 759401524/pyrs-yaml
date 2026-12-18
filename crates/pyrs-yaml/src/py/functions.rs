@@ -1107,6 +1107,32 @@ pub(crate) fn to_xml(py: Python, yaml: &str) -> PyResult<String> {
 }
 
 #[pyfunction]
+#[pyo3(signature = (yaml: "str") -> "str")]
+/// Render a YAML document as INI text.
+///
+/// The YAML must be the hub shape the INI writer accepts: a mapping of
+/// sections, each a mapping of string keys to string values. INI has no
+/// quoting grammar, so scalar styles are dropped on write; shapes INI cannot
+/// hold (a non-mapping root, a sequence, a key or value with a newline) are
+/// refused with the localized `ini-serialize-error` carrying a stable
+/// `E-INI-xxx` code. Continuation lines (A3) are outside the closed domain.
+pub(crate) fn to_ini(py: Python, yaml: &str) -> PyResult<String> {
+    let schema_enum = parse_schema("core")?;
+    let schema_clone = schema_enum.clone();
+    py.detach(|| {
+        let node =
+            crate::parser::parse_with_options(yaml, true, schema_clone, 1000, DuplicateKeys::AsIs)
+                .map_err(|e| parse_error_to_py_err(e, yaml, 1000))?;
+        pyrs_ini::to_ini(&node).map_err(|e| {
+            YamlSerializeError::new_err(format_i18n_error(
+                "ini-serialize-error",
+                &[("detail", &e.to_string())],
+            ))
+        })
+    })
+}
+
+#[pyfunction]
 #[pyo3(signature = (yaml: "str", delimiter: "str" = ",") -> "str")]
 /// Render a YAML document as CSV text.
 ///
