@@ -826,6 +826,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pyrs-ini"
+version = "0.20.2"
+dependencies = [
+ "proptest",
+ "pyrs-ast",
+]
+
+[[package]]
 name = "pyrs-json"
 version = "0.20.2"
 dependencies = [
@@ -883,6 +891,7 @@ dependencies = [
  "codspeed-divan-compat",
  "indexmap",
  "pyrs-csv",
+ "pyrs-ini",
  "pyrs-json",
  "pyrs-toml",
  "pyrs-xml",

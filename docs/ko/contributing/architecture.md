@@ -7,7 +7,7 @@ tags:
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-ini, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## 아키텍처
 
@@ -54,6 +54,7 @@ graph TB
 | `pyrs-json` | L2 | JSON, JSONC, JSON5. 트리 없는 이벤트 생산자 포함 |
 | `pyrs-toml` | L2 | TOML. 트리 없는 이벤트 생산자 포함 |
 | `pyrs-csv` | L2 | 네이티브 CSV와 TSV |
+| `pyrs-ini` | L2 | INI 읽기와 쓰기 |
 | `pyrs-xml` | L2 | 양방향 XML |
 | `pyrs-yaml` | L3 | PyO3 바인딩. `cdylib`와 `lib` 둘 다로 빌드 |
 | `pyrs-yaml-cli` | L3 | `pyq` 명령. 엔진에 직접 연결 |

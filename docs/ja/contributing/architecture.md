@@ -7,7 +7,7 @@ tags:
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-ini, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## アーキテクチャ
 
@@ -55,6 +55,7 @@ graph TB
 | `pyrs-json` | L2 | JSON、JSONC、JSON5。ツリー不要のイベント生産者を備える |
 | `pyrs-toml` | L2 | TOML。ツリー不要のイベント生産者を備える |
 | `pyrs-csv` | L2 | ネイティブな CSV と TSV |
+| `pyrs-ini` | L2 | INI の読み書き |
 | `pyrs-xml` | L2 | 双方向の XML |
 | `pyrs-yaml` | L3 | PyO3 バインディング。`cdylib` と `lib` の両方をビルドする |
 | `pyrs-yaml-cli` | L3 | `pyq` コマンド。エンジンへ直接リンクする |

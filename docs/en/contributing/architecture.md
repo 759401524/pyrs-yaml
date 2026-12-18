@@ -6,13 +6,13 @@ tags:
 status: new
 ---
 
-<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
+<!-- workspace-crates: pyrs-ast, pyrs-event, pyrs-schema, pyrs-csv, pyrs-ini, pyrs-xml, pyrs-json, pyrs-toml, pyrs-yaml-core, pyrs-yaml, pyrs-yaml-cli, pyrs-direct-gate -->
 
 ## Architecture
 
 pyrs-yaml is a pure-Rust engine matrix with PyO3 bindings and a `pyq` CLI. YAML is the only
 editable hub; every other format is an exchange spoke whose text is projected into the hub and
-back. The workspace holds eleven crates in four layers, and every dependency points downward.
+back. The workspace holds twelve crates in four layers, and every dependency points downward.
 
 ### The four layers
 
@@ -41,7 +41,7 @@ graph TB
 
 ## Workspace structure
 
-The eleven members declared by the root `Cargo.toml`, grouped by layer:
+The twelve members declared by the root `Cargo.toml`, grouped by layer:
 
 | Crate | Layer | Responsibility |
 |:--|:--|:--|
@@ -53,6 +53,7 @@ The eleven members declared by the root `Cargo.toml`, grouped by layer:
 | `pyrs-json` | L2 | JSON, JSONC and JSON5, with tree-free event producers |
 | `pyrs-toml` | L2 | TOML, with a tree-free event producer |
 | `pyrs-csv` | L2 | native CSV and TSV |
+| `pyrs-ini` | L2 | INI reader and writer |
 | `pyrs-xml` | L2 | bidirectional XML |
 | `pyrs-yaml` | L3 | PyO3 binding, built as both `cdylib` and `lib` |
 | `pyrs-yaml-cli` | L3 | the `pyq` command, linked against the engines |
@@ -185,7 +186,7 @@ and `.ci/ir-baseline.json`, enforced by `python scripts/ir_gate.py` on the pinne
 
 | Claim | Truth source | Gate |
 |:--|:--|:--|
-| the eleven workspace crates | root `Cargo.toml` | `scripts/check_architecture_freshness.py` |
+| the twelve workspace crates | root `Cargo.toml` | `scripts/check_architecture_freshness.py` |
 | `no_std` membership | crate roots declaring `#![no_std]` | `tests/test_no_std_gate.py` and `AGENTS.md` |
 | format families | `FORMAT_ROWS` in `scripts/quality_matrix.py` | `scripts/check_doc_freshness.py` |
 | Rust/Python decoupling | each crate's `Cargo.toml` | `scripts/check_rust_python_decoupling.py` |
