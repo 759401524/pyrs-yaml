@@ -4,21 +4,24 @@
 //!
 //! The input is an all-quoted `CustomNode` tree (the shape `ini_to_node`
 //! produces, or the YAML hub's parse of a `{section: {key: value}}` document).
-//! Every section is `[` + name + `]`, every pair is `key = value`, both followed
-//! by a single LF. Scalar *styles* are decoration and are stripped: the
-//! `.value` is the data. There is no escaping, no BOM, no comment, no blank
-//! separator line, and no continuation line. `DEFAULT` is an ordinary section.
+//! Every section is `[` + name + `]` (one extra space is inserted before the
+//! closing bracket when `name` ends in `]`, so the reader reads the name back
+//! unchanged), every pair is `key = value`, both followed by a single LF.
+//! Scalar *styles* are decoration and are stripped: the `.value` is the data.
+//! There is no escaping, no BOM, no comment, no blank separator line, and no
+//! continuation line. `DEFAULT` is an ordinary section.
 //!
 //! # What the writer refuses
 //!
 //! A shape the reader could not read back byte-for-byte is refused with an
 //! `IniError` (never skipped, never "written as best it can"): see W1–W6 in
 //! `.workbuddy/ini-writer-design.md` §2.4. In particular a key holding `=` /
-//! `:`, a key starting with `[` / `;` / `#`, an unspellable edge blank, a
-//! value or name holding `\n`, and a name ending in `]`. Internal `\r`, `]`
-//! in the middle of a key, and a non-leading `[` are **data** and are written
-//! verbatim (charter D2/D3). An empty section name is spellable as `[]`
-//! (charter D1).
+//! `:`, a key starting with `[` / `;` / `#`, an unspellable edge blank, and
+//! a value or name holding `\n`. Internal `\r`, `]` in the middle of a key,
+//! and a non-leading `[` are **data** and are written verbatim (charter
+//! D2/D3). An empty section name is spellable as `[]` (charter D1), and a
+//! name ending in `]` is spelled with a trailing space (`a]` → `[a] ]`) so
+//! the reader returns the original name (charter D4).
 
 use pyrs_ast::ast::{CustomNode, NodeMap};
 
@@ -59,10 +62,25 @@ fn section_name(key: &CustomNode) -> Result<&str, IniError> {
         CustomNode::Mapping { .. }
         | CustomNode::Sequence { .. }
         | CustomNode::Null { .. }
-        | CustomNode::Alias { .. } => Err(IniError::UnsupportedRoot {
+        | CustomNode::Alias { .. } => Err(IniError::UnsupportedSection {
             path: "$".to_string(),
             detail: "a section name must be a scalar".to_string(),
         }),
+    }
+}
+
+/// Spell a section header so that the reader returns `name` unchanged.
+///
+/// The reader strips *trailing* `]` characters off a header (`trim_end_matches`
+/// followed by `trim`). A name that already ends in `]` therefore needs one
+/// separating space before the closing bracket: `a]` → `[a] ]`, `a]]` →
+/// `[a]] ]`, `]` → `[] ]`. An empty name stays `[]` (D1), and a name that
+/// does not end in `]` uses the ordinary `[name]` form.
+fn section_header(name: &str) -> String {
+    if name.ends_with(']') {
+        format!("[{name} ]\n")
+    } else {
+        format!("[{name}]\n")
     }
 }
 
@@ -71,9 +89,7 @@ fn emit_section(out: &mut String, name: &str, body: &CustomNode) -> Result<(), I
     let path = format!("$.{name}");
     check_section_name(name, &path)?;
 
-    out.push('[');
-    out.push_str(name);
-    out.push_str("]\n");
+    out.push_str(&section_header(name));
 
     match body {
         CustomNode::Mapping { pairs, .. } => {
@@ -97,7 +113,9 @@ fn emit_section(out: &mut String, name: &str, body: &CustomNode) -> Result<(), I
 /// W5: reject a section name the reader could not return unchanged.
 ///
 /// D1: an empty name is fine (`[]` reads back as `""`). D3: an internal `\r`
-/// is data, so only edge whitespace is refused.
+/// is data, so only *edge* whitespace is refused. D4: a trailing `]` is no
+/// longer a refusal — [`section_header`] spells it with a separating space
+/// and the reader returns the original name.
 fn check_section_name(name: &str, path: &str) -> Result<(), IniError> {
     if name.contains('\n') {
         return Err(IniError::UnsupportedSection {
@@ -109,12 +127,6 @@ fn check_section_name(name: &str, path: &str) -> Result<(), IniError> {
         return Err(IniError::UnsupportedSection {
             path: path.to_string(),
             detail: "a section name cannot have leading or trailing whitespace".to_string(),
-        });
-    }
-    if name.ends_with(']') {
-        return Err(IniError::UnsupportedSection {
-            path: path.to_string(),
-            detail: "a section name cannot end with `]` (the reader trims it)".to_string(),
         });
     }
     Ok(())
@@ -297,7 +309,8 @@ fn canonical_body(body: &CustomNode, path: &str) -> Result<CustomNode, IniError>
 
 #[cfg(test)]
 mod tests {
-    use super::{canonicalize, to_ini};
+    use super::{canonicalize, section_header, to_ini};
+    use crate::error::IniError;
     use crate::reader::ini_to_node;
     use pyrs_ast::ast::{Chomping, CustomNode, NodeMap, NodeMeta, ScalarStyle};
     use std::sync::Arc;
@@ -385,6 +398,22 @@ mod tests {
         )
     }
 
+    /// The section names of a reader result, in insertion order.
+    fn section_names(node: &CustomNode) -> Vec<String> {
+        let CustomNode::Mapping { pairs, .. } = node else {
+            panic!("the reader always produces a top-level mapping");
+        };
+        pairs
+            .iter()
+            .map(|(key, _)| {
+                let CustomNode::Scalar { value, .. } = key else {
+                    panic!("a section name is a scalar");
+                };
+                value.to_string()
+            })
+            .collect()
+    }
+
     /// Invariant 1: the writer's own reader accepts and reproduces the tree.
     fn assert_c1(tree: &CustomNode) {
         let written = to_ini(tree).expect("the tree is writable");
@@ -467,7 +496,7 @@ mod tests {
         assert_c1(&tree);
     }
 
-    // ---- refusal W1 / W2 (E-INI-001) ---------------------------------------
+    // ---- refusal W1 / W2 (E-INI-001 / E-INI-004) ----------------------------
 
     #[test]
     fn non_mapping_roots_are_refused() {
@@ -492,10 +521,12 @@ mod tests {
 
     #[test]
     fn a_non_scalar_section_key_is_refused() {
-        // W2 in the ratified design assigns `E-INI-001` to this shape.
+        // W2's `E-INI-001` was a typo: the ruling unifies this shape with W5
+        // as `E-INI-004` / `UnsupportedSection` (charter §0, design §5.1).
         let tree = mapping(vec![(body(&[]), body(&[]))]);
         let error = to_ini(&tree).expect_err("a section name must be a scalar");
-        assert_eq!(error.code(), "E-INI-001");
+        assert_eq!(error.code(), "E-INI-004");
+        assert!(matches!(&error, IniError::UnsupportedSection { .. }));
     }
 
     #[test]
@@ -617,17 +648,25 @@ mod tests {
     }
 
     #[test]
-    fn a_section_name_ending_with_a_bracket_is_refused() {
-        let tree = doc(&[("a]", body(&[]))]);
-        let error = to_ini(&tree).unwrap_err();
-        assert_eq!(error.code(), "E-INI-004");
-        assert_eq!(error.path(), "$.a]");
+    fn d4_trailing_bracket_section_names_are_spelled_and_read_back() {
+        // D4: the reader produces these names, so the writer spells them
+        // instead of refusing them (charter §0 D4, design §9.1).
+        for name in ["a]", "a]]", "]"] {
+            let tree = doc(&[(name, body(&[("x", quoted("1"))]))]);
+            let written = to_ini(&tree).expect("a trailing bracket is spellable");
+            assert_eq!(written, format!("[{name} ]\nx = 1\n"), "{name:?}");
+            let reread = ini_to_node(&written).expect("the spelling is readable");
+            assert_eq!(section_names(&reread), vec![name.to_string()], "{name:?}");
+            assert_c1(&tree);
+        }
     }
 
     #[test]
     fn d1_empty_section_name_is_writable_and_reads_back() {
         let tree = doc(&[("", body(&[("a", quoted("1"))]))]);
         assert_eq!(to_ini(&tree).unwrap(), "[]\na = 1\n");
+        let reread = ini_to_node(&to_ini(&tree).unwrap()).unwrap();
+        assert_eq!(section_names(&reread), vec![String::new()]);
         assert_c1(&tree);
     }
 
@@ -711,7 +750,9 @@ mod tests {
         assert_eq!(canonicalize(&bad_key).unwrap_err().code(), "E-INI-002");
         let bad_value = doc(&[("s", body(&[("k", quoted("a\nb"))]))]);
         assert_eq!(canonicalize(&bad_value).unwrap_err().code(), "E-INI-003");
-        let bad_section = doc(&[("a]", body(&[]))]);
+        // D4: a trailing `]` is spellable, so the E-INI-004 case here is a
+        // non-scalar section name (the W2/W5 unified shape).
+        let bad_section = mapping(vec![(body(&[]), body(&[]))]);
         assert_eq!(canonicalize(&bad_section).unwrap_err().code(), "E-INI-004");
     }
 
@@ -736,13 +777,9 @@ mod tests {
         let no_newline: String = raw.chars().filter(|ch| *ch != '\n').collect();
         let mut text = no_newline.trim().to_string();
         match role {
-            Role::Section => loop {
-                let next = text.trim_end_matches(']').trim_end().to_string();
-                if next == text {
-                    break;
-                }
-                text = next;
-            },
+            // D1/D4: `""` and names ending in `]` are spellable, so they stay
+            // inside the generated domain instead of being filtered out.
+            Role::Section => {}
             Role::Key => {
                 text = text
                     .chars()
@@ -798,9 +835,7 @@ mod tests {
     fn generated_text(sections: Generated) -> String {
         let mut out = String::new();
         for (raw_name, pairs) in sections {
-            out.push('[');
-            out.push_str(&sanitize(&raw_name, Role::Section));
-            out.push_str("]\n");
+            out.push_str(&section_header(&sanitize(&raw_name, Role::Section)));
             for (raw_key, raw_value) in pairs {
                 out.push_str(&sanitize(&raw_key, Role::Key));
                 out.push_str(" = ");
