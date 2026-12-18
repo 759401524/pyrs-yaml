@@ -39,7 +39,7 @@ MATRIX_DOC = REPO / "QUALITY_MATRIX.md"
 # word boundaries: `pyrs-json`'s writers are `to_json_text` / `to_json5_text`, which a
 # `\b` after `to_json` silently drops - measured, and it hid a real round-trip hole.
 SERIALIZER_RE = re.compile(
-    r"^\s*pub fn (?:to_(?:string|yaml|json|jsonc|json5|toml)|dump|serialize|encode)[a-z_0-9]*\b",
+    r"^\s*pub fn (?:to_(?:string|yaml|json|jsonc|json5|toml|ini)|dump|serialize|encode)[a-z_0-9]*\b",
     re.MULTILINE,
 )
 
@@ -253,16 +253,17 @@ FORMAT_ROWS = (
     FormatRow("TOML", "pyrs-toml", "toml", "toml", ("toml",)),
     FormatRow("CSV", "pyrs-csv", "csv", "csv", ("csv",)),
     FormatRow("XML", "pyrs-xml", "xml", "xml", ("xml",)),
-    # INI has shipped since v0.16.0 (`load_ini`, `pyq from-ini`) but has no cross-library reader,
-    # property tier, fuzz target or authority corpus. The empty cells below are measured absences,
-    # not pending measurements; `outward_format` puts it in the doc gate's truth source anyway.
+    # INI is bidirectional now: `pyrs-ini` owns the reader and writer, so its unit and property
+    # tiers are counted in that crate. It still has no cross-library reader (the external oracle
+    # is reader-only) and no new authority; `outward_format` keeps it in the doc gate's truth
+    # source. `writer=True` is the hard-coded contract that, with the `ini_roundtrip` fuzz target,
+    # yields round-trip=yes; the SERIALIZER_RE extension is what keeps the hole defence honest.
     FormatRow(
         "INI",
-        "pyrs-yaml-cli",
+        "pyrs-ini",
         "ini",
         None,
         ("ini",),
-        writer=False,
         ir_bridge_dialects=None,
         outward_format=True,
     ),

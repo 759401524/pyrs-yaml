@@ -195,7 +195,7 @@ def test_dialect_binding_probe_reads_a_step_not_a_sentence(matrix, tmp_path):
 
 def test_engine_detection_catches_the_prefixed_writer_names(matrix):
     """`to_json_text` is a writer; matching `to_json\\b` missed it."""
-    for name in ("to_json_text", "to_json5_text_pretty", "to_toml", "dump", "serialize"):
+    for name in ("to_json_text", "to_json5_text_pretty", "to_toml", "to_ini", "dump", "serialize"):
         assert matrix.SERIALIZER_RE.search(f"pub fn {name}(node: &CustomNode) -> String {{"), name
 
 
@@ -1368,19 +1368,19 @@ def test_the_ini_row_is_a_derived_row(measured):
 def test_the_derived_table_is_not_vacuous(measured):
     """A row whose fragments matched nothing would still print `no`s, so the inputs are pinned too."""
     rows = measured["format_matrix"]
-    # INI ships read-only with the CLI crate's unit tier, a Python property tier over the agreed
-    # dual-read subset, and the now-filled authority column: pin the exact file so a row that
-    # matched nothing cannot read the same as one that is defended, and keep the honest absences
-    # on the fuzz / cross-library cells.
+    # INI is bidirectional: `pyrs-ini` owns its own unit + Rust property tiers, a Python property
+    # tier covers the agreed dual-read subset, and both fuzz cells are filled by the parse/round-trip
+    # targets. The cross-library cell stays an honest n/a (the external oracle is reader-only).
     ini = rows["INI"]
     assert ini["unit"] > 0, ini
-    assert not ini["property_rust"] and ini["property_python"] == ["test_property_ini.py"], ini
-    assert not ini["fuzz_parse"] and not ini["fuzz_round_trip"], ini
+    assert ini["property_rust"] > 0 and ini["property_python"] == ["test_property_ini.py"], ini
+    assert ini["fuzz_parse"] == ["parse_ini"], ini
+    assert ini["fuzz_round_trip"] == ["ini_roundtrip"], ini
     assert ini["cross_library"]["verdict"] == "n/a", ini
     assert ini["authority"]["verdict"] == "yes", ini
     assert ini["authority"]["files"] == ["test_ini_spec_table.py"], ini
     assert ini["authority"]["bounded"] == [], ini
-    assert not ini["writer"], ini
+    assert ini["writer"], ini
     assert rows["YAML"]["unit"] > 0, rows["YAML"]
     assert rows["YAML"]["fuzz_parse"], "parse_yaml.rs must count as fuzz coverage"
     assert measured["property_function_count"] >= 27, "the two pyrs-event properties must be counted"

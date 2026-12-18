@@ -45,6 +45,7 @@ const NATIVE_COMMANDS: &[&str] = &[
     "to-toml",
     "to-csv",
     "to-xml",
+    "to-ini",
     "from-json",
     "from-toml",
     "from-ini",
@@ -1074,6 +1075,15 @@ mod tests {
         // it into a jq/yq expression.
         assert_eq!(translated(&["pyq", "to-xml", "-"]), ["pyq", "to-xml", "-"]);
         assert_eq!(translated(&["yq", "to-xml", "-"]), ["yq", "to-xml", "-"]);
+    }
+
+    #[test]
+    fn to_ini_is_a_native_command() {
+        // INI is bidirectional now: `to-ini` is a native verb, so the
+        // compatibility shell passes it straight through without translating
+        // it into a jq/yq expression.
+        assert_eq!(translated(&["pyq", "to-ini", "-"]), ["pyq", "to-ini", "-"]);
+        assert_eq!(translated(&["yq", "to-ini", "-"]), ["yq", "to-ini", "-"]);
     }
 
     #[test]

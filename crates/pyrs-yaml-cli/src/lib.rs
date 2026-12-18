@@ -35,7 +35,7 @@ const DIALECT_HELP: &str = concat!(
     "\n",
     "Native grammar: `pyq <command> [args]` - fmt, get, set, delete, rename, move, append,\n",
     "insert, validate, frontmatter, sort-keys, diff, merge, to-json, to-toml, to-csv,\n",
-    "to-xml, from-json, from-toml, from-ini, from-csv, from-xml, completion.\n",
+    "to-xml, to-ini, from-json, from-toml, from-ini, from-csv, from-xml, completion.\n",
     "\n",
     "Compatibility shell: an argv that does not start with a subcommand is read as `jq` 1.8\n",
     "or mikefarah `yq` v4, chosen by the name this binary was invoked as (`jq`, `yq`) or\n",
@@ -299,6 +299,12 @@ pub enum Command {
     },
     /// Convert to XML text.
     ToXml {
+        file: Option<PathBuf>,
+        #[command(flatten)]
+        input: InputOpts,
+    },
+    /// Convert to INI text.
+    ToIni {
         file: Option<PathBuf>,
         #[command(flatten)]
         input: InputOpts,
@@ -850,6 +856,10 @@ pub fn run_command(cmd: Command) -> Result<(), Box<dyn std::error::Error>> {
         Command::ToXml { file, input } => {
             let node = load(&file, &input)?;
             emit_str(&pyrs_xml::to_xml(&node)?)?;
+        }
+        Command::ToIni { file, input } => {
+            let node = load(&file, &input)?;
+            emit_str(&pyrs_ini::to_ini(&node)?)?;
         }
         Command::FromJson {
             file,

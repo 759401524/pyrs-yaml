@@ -876,6 +876,7 @@ dependencies = [
  "pyo3",
  "pyo3-build-config",
  "pyrs-csv",
+ "pyrs-ini",
  "pyrs-json",
  "pyrs-toml",
  "pyrs-xml",
