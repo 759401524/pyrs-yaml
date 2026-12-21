@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -96,6 +97,6 @@ def test_both_workflows_resolve_the_pin_from_the_same_expression():
     expression = "json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1]"
     for path in (CI, REFRESH):
         assert expression in path.read_text(encoding="utf-8"), path.name
-    # ci.yml's unpinned jobs (lint, msrv, ...) legitimately use @stable; the pin-resolution
-    # jobs must not.
-    assert "dtolnay/rust-toolchain@stable" not in REFRESH.read_text(encoding="utf-8")
+    # ci.yml's unpinned jobs (lint, msrv, ...) legitimately install stable via rustup; the
+    # pin-resolution jobs must not.
+    assert not re.search(r"rustup\s+(?:toolchain\s+install|default)\s+stable\b", REFRESH.read_text(encoding="utf-8"))

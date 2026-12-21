@@ -57,9 +57,15 @@ jobs:
           version=$(python3 -c "import json;print(json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1])")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "measuring with $version, read from .ci/ir-baseline.json"
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ steps.toolchain.outputs.version }}
+      - name: Install Rust toolchain
+        shell: bash
+        # Same pin expression as the enforcing job in ci.yml; never fall back to `stable`.
+        run: |
+          version="${{ steps.toolchain.outputs.version }}"
+          rustup toolchain install "$version" --profile minimal --no-self-update --force-non-host
+          rustup default "$version" --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Measurement environment
         run: |
