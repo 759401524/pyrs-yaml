@@ -65,6 +65,13 @@ status: new
 
 #### 修复
 
+- **`gh pr view` 返回 `OPEN` 与 `MERGEABLE` 时依赖更新也能再次自动合并** —— 门禁此前把 PR state
+  与小写 `open` 精确比较，并用真值判断 `mergeable`；但 CLI 把这两个字段序列化为枚举
+  `OPEN`（REST 为 `open`）与 `MERGEABLE`/`CONFLICTING`（REST 为布尔值）。因此全绿、仅改
+  lockfile 的 PR #878 与 #883 两次被拒。现在 state 用 `casefold` 忽略大小写比较，
+  `mergeable` 改为与精确集合（`mergeable`、`true`、`1`）匹配，非空的 `CONFLICTING` 再也不会
+  借真值判断蒙混过关；`closed`、`MERGED`、其他枚举、`false` 与空值仍会被拒。
+  这两处比较之外的行为没有变化。
 - **Dependabot 不再提交会让 YAML 解析回归的 `granit-parser` minor 更新** —— 原先 cargo
   ignore 只挡 major，于是 `cargo-routine` group 的 PR 带来 `granit-parser` 2.0→2.2
   （minor），实测 YAML 合规率降到 99.26%，低于 99.5% 门槛（`DK95#2` / `QB6E#1`

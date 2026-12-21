@@ -133,6 +133,51 @@ def test_an_unmergeable_bump_is_refused_rather_than_hand_resolved(gate):
     assert not gate.decide(_bot_pr(mergeable=False), ["Cargo.lock"], "success").merge
 
 
+# ── the API serialisation variants, measured on the same pull request ──────────────
+
+
+@pytest.mark.parametrize("state", ["open", "OPEN", "Open", "oPeN"])
+def test_every_casing_of_open_state_merges_a_resolution_only_bump(gate, state):
+    """`gh pr view --json state` actually reports `OPEN`; the REST API reports `open`. Both are the
+    same pull request, so neither spelling may stall a green, lockfile-only dependency bump."""
+    decision = gate.decide(_bot_pr(state=state), ["Cargo.lock"], "success")
+    assert decision.merge and "resolution-only" in decision.reason, (state, decision)
+
+
+@pytest.mark.parametrize("state", ["closed", "CLOSED", "MERGED", "", "OPEN ", None, "conflicting"])
+def test_a_non_open_state_is_refused_even_with_everything_else_green(gate, state):
+    """Falsification of the casefold fix: casefolding is not a widening. A trailing space, an empty
+    value and every non-open enum still fail the exact comparison, so a merged or closed PR - or a
+    value another API invents - cannot borrow this gate's authority."""
+    decision = gate.decide(_bot_pr(state=state), ["Cargo.lock"], "success")
+    assert not decision.merge and "not open" in decision.reason, (state, decision)
+
+
+@pytest.mark.parametrize("mergeable", ["MERGEABLE", "Mergeable", True, "true", "1", 1])
+def test_every_spelling_of_mergeable_merges_a_resolution_only_bump(gate, mergeable):
+    """`gh pr view --json mergeable` now returns the `MERGEABLE` enum; REST and older CLI builds
+    return the boolean `true`. An exact, casefolded set recognises both, plus the numeric `1` a shim
+    can emit, without trusting a non-empty string to mean "can merge"."""
+    decision = gate.decide(_bot_pr(mergeable=mergeable), ["Cargo.lock"], "success")
+    assert decision.merge and "resolution-only" in decision.reason, (mergeable, decision)
+
+
+@pytest.mark.parametrize("mergeable", ["CONFLICTING", "UNKNOWN", "MERGEABLE ", False, None, ""])
+def test_a_non_mergeable_value_is_refused_even_with_everything_else_green(gate, mergeable):
+    """The failure mode the old truthy test could not see: `CONFLICTING` is a non-empty string and
+    so passed `if not mergeable`, waving a conflicted PR through. An exact set refuses it, the other
+    enum spellings, and false/empty values alike."""
+    decision = gate.decide(_bot_pr(mergeable=mergeable), ["Cargo.lock"], "success")
+    assert not decision.merge and "does not merge cleanly" in decision.reason, (mergeable, decision)
+
+
+def test_the_gh_cli_enum_spellings_merge_together(gate):
+    """The exact pair measured on PR #878 by `gh pr view`: `OPEN` and `MERGEABLE`. Refusing either
+    stalled two fully green Dependabot PRs; this is the regression the casefold fix closes."""
+    decision = gate.decide(_bot_pr(state="OPEN", mergeable="MERGEABLE"), ["Cargo.lock"], "success")
+    assert decision.merge and "resolution-only" in decision.reason, decision
+
+
 # ── the versions that are pinned on purpose, and the interpreter floor ─────────────
 
 
@@ -371,6 +416,11 @@ def test_the_selftest_covers_the_rules_the_docstring_claims(gate, capsys):
         "declared range",
         "app/dependabot is the dependency bot",
         "a lookalike bot is refused",
+        "the CLI OPEN state merges",
+        "a MERGED pr waits",
+        "the CLI MERGEABLE enum merges",
+        "the CLI CONFLICTING enum waits",
+        "the CLI enum spellings merge together",
     ):
         assert name in printed, f"{name} is promised in prose and absent from the fixtures"
 

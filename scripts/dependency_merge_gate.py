@@ -57,6 +57,13 @@ REQUIRED_CHECK = "Test matrix (all legs)"
 #: other bot can claim this gate's authority - in case a future call path switches between them.
 DEPENDABOT_LOGINS = frozenset({"dependabot[bot]", "app/dependabot", "dependabot"})
 
+#: The values that mean "this branch merges cleanly", after casefolding. `gh pr view --json
+#: mergeable` now serialises the enum as `MERGEABLE` (and `CONFLICTING` when it does not apply),
+#: while REST and older CLI builds return a boolean - and a numeric `1` is another spelling of true
+#: that an API shim can emit. An exact set keeps `CONFLICTING`/`UNKNOWN`/`false`/empty refused:
+#: a truthy test over a non-empty string would wave a conflicted pull request through.
+MERGEABLE_VALUES = frozenset({"mergeable", "true", "1"})
+
 #: Paths whose change is a resolved-version move and nothing more.
 AUTOMERGE_ALLOWLIST = (
     "Cargo.lock",
@@ -110,9 +117,16 @@ def decide(pr: dict, files: list[str], verdict: str) -> Decision:
     author = (pr.get("user") or {}).get("login", "")
     if author not in DEPENDABOT_LOGINS:
         return Decision(False, f"{author or 'no author'} is not the dependency bot")
-    if pr.get("state") != "open":
+    # `gh pr view --json state` serialises the enum as `OPEN` while the REST pulls API returns
+    # `open`; compare case-insensitively so one pull request reads the same through either path.
+    # casefold (not a list of spellings) covers every casing, and a trailing space, `closed`,
+    # `MERGED` or an empty value still fails the comparison - only an open PR is in scope.
+    if str(pr.get("state", "")).casefold() != "open":
         return Decision(False, f"pull request is {pr.get('state')}, not open")
-    if not pr.get("mergeable", True):
+    # `gh pr view --json mergeable` now returns the enum strings `MERGEABLE`/`CONFLICTING`, while
+    # REST and older CLI builds return a boolean. Recognise both spellings of "can merge" by an
+    # exact, casefolded set; a non-empty string such as `CONFLICTING` is not a mergeable branch.
+    if str(pr.get("mergeable", True)).casefold() not in MERGEABLE_VALUES:
         return Decision(False, "the branch does not merge cleanly onto its base")
 
     labels = {str(item.get("name", "")) for item in pr.get("labels", [])}
@@ -269,10 +283,44 @@ def selftest() -> int:
             "does not merge cleanly",
         ),
         (
+            "the CLI MERGEABLE enum merges",
+            decide({**bot, "mergeable": "MERGEABLE"}, ["Cargo.lock"], "success"),
+            True,
+            "resolution-only",
+        ),
+        (
+            "the CLI CONFLICTING enum waits",
+            decide({**bot, "mergeable": "CONFLICTING"}, ["Cargo.lock"], "success"),
+            False,
+            "does not merge cleanly",
+        ),
+        (
             "an already closed pr waits",
             decide({**bot, "state": "closed"}, ["Cargo.lock"], "success"),
             False,
             "not open",
+        ),
+        (
+            "the CLI OPEN state merges",
+            decide({**bot, "state": "OPEN"}, ["Cargo.lock"], "success"),
+            True,
+            "resolution-only",
+        ),
+        (
+            "a MERGED pr waits",
+            decide({**bot, "state": "MERGED"}, ["Cargo.lock"], "success"),
+            False,
+            "not open",
+        ),
+        (
+            "the CLI enum spellings merge together",
+            decide(
+                {**bot, "state": "OPEN", "mergeable": "MERGEABLE"},
+                ["Cargo.lock"],
+                "success",
+            ),
+            True,
+            "resolution-only",
         ),
         ("no files is not a merge", decide(bot, [], "success"), False, "changed no files"),
     ]

@@ -75,6 +75,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **Dependency bumps merge again when `gh pr view` reports `OPEN` and `MERGEABLE`** — the gate
+  compared the pull request state to lowercase `open` and tested `mergeable` for truthiness,
+  while the CLI serialises these fields as the enums `OPEN` (REST: `open`) and
+  `MERGEABLE`/`CONFLICTING` (REST: a boolean). Two green, lockfile-only PRs (#878 and #883)
+  were refused twice for that reason. State is now compared case-insensitively with `casefold`;
+  `mergeable` is matched against an exact set (`mergeable`, `true`, `1`), so a non-empty
+  `CONFLICTING` can no longer pass a truthiness test. `closed`, `MERGED`, other enums, `false`
+  and empty values are still refused, and nothing outside these two comparisons changed.
 - **Dependabot no longer opens a `granit-parser` minor that regresses YAML parsing** —
   the cargo ignore held only majors, so a `cargo-routine` group PR carried `granit-parser`
   2.0 to 2.2 as a minor and the measured YAML compliance rate fell to 99.26%, below the
