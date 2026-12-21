@@ -205,6 +205,22 @@ def gh_lines(*args: str) -> list[str]:
     return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
 
+def gh_run(argv: list[str]):
+    """Run a `gh` command whose failure is data, not an exception.
+
+    Unlike `gh()` / `gh_lines()` this neither parses a document nor raises on a non-zero exit:
+    `merge` and `update-branch` return no output worth parsing, and `main()` has to read stderr
+    to tell "the head fell behind" apart from every other refusal.
+    """
+    return subprocess.run(
+        argv,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pr", help="pull request number to decide")
@@ -226,13 +242,23 @@ def main(argv: list[str]) -> int:
         return 1
     if args.explain:
         return 0
-    merged = subprocess.run(
-        ["gh", "pr", "merge", args.pr, "--rebase"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    # Branch protection on `main` is strict: a green `Test matrix (all legs)` on a head that is no
+    # longer the tip of base is not enough to merge. When another PR lands on base after this one's
+    # CI went green, the dependency branch becomes `behind` and `gh pr merge` answers "not up to
+    # date". The verdict was still green - this is not a gate failure, so rebase the head onto the
+    # new base and let the required check run again. `update-branch` triggers a fresh CI run; the
+    # merge can only proceed on a later CI completed event, once the *new* head is green. That
+    # re-enters the gate, it does not bypass it: only a PR that already passed author, label, path
+    # and verdict reaches this block, and nothing here merges a head whose new CI has not passed.
+    # One attempt only - a second fall-behind is left to the next CI completed event.
+    merged = gh_run(["gh", "pr", "merge", args.pr, "--rebase"])
+    if merged.returncode != 0 and "not up to date" in merged.stderr.casefold():
+        print("branch is behind base; updating it and retrying once", file=sys.stderr)
+        updated = gh_run(["gh", "pr", "update-branch", args.pr, "--rebase"])
+        if updated.returncode != 0:
+            print(f"gh refused the branch update: {updated.stderr.strip()}", file=sys.stderr)
+            return 2
+        merged = gh_run(["gh", "pr", "merge", args.pr, "--rebase"])
     if merged.returncode != 0:
         print(f"gh refused the merge: {merged.stderr.strip()}", file=sys.stderr)
         return 2

@@ -69,6 +69,24 @@ status: new
 
 #### 수정
 
+- **Dependabot의 lockfile 면제가 GitHub가 실제로 보내는 actor에 맞게 동작합니다** — coupling
+  게이트는 `--allow-lockfile-bumps`를 bot에게만 부여하지만 `ci.yml`은 REST 표기 `dependabot[bot]`만
+  비교했습니다. GitHub는 actor를 `app/dependabot`로 보고하므로 플래그가 전달되지 않아 lockfile만
+  변경하는 bump가 모두 릴리스 노트가 필요한 제품 변경으로 취급되고 required check가 계속 빨개져
+  PR을 병합할 수 없었습니다. 이 단계는 이제 세 가지 알려진 표기
+  (`app/dependabot`, `dependabot[bot]`, `dependabot`)를 받아들입니다. 이는 merge gate가 사용하는
+  정확한 집합과 동일합니다. 다른 actor는 여전히 릴리스 노트가 필요합니다. 버전은 올리지 않습니다.
+- **병합 전에 `main`이 진행되어도 초록색 의존성 PR이 실패하지 않습니다** — `main`의 브랜치 보호는
+  strict이므로 `Test matrix (all legs)`가 성공해도 head가 base의 최신 커밋이어야 병합할 수 있습니다.
+  의존성 PR의 CI가 끝난 뒤 다른 PR이 먼저 병합되면 `gh pr merge`는 뒤처진 head를「not up to date」로
+  거부하고 automerge run은 exit 2로 끝났습니다. 이 특정 오류에만 한 번 재시도합니다:
+  `gh pr update-branch <pr> --rebase`를 실행한 뒤 `gh pr merge <pr> --rebase`를 다시 실행합니다.
+  브랜치 갱신은 새 CI를 유발하므로 새 head는 이후 CI completed 이벤트에서 required check를 다시
+  통과해야 병합됩니다. 게이트를 우회하는 것이 아니라 게이트를 다시 통과하는 것입니다. 다른 병합
+  실패, 갱신 실패, 두 번째 뒤처짐은 여전히 exit 2이며 `--explain`은 병합하거나 갱신하지 않습니다.
+  automerge workflow는 이제 `contents: write`와 `pull-requests: write`를 모두 부여합니다.
+  PR 브랜치 갱신은 head ref에 쓰기 작업을 하므로 GitHub App token에 해당 scope가 필요합니다.
+  이번 변경에서는 버전을 올리지 않습니다.
 - **`gh pr view`가 `OPEN`과 `MERGEABLE`을 반환해도 의존성 PR이 자동 병합됨** — 게이트는
   pull request의 state를 소문자 `open`과 비교하고 `mergeable`은 참/거짓으로 판정했습니다.
   그러나 CLI는 이 필드를 열거형 `OPEN`(REST는 `open`)과 `MERGEABLE`/`CONFLICTING`(REST는

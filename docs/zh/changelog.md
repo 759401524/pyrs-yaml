@@ -65,6 +65,22 @@ status: new
 
 #### 修复
 
+- **Dependabot 的 lockfile 豁免适配了 GitHub 实际发送的 actor** —— coupling 门禁只向 bot 授予
+  `--allow-lockfile-bumps`，但 `ci.yml` 只匹配 REST 拼写 `dependabot[bot]`。GitHub 实际把 actor
+  报为 `app/dependabot`，导致该 flag 从未传入；所有仅改 lockfile 的 bump 都被当成需要 release note
+  的产品变更，required check 一直红、PR 无法合并。该步骤现在接受三种已知表示
+  （`app/dependabot`、`dependabot[bot]`、`dependabot`），与 merge gate 使用的精确集合一致。
+  其他 actor 仍需写 release note。本次不改版本。
+- **`main` 在合并前前进时，全绿的依赖 PR 不再失败** —— `main` 的分支保护启用了 strict，因此
+  `Test matrix (all legs)` 为绿只在 head 等于 base 最新 commit 时才足以合并。当依赖 PR 的 CI
+  结束后有另一个 PR 先落地，`gh pr merge` 会以「not up to date」拒绝落后的 head，automerge
+  run 以 exit 2 结束。现在门禁只在该特定错误上重试一次：执行
+  `gh pr update-branch <pr> --rebase`，再执行一次 `gh pr merge <pr> --rebase`。更新分支会触发
+  新的 CI，新 head 必须在之后的 CI completed 事件里重新通过 required check 才会合并——PR 是
+  重新进入门禁，而不是绕过门禁。其他合并失败、分支更新失败、或第二次仍落后都返回 2；
+  `--explain` 不合并也不更新分支。automerge workflow 现在同时授予 `contents: write` 与
+  `pull-requests: write`：更新 PR 分支会写 head ref，GitHub App token 只有该 scope 才被允许。
+  本次不改版本。
 - **`gh pr view` 返回 `OPEN` 与 `MERGEABLE` 时依赖更新也能再次自动合并** —— 门禁此前把 PR state
   与小写 `open` 精确比较，并用真值判断 `mergeable`；但 CLI 把这两个字段序列化为枚举
   `OPEN`（REST 为 `open`）与 `MERGEABLE`/`CONFLICTING`（REST 为布尔值）。因此全绿、仅改

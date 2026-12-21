@@ -75,6 +75,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **Dependabot's lockfile exemption works with the actor GitHub actually sends** — the coupling
+  gate grants `--allow-lockfile-bumps` only to the bot, but `ci.yml` matched only the REST spelling
+  `dependabot[bot]`. GitHub reports the actor as `app/dependabot`, so the flag was never passed and
+  every lockfile-only bump was treated as a product change owing a release note; its required
+  check stayed red and the PR could not merge. The step now accepts all three known serialisations
+  (`app/dependabot`, `dependabot[bot]`, `dependabot`), the same exact set the merge gate uses. Any
+  other actor still owes the note. No version bump in this change.
+- **Green dependency PRs no longer fail when `main` moves before the merge** — branch protection on
+  `main` is strict, so a green `Test matrix (all legs)` is sufficient only on the tip of base. When
+  another PR landed after a dependency PR's CI finished, `gh pr merge` refused the now-behind head
+  with "not up to date" and the automerge run exited 2. The gate now retries once: on that specific
+  error it runs `gh pr update-branch <pr> --rebase` and then `gh pr merge <pr> --rebase` again.
+  Updating the branch triggers fresh CI, so the new head must pass the required check on a later CI
+  completed event before it merges — the PR re-enters the gate rather than bypassing it. Any other
+  merge failure, a failed update, or a second behind refusal still exits 2; `--explain` never merges
+  or updates anything. The workflow now grants `contents: write` as well as `pull-requests: write`:
+  updating a PR branch writes the head ref, which a GitHub App token may only do with that scope.
+  No version bump in this change.
 - **Dependency bumps merge again when `gh pr view` reports `OPEN` and `MERGEABLE`** — the gate
   compared the pull request state to lowercase `open` and tested `mergeable` for truthiness,
   while the CLI serialises these fields as the enums `OPEN` (REST: `open`) and
