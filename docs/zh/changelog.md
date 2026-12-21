@@ -65,6 +65,12 @@ status: new
 
 #### 修复
 
+- **CI 改用 `rustup` 安装工具链，不再有可被 bump 的 action ref** —— 16 处 workflow 工具链步骤
+  现在直接调用 runner 预装的 `rustup`。旧的第三方工具链 action 的 ref 被 dependabot 当成 action
+  版本，反复提出对不存在的版本的 bump（如 `1.120`）并让 MSRV job 变红；`1.96` 下限现在是
+  `rustup toolchain install` 的普通参数，没有 ref 可供 bump。工具链版本、component、target
+  与 `CARGO_INCREMENTAL=0` 均保持不变，指令计数与运行时 baseline 仍可比；失效的 dependabot
+  ignore 规则已删除（issue #875）。
 - **XML 注释的规范化项计数改为七** —— 两处 `pyrs-xml` 模块注释列举了七项却写"六项"，
   现已与引擎及四语格式指南一致。仅注释改动，行为不变。
 - **补齐 XML 文档的只读契约声明** —— 四语格式指南补上引擎一直在做的第 7 项规范化（属性间
