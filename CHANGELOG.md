@@ -69,6 +69,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **CI installs Rust toolchains with `rustup` instead of a bumpable action ref** — all 16
+  toolchain steps in the workflows now call the runner's preinstalled `rustup` directly. The old
+  toolchain action's ref read as an action version to dependabot, which repeatedly proposed bumps
+  to a nonexistent version (for example `1.120`) and reddened the MSRV job; the `1.96` floor is
+  now a plain argument to `rustup toolchain install`, so there is no ref left to bump. Toolchain
+  versions, components, targets and `CARGO_INCREMENTAL=0` are preserved so the instruction-count
+  and runtime baselines stay comparable, and the now-dead dependabot ignore rule is removed
+  (issue #875).
 - **XML comments now count the seven normalisations they list** — two `pyrs-xml` module
   comments said "all six" while enumerating seven forms; the count now matches the engine
   and the four-locale format guides. Comment-only; no behaviour changed.

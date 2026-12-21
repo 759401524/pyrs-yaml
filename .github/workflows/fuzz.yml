@@ -84,23 +84,25 @@ jobs:
 
       # libFuzzer instrumentation rides -Zsanitizer on nightly; stable cannot
       # build the targets at all.
+      # Pinned to the nightly this harness is validated with (cargo fuzz
+      # build + ~20 min of fuzzing clean on it); bump deliberately after a
+      # local `cargo fuzz build`.
+      # `cargo fuzz` defaults its Linux build target to musl for a
+      # statically portable fuzzer binary, but libFuzzer/ASAN is
+      # incompatible with musl's statically-linked libc ("sanitizer is
+      # incompatible with statically linked libc"). Installing the musl
+      # std (#223) only moved the failure from "can't find crate for core"
+      # to that linker error (run 36977536975) — the real fix is the host
+      # GNU target on the Fuzz step, where the sanitizer links a dynamic
+      # libc. rust-src stays: the instrumented build-std path wants the
+      # core/alloc sources.
       - name: Install nightly toolchain
-        uses: dtolnay/rust-toolchain@master
-        with:
-          # Pinned to the nightly this harness is validated with (cargo fuzz
-          # build + ~20 min of fuzzing clean on it); bump deliberately after a
-          # local `cargo fuzz build`.
-          # `cargo fuzz` defaults its Linux build target to musl for a
-          # statically portable fuzzer binary, but libFuzzer/ASAN is
-          # incompatible with musl's statically-linked libc ("sanitizer is
-          # incompatible with statically linked libc"). Installing the musl
-          # std (#223) only moved the failure from "can't find crate for core"
-          # to that linker error (run 36977536975) — the real fix is the host
-          # GNU target on the Fuzz step, where the sanitizer links a dynamic
-          # libc. rust-src stays: the instrumented build-std path wants the
-          # core/alloc sources.
-          toolchain: nightly-2026-08-15
-          components: rust-src
+        shell: bash
+        run: |
+          rustup toolchain install nightly-2026-08-15 --profile minimal --no-self-update --force-non-host --component rust-src
+          rustup default nightly-2026-08-15 --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Install cargo-fuzz
         uses: taiki-e/install-action@v2

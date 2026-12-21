@@ -71,6 +71,14 @@ status: new
 
 #### 修正
 
+- **CI がツールチェーンを `rustup` で導入し、bump 可能な action ref を廃止** — 16 箇所の
+  workflow ツールチェーン step がランナー標準の `rustup` を直接呼び出すようになりました。
+  旧ツールチェーン action の ref は dependabot に action バージョンと誤認され、存在しない
+  バージョン（例: `1.120`）への bump が繰り返し提案されて MSRV job を赤くしていました。
+  `1.96` の下限は今や `rustup toolchain install` の単なる引数で、bump 対象の ref はありません。
+  ツールチェーンのバージョン、component、target、`CARGO_INCREMENTAL=0` は維持され、
+  命令数・ランタイムの baseline の比較性は変わらず、死んだ dependabot ignore 規則は
+  削除されました (issue #875)。
 - **XML コメントの正規化項目数を七に訂正** — `pyrs-xml` のモジュールコメント二箇所が
   七項目を挙げながら「六項目」としていたため、エンジンと四言語ガイドに合わせました。
   コメントのみの変更で動作は変わりません。

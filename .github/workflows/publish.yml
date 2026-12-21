@@ -476,10 +476,19 @@ jobs:
           tool: cross
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.97.1
-          targets: ${{ matrix.platform.std }}
+        shell: bash
+        # Same released compiler as the wheel jobs, with the matrix target installed via rustup.
+        # The matrix value is one target; splitting on commas and whitespace keeps that contract
+        # explicit instead of relying on an action's `targets` input parsing.
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update --force-non-host
+          targets="${{ matrix.platform.std }}"
+          for target in ${targets//,/ }; do
+            rustup target add "$target" --toolchain 1.97.1
+          done
+          rustup default 1.97.1 --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2

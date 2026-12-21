@@ -41,7 +41,10 @@ _TEST_COMMAND = re.compile(r"\bcargo\s+(?:nextest\s+run|test)\b")
 # substring would accept `--exclude pyrs-yaml-core` and call the leg decoupled while it still
 # builds all of pyo3 - a shape this file's own control found.
 _EXCLUDE = re.compile(r"--exclude(?:=|\s)([A-Za-z0-9._-]+)")
-_TOOLCHAIN_ACTION = "dtolnay/rust-toolchain@"
+# The workflows install through the runner's preinstalled rustup now, so the effective compiler is
+# the literal version in `rustup toolchain install <spec>`. Steps whose version comes from an output
+# carry a quoted variable instead and cannot be a floor; that is deliberate, not a blind spot.
+_RUSTUP_INSTALL = re.compile(r"\brustup\s+toolchain\s+install\s+([^\s\"']+)")
 
 
 def _load_gate():
@@ -95,9 +98,8 @@ def floor_jobs(document: dict, floor: str) -> set:
     jobs = set()
     for job_id, job in (document.get("jobs") or {}).items():
         for step in (job or {}).get("steps") or []:
-            uses = str(step.get("uses") or "")
-            toolchain = str((step.get("with") or {}).get("toolchain") or "")
-            if (uses.startswith(_TOOLCHAIN_ACTION) and uses.rsplit("@", 1)[-1] == floor) or toolchain == floor:
+            installed = _RUSTUP_INSTALL.findall(str(step.get("run") or ""))
+            if floor in installed:
                 jobs.add(job_id)
     return jobs
 

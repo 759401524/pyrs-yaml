@@ -69,6 +69,13 @@ status: new
 
 #### 수정
 
+- **CI가 `rustup`으로 툴체인을 설치하며 bump 가능한 action ref 제거** — 16개 workflow 툴체인
+  step이 이제 러너에 기본 설치된 `rustup`을 직접 호출합니다. 기존 툴체인 action의 ref는
+  dependabot이 action 버전으로 오인해 존재하지 않는 버전(예: `1.120`)에 대한 bump를 반복
+  제안하며 MSRV 작업을 실패시켰습니다. `1.96` 하한은 이제 `rustup toolchain install`의
+  일반 인자일 뿐이어서 bump할 ref가 없습니다. 툴체인 버전, component, target,
+  `CARGO_INCREMENTAL=0`은 그대로 유지되어 명령 수·런타임 baseline의 비교 가능성이 보존되며,
+  더 이상 필요 없는 dependabot ignore 규칙은 삭제되었습니다 (issue #875).
 - **XML 주석의 정규화 항목 수를 일곱으로 수정** — `pyrs-xml` 모듈 주석 두 곳이
   일곱 항목을 나열하면서 "여섯 항목"이라고 적어, 엔진과 네 로케일 가이드에 맞췄습니다.
   주석만 수정했으며 동작은 변하지 않습니다.

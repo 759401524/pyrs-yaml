@@ -268,7 +268,14 @@ jobs:
 
       # Only needed for the `cargo fmt` hook, which parses rather than compiles.
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        shell: bash
+        # Rustup is preinstalled on GitHub runners. Reproduce the retired action's side effects:
+        # minimal profile, incremental off (the IR floors were measured with it off), colour if unset.
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --force-non-host
+          rustup default stable --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -334,9 +341,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --force-non-host --component clippy
+          rustup default stable --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -432,7 +442,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --force-non-host
+          rustup default stable --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -459,7 +474,14 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain at MSRV
-        uses: dtolnay/rust-toolchain@1.96
+        shell: bash
+        # The literal version here is the floor the workspace manifests declare; keeping it on a
+        # plain rustup command removes the action ref a bump bot used to rewrite to a nonexistent tag.
+        run: |
+          rustup toolchain install 1.96 --profile minimal --no-self-update --force-non-host
+          rustup default 1.96 --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -505,9 +527,13 @@ jobs:
       # `--target` that nobody can run is the only honest gate for a no_std
       # claim: every other job still links std, so none of them would notice.
       - name: Install Rust toolchain with bare-metal target
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: thumbv7em-none-eabi
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --force-non-host
+          rustup target add thumbv7em-none-eabi --toolchain stable
+          rustup default stable --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -700,7 +726,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --force-non-host
+          rustup default stable --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -763,7 +794,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --force-non-host
+          rustup default stable --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -798,7 +834,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --force-non-host
+          rustup default stable --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -1010,9 +1051,16 @@ jobs:
           version=$(python3 -c "import json;print(json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1])")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "pinning rustc $version (from .ci/ir-baseline.json)"
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ steps.toolchain.outputs.version }}
+      - name: Install Rust toolchain
+        shell: bash
+        # The pin is read from the baseline by the step above, so both the install and the default
+        # must use that exact version: a bare `stable` here would move every measured number.
+        run: |
+          version="${{ steps.toolchain.outputs.version }}"
+          rustup toolchain install "$version" --profile minimal --no-self-update --force-non-host
+          rustup default "$version" --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
       - name: Measurement environment
         # The Ir gate's numbers are compared against a baseline generated by
         # `.github/workflows/ir-baseline.yml`, and the two jobs have been seen to disagree 1.44% on
@@ -1064,9 +1112,16 @@ jobs:
           version=$(python3 -c "import json;print(json.load(open('.ci/ir-baseline.json'))['toolchain'].split()[1])")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "pinning rustc $version (from .ci/ir-baseline.json)"
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ steps.toolchain.outputs.version }}
+      - name: Install Rust toolchain
+        shell: bash
+        # The pin is read from the baseline by the step above, so both the install and the default
+        # must use that exact version: a bare `stable` here would move every measured number.
+        run: |
+          version="${{ steps.toolchain.outputs.version }}"
+          rustup toolchain install "$version" --profile minimal --no-self-update --force-non-host
+          rustup default "$version" --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
 
       - name: Measurement environment
         run: |

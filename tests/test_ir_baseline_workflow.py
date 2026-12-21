@@ -35,9 +35,9 @@ def test_the_refresh_job_exists_and_is_manual_only():
 
 
 def test_the_toolchain_default_is_the_baseline_not_the_runner():
-    """The measured defect: `@stable` silently changed the compiler and moved every number."""
+    """The measured defect: `stable` silently changed the compiler and moved every number."""
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "dtolnay/rust-toolchain@stable" not in text, (
+    assert not re.search(r"rustup\s+(?:toolchain\s+install|default)\s+stable\b", text), (
         "`stable` resolves to whatever the image ships: the first run of this job moved "
         "serialize_medium +6.7% against a baseline made on the pinned compiler"
     )
