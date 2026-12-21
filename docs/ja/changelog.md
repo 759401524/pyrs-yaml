@@ -71,6 +71,16 @@ status: new
 
 #### 修正
 
+- **Dependabot が YAML 解析を回帰させる `granit-parser` の minor を出さなくなりました** —
+  cargo の ignore は major のみだったため、`cargo-routine` group の PR が
+  `granit-parser` 2.0 から 2.2（minor）をもたらし、実測の YAML 適合率が 99.5% の
+  下限を下回る 99.26% に低下しました（`DK95#2` / `QB6E#1` の無効な YAML が受理
+  されていました）。両方の cargo entry で `granit-parser` の major と minor を
+  ignore します。patch は引き続き届き、3.x への移行は別の charter で扱います。
+  ルート entry は `pyo3-build-config` も全バージョン ignore します。0.30 は
+  Python 3.8 の floor を上げて `abi3-py38` と衝突するためで、floor の変更は
+  `pyo3` と同様に人の判断が必要です。問題の二つの PR（#879、#880）は閉じ、
+  lockfile のみの `/fuzz` PR #878 には影響しません。
 - **GitHub が bot を `app/dependabot` と表記しても依存更新が再び自動マージされる** — マージゲートは
   `gh pr view` の author login を単一文字列 `dependabot[bot]` と比較していたため、CLI の
   `app/dependabot` は拒否され、verdict が success で lockfile のみの変更でも Dependabot の

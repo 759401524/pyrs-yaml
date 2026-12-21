@@ -69,6 +69,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Dependabot no longer opens a `granit-parser` minor that regresses YAML parsing** —
+  the cargo ignore held only majors, so a `cargo-routine` group PR carried `granit-parser`
+  2.0 to 2.2 as a minor and the measured YAML compliance rate fell to 99.26%, below the
+  99.5% floor (`DK95#2` / `QB6E#1` invalid YAML was accepted). Both cargo entries now
+  ignore `granit-parser` major and minor updates; patch updates still arrive, and a 3.x
+  migration needs its own charter. The root entry also ignores `pyo3-build-config` at
+  every version: 0.30 raises the Python 3.8 floor against `abi3-py38`, and floor changes
+  are a human decision, as with `pyo3`. The two offending PRs (#879, #880) are closed;
+  the lockfile-only `/fuzz` PR #878 is unaffected.
 - **Dependency bumps merge again when GitHub calls the bot `app/dependabot`** — the merge gate
   compared `gh pr view`'s author login to a single string, `dependabot[bot]`, so the CLI's
   `app/dependabot` spelling was refused and every Dependabot pull request stayed open even with
