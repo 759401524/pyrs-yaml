@@ -13,8 +13,9 @@ Two rules, one reason:
    not a change the release notes describe, which is the same judgement that keeps
    `.github/workflows/**` and `prek.toml` out of the trigger list below; the bump is decided by
    `.github/dependabot.yml` and merged or refused by `scripts/dependency_merge_gate.py`. The flag is
-   off by default, and CI passes it only when the pull request's author is `dependabot[bot]`, so a
-   human who wants a bump to ship without a note still has to write the note.
+   off by default, and CI passes it only when the pull request's author is a known Dependabot login
+   (the CLI, REST and GraphQL serialisations named in `dependency_merge_gate.py`), so a human who
+   wants a bump to ship without a note still has to write the note.
 
 Neither rule was enforceable before this file. Measured consequence, one PR old: #296 landed
 `fuzz/fuzz_targets/*.rs`, two `roundtrip_corpus.rs` gates, a `fuzz.yml` matrix row and

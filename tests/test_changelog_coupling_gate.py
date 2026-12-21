@@ -22,6 +22,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -157,6 +158,14 @@ def test_docs_only_changesets_are_green(gate):
 # ── the two changelog gates agree ─────────────────────────────────────────────────
 
 
+def _exemption_expression(workflow: str) -> str:
+    """The GitHub Actions expression that decides whether the bot's exemption is passed."""
+    line = next((line for line in workflow.splitlines() if "--allow-lockfile-bumps" in line), "")
+    match = re.search(r"\$\{\{(.*?)\}\}", line)
+    assert match is not None, "the exemption is not passed through a GitHub Actions expression"
+    return match.group(1)
+
+
 def test_the_mirror_list_is_one_declaration_not_two(gate):
     """`check_changelog_mirrors.py` polices the same five files; a divergence would be silent."""
     spec = importlib.util.spec_from_file_location(
@@ -185,9 +194,41 @@ def test_the_gate_is_wired_where_a_merge_can_be_blocked(gate):
     # Rule 3 has to be granted by author, or the exemption becomes a hole: anyone who names their
     # branch like the bot would ship a bump with no note.
     assert "--allow-lockfile-bumps" in workflow, "the bot's exemption is not wired"
-    assert "github.actor == 'dependabot[bot]'" in workflow, (
+    assert "github.actor" in _exemption_expression(workflow), (
         "the exemption must be conditional on the pull request's author, not unconditional"
     )
+
+
+def test_the_coupling_exemption_names_exactly_the_three_dependabot_logins():
+    """The flag is granted by actor, and GitHub reports this one bot in three spellings.
+
+    The gate script accepts CLI `app/dependabot`, REST `dependabot[bot]` and GraphQL `dependabot`
+    as one exact set. CI used to match only the REST spelling, so the actor GitHub actually sends
+    (`app/dependabot`) withheld the flag and reddened every lockfile bump on its required check.
+    """
+    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    expression = _exemption_expression(workflow)
+    # An allowlist of shapes: a disjunction of exact actor comparisons followed by the flag or ''.
+    # An unconditional flag, a `contains()` or a suffix match must not pass this test.
+    assert re.fullmatch(
+        r"\s*\(\s*github\.actor == '[^']+'(?:\s*\|\|\s*github\.actor == '[^']+')*\s*\)"
+        r"\s*&&\s*'--allow-lockfile-bumps'\s*\|\|\s*''\s*",
+        expression,
+    ), expression
+    logins = re.findall(r"github\.actor == '([^']+)'", expression)
+    assert set(logins) == {"dependabot[bot]", "app/dependabot", "dependabot"}, logins
+    assert len(logins) == 3, f"duplicate login in the exemption expression: {logins}"
+
+    def granted(actor: str) -> bool:
+        # The expression is an allowlisted shape, so translating its two operators is enough to
+        # evaluate it exactly as Actions would, without a YAML/expression engine in the test.
+        python_expression = expression.replace("||", " or ").replace("&&", " and ")
+        return bool(eval(python_expression, {"__builtins__": {}, "github": SimpleNamespace(actor=actor)}, {}))
+
+    for login in logins:
+        assert granted(login), f"{login} is a Dependabot login and must get the exemption"
+    for actor in ("someone", "app/other-bot", "github-actions[bot]", "", "dependabot[bot] "):
+        assert not granted(actor), f"{actor!r} must not get the bot's exemption"
 
 
 def test_base_mode_reads_a_real_diff(gate):

@@ -71,6 +71,23 @@ status: new
 
 #### 修正
 
+- **Dependabot の lockfile 免除が GitHub が実際に送る actor に対応しました** — coupling ゲートは
+  `--allow-lockfile-bumps` を bot にだけ与えますが、`ci.yml` は REST 表記の `dependabot[bot]` だけを
+  照合していました。GitHub は actor を `app/dependabot` と報告するためフラグが渡されず、lockfile だ
+  けの bump がすべて release note が必要な製品変更として扱われ、required check が赤いまま PR がマー
+  ジできませんでした。このステップは三つの既知の表記（`app/dependabot`、`dependabot[bot]`、
+  `dependabot`）を受け付けます。これは merge gate が使う正確な集合と同じです。他の actor は引き続き
+  release note が必要です。今回はバージョンを上げません。
+- **マージ前に `main` が進んでも緑の依存 PR が失敗しなくなりました** — `main` のブランチ保護は
+  strict なので、`Test matrix (all legs)` が成功でも base の先端にある head でなければ
+  マージできません。依存 PR の CI 完了後に別の PR が先に着地すると、`gh pr merge` は遅れた
+  head を「not up to date」として拒否し、automerge の run は exit 2 になっていました。
+  この特定のエラーに限り一度だけ再試行します: `gh pr update-branch <pr> --rebase` を実行し、
+  その後 `gh pr merge <pr> --rebase` を再実行します。ブランチ更新は新しい CI を起動するため、
+  新しい head は後の CI completed イベントで required check を再通過しない限りマージされません。
+  ゲートを迂回するのではなく、もう一度ゲートを通るだけです。他のマージ失敗、更新の失敗、
+  二度目の遅延はいずれも exit 2 のままです。`--explain` はマージも更新もしません。
+  今回はバージョンを上げません。
 - **`gh pr view` が `OPEN` と `MERGEABLE` を返しても依存更新が再び自動マージされる** — ゲートは
   pull request の state を小文字の `open` と比較し、`mergeable` を真偽値として判定していました。
   しかし CLI はこれらのフィールドを列挙値 `OPEN`（REST では `open`）と

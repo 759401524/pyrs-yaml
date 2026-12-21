@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -432,3 +433,135 @@ def test_the_lockfile_allowlist_and_the_release_note_exemption_agree(gate):
     names = {path.rsplit("/", 1)[-1] for path in gate.AUTOMERGE_ALLOWLIST}
     assert set(coupling.LOCKFILE_NAMES) <= names, coupling.LOCKFILE_NAMES
     assert all(coupling.is_lockfile_bump(p) for p in gate.AUTOMERGE_ALLOWLIST if "lock" in p)
+
+
+# ── the merge execution, which only runs after every gate above has said yes ────────
+
+
+def _gh_result(returncode: int, stderr: str = "") -> subprocess.CompletedProcess:
+    """A stand-in for the completed `gh` process, with the fields `main()` actually reads."""
+    return subprocess.CompletedProcess(args=[], returncode=returncode, stdout="", stderr=stderr)
+
+
+def _drive_merge(monkeypatch, gate, results: list, argv: list[str] | None = None):
+    """Run `main()` on a green, lockfile-only bot PR with scripted `gh` results.
+
+    Returns ``(exit_code, calls)``, where `calls` holds the argv of every `gh` invocation. Asserting
+    the whole list - not just the exit code - is what catches an extra `update-branch` or a second
+    retry that a happy-path outcome would otherwise hide.
+    """
+    calls: list[list[str]] = []
+    remaining = list(results)
+
+    def fake_run(command, **kwargs):
+        calls.append(list(command))
+        assert kwargs.get("capture_output") is True, kwargs
+        assert remaining, f"unexpected extra gh call: {command}"
+        return remaining.pop(0)
+
+    pr = _bot_pr(state="OPEN", mergeable="MERGEABLE")
+    monkeypatch.setattr(gate, "read_pr", lambda number: (pr, ["Cargo.lock"], "success"))
+    monkeypatch.setattr(gate.subprocess, "run", fake_run)
+    code = gate.main(argv if argv is not None else ["--pr", "883"])
+    assert not remaining, f"scripted gh results left unconsumed: {remaining}"
+    return code, calls
+
+
+def test_a_first_merge_attempt_that_succeeds_never_updates_the_branch(monkeypatch, gate):
+    code, calls = _drive_merge(monkeypatch, gate, [_gh_result(0)])
+    assert code == 0
+    assert calls == [["gh", "pr", "merge", "883", "--rebase"]]
+
+
+def test_a_behind_branch_is_updated_and_the_merge_retried_once(monkeypatch, gate, capsys):
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [
+            _gh_result(
+                2, "Pull request #883 is not mergeable: the head branch is not up to date with the base branch."
+            ),
+            _gh_result(0),
+            _gh_result(0),
+        ],
+    )
+    assert code == 0
+    assert calls == [
+        ["gh", "pr", "merge", "883", "--rebase"],
+        ["gh", "pr", "update-branch", "883", "--rebase"],
+        ["gh", "pr", "merge", "883", "--rebase"],
+    ]
+    assert "branch is behind base; updating it and retrying once" in capsys.readouterr().err
+
+
+def test_a_behind_error_is_matched_regardless_of_case(monkeypatch, gate):
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [_gh_result(2, "NOT UP TO DATE with base"), _gh_result(0), _gh_result(0)],
+    )
+    assert code == 0
+    assert len(calls) == 3 and calls[1][2] == "update-branch"
+
+
+def test_an_unrelated_merge_failure_does_not_update_the_branch(monkeypatch, gate):
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [_gh_result(2, "required check Test matrix (all legs) is failing")],
+    )
+    assert code == 2
+    assert calls == [["gh", "pr", "merge", "883", "--rebase"]]
+
+
+def test_mentioning_up_to_date_without_not_is_not_a_behind_error(monkeypatch, gate):
+    """Falsification: matching `up to date` alone would retry on any other refusal."""
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [_gh_result(2, "base branch is up to date, but the required check is pending")],
+    )
+    assert code == 2
+    assert calls == [["gh", "pr", "merge", "883", "--rebase"]]
+
+
+def test_a_failed_branch_update_returns_two_without_a_second_merge(monkeypatch, gate):
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [
+            _gh_result(2, "head branch is not up to date with the base branch"),
+            _gh_result(1, "pull request updates are disabled for this repository"),
+        ],
+    )
+    assert code == 2
+    assert calls == [
+        ["gh", "pr", "merge", "883", "--rebase"],
+        ["gh", "pr", "update-branch", "883", "--rebase"],
+    ]
+
+
+def test_the_retry_happens_only_once(monkeypatch, gate):
+    """Even a second behind refusal stops here; the next CI completed event gets another run."""
+    code, calls = _drive_merge(
+        monkeypatch,
+        gate,
+        [
+            _gh_result(2, "not up to date"),
+            _gh_result(0),
+            _gh_result(2, "still not up to date"),
+        ],
+    )
+    assert code == 2
+    assert calls == [
+        ["gh", "pr", "merge", "883", "--rebase"],
+        ["gh", "pr", "update-branch", "883", "--rebase"],
+        ["gh", "pr", "merge", "883", "--rebase"],
+    ]
+    assert sum(call[2] == "update-branch" for call in calls) == 1
+
+
+def test_explain_never_merges_or_updates_a_branch(monkeypatch, gate):
+    code, calls = _drive_merge(monkeypatch, gate, [], argv=["--pr", "883", "--explain"])
+    assert code == 0
+    assert calls == []
