@@ -71,6 +71,15 @@ status: new
 
 #### 修正
 
+- **`gh pr view` が `OPEN` と `MERGEABLE` を返しても依存更新が再び自動マージされる** — ゲートは
+  pull request の state を小文字の `open` と比較し、`mergeable` を真偽値として判定していました。
+  しかし CLI はこれらのフィールドを列挙値 `OPEN`（REST では `open`）と
+  `MERGEABLE`/`CONFLICTING`（REST では真偽値）として出力します。そのため、すべての規則を
+  満たした lockfile のみの PR #878 と #883 が二度にわたり拒否されました。state は `casefold`
+  で大文字小文字を区別せず比較し、`mergeable` は正確な集合（`mergeable`、`true`、`1`）との
+  一致に改めました。空でない `CONFLICTING` が真偽判定を通過することはなくなり、
+  `closed` / `MERGED` / その他の列挙値 / `false` / 空の値は引き続き拒否します。
+  これら二つの比較以外の動作は変えていません。
 - **Dependabot が YAML 解析を回帰させる `granit-parser` の minor を出さなくなりました** —
   cargo の ignore は major のみだったため、`cargo-routine` group の PR が
   `granit-parser` 2.0 から 2.2（minor）をもたらし、実測の YAML 適合率が 99.5% の

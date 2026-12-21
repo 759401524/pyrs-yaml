@@ -69,6 +69,14 @@ status: new
 
 #### 수정
 
+- **`gh pr view`가 `OPEN`과 `MERGEABLE`을 반환해도 의존성 PR이 자동 병합됨** — 게이트는
+  pull request의 state를 소문자 `open`과 비교하고 `mergeable`은 참/거짓으로 판정했습니다.
+  그러나 CLI는 이 필드를 열거형 `OPEN`(REST는 `open`)과 `MERGEABLE`/`CONFLICTING`(REST는
+  불리언)으로 직렬화합니다. 모든 규칙을 통과한 lockfile 전용 PR #878, #883이 두 번
+  거부된 이유입니다. state는 `casefold`로 대소문자를 구분하지 않고 비교하고,
+  `mergeable`은 정확한 집합(`mergeable`, `true`, `1`)과 일치시켜 비어 있지 않은
+  `CONFLICTING`이 참으로 통과하지 못하게 했습니다. `closed`, `MERGED`, 그 밖의 열거형,
+  `false`, 빈 값은 계속 거부되며, 이 두 비교 외의 동작은 바뀌지 않았습니다.
 - **Dependabot이 YAML 구문 분석을 회귀시키는 `granit-parser` minor를 더 이상 열지 않음** —
   cargo ignore가 major만 막고 있었기에 `cargo-routine` group PR이
   `granit-parser` 2.0→2.2(minor)를 담았고, 실측 YAML 준수율이 99.5% 기준 아래인
