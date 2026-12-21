@@ -75,6 +75,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **Dependabot's lockfile exemption now follows the PR author, not the event actor** — the coupling
+  gate grants `--allow-lockfile-bumps` only to the bot, but `ci.yml` decided who counted as the bot
+  from `github.actor`, the *trigger* of the run. On a manual re-run that is the human who pressed
+  the button (`759401524` on #878/#883), so the flag was withheld, the bot's lockfile-only PR was
+  treated as a product change owing a release note, its required coupling check stayed red and
+  automerge never fired. The step now reads `github.event.pull_request.user.login`, the PR author,
+  which stays `dependabot[bot]` no matter who triggers or re-runs the workflow. The three known
+  serialisations (`app/dependabot`, `dependabot[bot]`, `dependabot`) are kept, the exact set the
+  merge gate uses. Any other author still owes the note, and the gate still requires every changed
+  path to be lockfile-only, so this is not a privilege grant. No version bump in this change.
 - **Dependabot's lockfile exemption works with the actor GitHub actually sends** — the coupling
   gate grants `--allow-lockfile-bumps` only to the bot, but `ci.yml` matched only the REST spelling
   `dependabot[bot]`. GitHub reports the actor as `app/dependabot`, so the flag was never passed and

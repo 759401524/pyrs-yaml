@@ -71,6 +71,17 @@ status: new
 
 #### 修正
 
+- **Dependabot の lockfile 免除がイベントの起動者ではなく PR author に従うようになりました** —
+  coupling ゲートは `--allow-lockfile-bumps` を bot にだけ与えますが、`ci.yml` は bot かどうかを
+  `github.actor`（run の*起動者*）で判定していました。手動 re-run ではこれがボタンを押した人間
+  （#878/#883 では `759401524`）になるためフラグが渡されず、bot の lockfile だけの PR が
+  release note が必要な製品変更として扱われ、required coupling check が赤いまま automerge が
+  動きませんでした。このステップは現在 `github.event.pull_request.user.login`、つまり PR author
+  を読みます。これは誰が workflow を起動・再実行しても `dependabot[bot]` で変わりません。
+  三つの既知の表記（`app/dependabot`、`dependabot[bot]`、`dependabot`）はそのまま保持し、
+  merge gate が使う正確な集合と一致します。他の author は引き続き release note が必要で、
+  ゲートは変更パスがすべて lockfile であることも要求するため、特権の付与ではありません。
+  今回はバージョンを上げません。
 - **Dependabot の lockfile 免除が GitHub が実際に送る actor に対応しました** — coupling ゲートは
   `--allow-lockfile-bumps` を bot にだけ与えますが、`ci.yml` は REST 表記の `dependabot[bot]` だけを
   照合していました。GitHub は actor を `app/dependabot` と報告するためフラグが渡されず、lockfile だ
