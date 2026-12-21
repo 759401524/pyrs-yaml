@@ -47,8 +47,15 @@ from typing import NamedTuple
 #: The single check name branch protection requires (see `scripts/check_matrix_verdict.py`).
 REQUIRED_CHECK = "Test matrix (all legs)"
 
-#: The bot's login. Anything else is a human pull request and none of this applies.
-DEPENDABOT = "dependabot[bot]"
+#: Every known spelling of the dependency bot's login. Anything else is a human pull request
+#: (or a different bot) and none of this applies. GitHub serialises the *same* account in three
+#: ways depending on the call path: `gh pr view --json author` (the CLI this gate uses) reports
+#: `app/dependabot`, the REST commits/pulls API reports `dependabot[bot]`, and GraphQL's raw
+#: `author { login }` reports `dependabot`. The CLI form changed underneath a gate that used to
+#: compare one string, which refused every Dependabot pull request even with a green verdict.
+#: Accept all three known representations exactly - never a suffix or substring match, so no
+#: other bot can claim this gate's authority - in case a future call path switches between them.
+DEPENDABOT_LOGINS = frozenset({"dependabot[bot]", "app/dependabot", "dependabot"})
 
 #: Paths whose change is a resolved-version move and nothing more.
 AUTOMERGE_ALLOWLIST = (
@@ -101,7 +108,7 @@ def is_allowed_path(path: str) -> bool:
 def decide(pr: dict, files: list[str], verdict: str) -> Decision:
     """The whole rule, on data the caller already has - so it can be tested without a repository."""
     author = (pr.get("user") or {}).get("login", "")
-    if author != DEPENDABOT:
+    if author not in DEPENDABOT_LOGINS:
         return Decision(False, f"{author or 'no author'} is not the dependency bot")
     if pr.get("state") != "open":
         return Decision(False, f"pull request is {pr.get('state')}, not open")
@@ -226,7 +233,7 @@ def selftest() -> int:
         "mergeable": True,
         "labels": [],
     }
-    bot = {**ok, "user": {"login": DEPENDABOT}}
+    bot = {**ok, "user": {"login": "dependabot[bot]"}}
     cases = [
         ("not the dependency bot", decide(ok, ["Cargo.lock"], "success"), False, "not the dependency bot"),
         ("verdict failure", decide(bot, ["Cargo.lock"], "failure"), False, "reported failure"),
@@ -269,6 +276,28 @@ def selftest() -> int:
         ),
         ("no files is not a merge", decide(bot, [], "success"), False, "changed no files"),
     ]
+    # Each API spelling is the same bot; a lookalike is not, even on a green lockfile-only bump.
+    for login in sorted(DEPENDABOT_LOGINS):
+        cases.append(
+            (
+                f"{login} is the dependency bot",
+                decide(
+                    {**ok, "user": {"login": login}},
+                    ["fuzz/Cargo.lock"],
+                    "success",
+                ),
+                True,
+                "resolution-only",
+            )
+        )
+    cases.append(
+        (
+            "a lookalike bot is refused",
+            decide({**ok, "user": {"login": "other-bot"}}, ["fuzz/Cargo.lock"], "success"),
+            False,
+            "not the dependency bot",
+        )
+    )
     failed = []
     for label, decision, want_merge, want in cases:
         good = decision.merge is want_merge and want in decision.reason

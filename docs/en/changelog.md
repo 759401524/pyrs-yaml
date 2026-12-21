@@ -75,6 +75,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **Dependency bumps merge again when GitHub calls the bot `app/dependabot`** — the merge gate
+  compared `gh pr view`'s author login to a single string, `dependabot[bot]`, so the CLI's
+  `app/dependabot` spelling was refused and every Dependabot pull request stayed open even with
+  a green verdict and lockfile-only changes. The gate now accepts the three known serialisations
+  as one exact set: CLI `app/dependabot`, REST `dependabot[bot]`, GraphQL `dependabot`. An unknown
+  login, including another bot, is still refused; nothing outside the author check changed.
 - **CI installs Rust toolchains with `rustup` instead of a bumpable action ref** — all 16
   toolchain steps in the workflows now call the runner's preinstalled `rustup` directly. The old
   toolchain action's ref read as an action version to dependabot, which repeatedly proposed bumps

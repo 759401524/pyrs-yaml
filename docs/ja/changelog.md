@@ -71,6 +71,13 @@ status: new
 
 #### 修正
 
+- **GitHub が bot を `app/dependabot` と表記しても依存更新が再び自動マージされる** — マージゲートは
+  `gh pr view` の author login を単一文字列 `dependabot[bot]` と比較していたため、CLI の
+  `app/dependabot` は拒否され、verdict が success で lockfile のみの変更でも Dependabot の
+  pull request が開いたままになっていました。CLI の `app/dependabot`、REST の
+  `dependabot[bot]`、GraphQL の `dependabot` という三つの既知の表記を厳密な集合として
+  認識するよう修正しました。未知の login（他の bot を含む）は引き続き拒否し、
+  author 判定以外の動作は変えていません。
 - **CI がツールチェーンを `rustup` で導入し、bump 可能な action ref を廃止** — 16 箇所の
   workflow ツールチェーン step がランナー標準の `rustup` を直接呼び出すようになりました。
   旧ツールチェーン action の ref は dependabot に action バージョンと誤認され、存在しない
