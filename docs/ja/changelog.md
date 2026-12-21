@@ -87,6 +87,8 @@ status: new
   新しい head は後の CI completed イベントで required check を再通過しない限りマージされません。
   ゲートを迂回するのではなく、もう一度ゲートを通るだけです。他のマージ失敗、更新の失敗、
   二度目の遅延はいずれも exit 2 のままです。`--explain` はマージも更新もしません。
+  automerge workflow は `contents: write` と `pull-requests: write` の両方を付与します。
+  PR ブランチの更新は head ref に書き込むため、GitHub App token にはその scope が必要です。
   今回はバージョンを上げません。
 - **`gh pr view` が `OPEN` と `MERGEABLE` を返しても依存更新が再び自動マージされる** — ゲートは
   pull request の state を小文字の `open` と比較し、`mergeable` を真偽値として判定していました。

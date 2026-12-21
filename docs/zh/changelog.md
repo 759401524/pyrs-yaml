@@ -78,7 +78,9 @@ status: new
   `gh pr update-branch <pr> --rebase`，再执行一次 `gh pr merge <pr> --rebase`。更新分支会触发
   新的 CI，新 head 必须在之后的 CI completed 事件里重新通过 required check 才会合并——PR 是
   重新进入门禁，而不是绕过门禁。其他合并失败、分支更新失败、或第二次仍落后都返回 2；
-  `--explain` 不合并也不更新分支。本次不改版本。
+  `--explain` 不合并也不更新分支。automerge workflow 现在同时授予 `contents: write` 与
+  `pull-requests: write`：更新 PR 分支会写 head ref，GitHub App token 只有该 scope 才被允许。
+  本次不改版本。
 - **`gh pr view` 返回 `OPEN` 与 `MERGEABLE` 时依赖更新也能再次自动合并** —— 门禁此前把 PR state
   与小写 `open` 精确比较，并用真值判断 `mergeable`；但 CLI 把这两个字段序列化为枚举
   `OPEN`（REST 为 `open`）与 `MERGEABLE`/`CONFLICTING`（REST 为布尔值）。因此全绿、仅改

@@ -84,6 +84,8 @@ status: new
   브랜치 갱신은 새 CI를 유발하므로 새 head는 이후 CI completed 이벤트에서 required check를 다시
   통과해야 병합됩니다. 게이트를 우회하는 것이 아니라 게이트를 다시 통과하는 것입니다. 다른 병합
   실패, 갱신 실패, 두 번째 뒤처짐은 여전히 exit 2이며 `--explain`은 병합하거나 갱신하지 않습니다.
+  automerge workflow는 이제 `contents: write`와 `pull-requests: write`를 모두 부여합니다.
+  PR 브랜치 갱신은 head ref에 쓰기 작업을 하므로 GitHub App token에 해당 scope가 필요합니다.
   이번 변경에서는 버전을 올리지 않습니다.
 - **`gh pr view`가 `OPEN`과 `MERGEABLE`을 반환해도 의존성 PR이 자동 병합됨** — 게이트는
   pull request의 state를 소문자 `open`과 비교하고 `mergeable`은 참/거짓으로 판정했습니다.

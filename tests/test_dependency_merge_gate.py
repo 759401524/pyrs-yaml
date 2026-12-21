@@ -328,8 +328,15 @@ def test_nothing_on_the_merge_path_is_a_bypass(gate):
 
 
 def test_permissions_are_the_minimum_for_a_merge():
+    """The exact scope the merge path needs, no more.
+
+    `gh pr merge` takes `pull-requests: write`; the behind-recovery `gh pr update-branch --rebase`
+    writes the head ref and GitHub requires a GitHub App token to hold `contents: write` for that
+    endpoint. The "minimum" therefore moved when update-branch joined the path. The equality
+    assertion still refuses every wider scope (`actions: write`, workflows, secrets).
+    """
     loaded = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-    assert loaded["permissions"] == {"contents": "read", "pull-requests": "write"}
+    assert loaded["permissions"] == {"contents": "write", "pull-requests": "write"}
     assert loaded["concurrency"]["cancel-in-progress"] is False, (
         "cancelling between the verdict and the merge leaves a bump approved and unmerged"
     )

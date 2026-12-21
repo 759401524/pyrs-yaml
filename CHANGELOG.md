@@ -84,7 +84,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Updating the branch triggers fresh CI, so the new head must pass the required check on a later CI
   completed event before it merges — the PR re-enters the gate rather than bypassing it. Any other
   merge failure, a failed update, or a second behind refusal still exits 2; `--explain` never merges
-  or updates anything. No version bump in this change.
+  or updates anything. The workflow now grants `contents: write` as well as `pull-requests: write`:
+  updating a PR branch writes the head ref, which a GitHub App token may only do with that scope.
+  No version bump in this change.
 - **Dependency bumps merge again when `gh pr view` reports `OPEN` and `MERGEABLE`** — the gate
   compared the pull request state to lowercase `open` and tested `mergeable` for truthiness,
   while the CLI serialises these fields as the enums `OPEN` (REST: `open`) and

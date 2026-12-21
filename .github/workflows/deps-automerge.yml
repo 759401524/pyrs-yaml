@@ -17,7 +17,12 @@ on:
     types: [completed]
 
 permissions:
-  contents: read
+  # `contents: write` is not for merging: `gh pr merge` needs only `pull-requests: write`. The
+  # behind-recovery path in `dependency_merge_gate.py` calls `gh pr update-branch --rebase`, which
+  # writes the head ref. GitHub's OpenAPI description for that endpoint explicitly requires a
+  # GitHub App token (which GITHUB_TOKEN is) to have contents write, so `read` here would 403 on
+  # every retry. Nothing else is widened: no `actions: write`, no workflow or secret scopes.
+  contents: write
   pull-requests: write
 
 concurrency:
