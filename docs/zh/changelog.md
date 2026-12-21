@@ -65,6 +65,12 @@ status: new
 
 #### 修复
 
+- **GitHub 把机器人写成 `app/dependabot` 时依赖更新也能再次自动合并** —— 合并门禁此前只把
+  `gh pr view` 的作者 login 与单一字符串 `dependabot[bot]` 比较，CLI 给出的
+  `app/dependabot` 因此被拒；即使 verdict 为 success、改动仅限 lockfile，Dependabot PR
+  也会一直挂着。现在门禁用精确集合识别三种已知表示（CLI 的 `app/dependabot`、REST 的
+  `dependabot[bot]`、GraphQL 的 `dependabot`），未知 login（包括其他 bot）仍会被拒。
+  作者判定之外无行为变更。
 - **CI 改用 `rustup` 安装工具链，不再有可被 bump 的 action ref** —— 16 处 workflow 工具链步骤
   现在直接调用 runner 预装的 `rustup`。旧的第三方工具链 action 的 ref 被 dependabot 当成 action
   版本，反复提出对不存在的版本的 bump（如 `1.120`）并让 MSRV job 变红；`1.96` 下限现在是

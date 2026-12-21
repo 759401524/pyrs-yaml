@@ -69,6 +69,12 @@ status: new
 
 #### 수정
 
+- **GitHub이 bot을 `app/dependabot`으로 표기해도 의존성 PR이 자동 병합됨** — 병합 게이트는
+  `gh pr view`의 author login을 단일 문자열 `dependabot[bot]`과 비교했으므로 CLI가 반환하는
+  `app/dependabot`은 거부되었고, verdict가 success이고 lockfile만 변경해도 Dependabot pull
+  request는 열린 채로 남았습니다. 이제 CLI의 `app/dependabot`, REST의 `dependabot[bot]`,
+  GraphQL의 `dependabot`이라는 세 가지 알려진 표기를 정확한 집합으로 인식합니다. 알 수 없는
+  login(다른 bot 포함)은 계속 거부되며, author 판정 외의 동작은 바뀌지 않았습니다.
 - **CI가 `rustup`으로 툴체인을 설치하며 bump 가능한 action ref 제거** — 16개 workflow 툴체인
   step이 이제 러너에 기본 설치된 `rustup`을 직접 호출합니다. 기존 툴체인 action의 ref는
   dependabot이 action 버전으로 오인해 존재하지 않는 버전(예: `1.120`)에 대한 bump를 반복

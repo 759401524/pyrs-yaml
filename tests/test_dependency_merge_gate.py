@@ -238,7 +238,12 @@ def test_nothing_on_the_merge_path_is_a_bypass(gate):
     for bypass in ("--admin", "--no-verify", "skip-checks"):
         assert bypass not in joined, f"{bypass} is how an unverified dependency reaches main"
     assert '"--rebase"' in " ".join(calls), "this repository merges by rebase"
-    assert gate.DEPENDABOT == "dependabot[bot]", "GitHub's bot login is the author check itself"
+    assert frozenset({"dependabot[bot]", "app/dependabot", "dependabot"}) == gate.DEPENDABOT_LOGINS, (
+        "the author check must name exactly the three known GitHub serialisations of this bot"
+    )
+    assert "app/dependabot" in gate.DEPENDABOT_LOGINS, (
+        "gh pr view reports app/dependabot; refusing it stalls every Dependabot pull request"
+    )
 
 
 def test_permissions_are_the_minimum_for_a_merge():
@@ -298,6 +303,23 @@ def test_a_human_pull_request_is_not_this_gates_business(gate):
     assert not decision.merge and "not the dependency bot" in decision.reason
 
 
+@pytest.mark.parametrize("login", ["dependabot[bot]", "app/dependabot", "dependabot"])
+def test_every_known_dependabot_login_merges_a_resolution_only_bump(gate, login):
+    """The CLI spelling `app/dependabot` is the one this gate actually sees, and the one a
+    single-string comparison refused; REST and GraphQL are accepted too, so switching the call
+    path cannot silently stall the whole bot again."""
+    decision = gate.decide(_bot_pr(user={"login": login}), ["fuzz/Cargo.lock"], "success")
+    assert decision.merge, (login, decision)
+
+
+@pytest.mark.parametrize("login", ["other-bot", "app/other-bot", "github-actions[bot]"])
+def test_a_lookalike_bot_is_still_refused(gate, login):
+    """Falsification of the obvious wrong fix: recognising a bot is not recognising *this* bot.
+    An exact set, not a suffix or substring match, is what keeps this gate's authority narrow."""
+    decision = gate.decide(_bot_pr(user={"login": login}), ["fuzz/Cargo.lock"], "success")
+    assert not decision.merge and "not the dependency bot" in decision.reason, (login, decision)
+
+
 def test_a_label_stops_the_merge_even_with_everything_else_green(gate):
     for label in gate.REFUSED_LABELS:
         pr = _bot_pr(labels=[{"name": label}])
@@ -307,7 +329,14 @@ def test_a_label_stops_the_merge_even_with_everything_else_green(gate):
 def test_the_selftest_covers_the_rules_the_docstring_claims(gate, capsys):
     assert gate.selftest() == 0
     printed = capsys.readouterr().out
-    for name in ("not the dependency bot", "skipped", "floor label", "declared range"):
+    for name in (
+        "not the dependency bot",
+        "skipped",
+        "floor label",
+        "declared range",
+        "app/dependabot is the dependency bot",
+        "a lookalike bot is refused",
+    ):
         assert name in printed, f"{name} is promised in prose and absent from the fixtures"
 
 
