@@ -83,6 +83,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   versions, components, targets and `CARGO_INCREMENTAL=0` are preserved so the instruction-count
   and runtime baselines stay comparable, and the now-dead dependabot ignore rule is removed
   (issue #875).
+- **Dependabot no longer loses every update to a duplicate cargo entry** — both cargo entries
+  covered the root workspace on `main`, so Dependabot rejected the whole config and stopped every
+  ecosystem. The fuzz entry now owns only `/fuzz`; the root entry carries the routine grouping and
+  granit-major ignore, and uses the merge gate's `Cargo.toml` path rule instead of a PyO3-only
+  `allow` plus `python-floor` label to protect the Python 3.8 floor. The `python-floor` label
+  remains available as a general manual stop.
 - **XML comments now count the seven normalisations they list** — two `pyrs-xml` module
   comments said "all six" while enumerating seven forms; the count now matches the engine
   and the four-locale format guides. Comment-only; no behaviour changed.

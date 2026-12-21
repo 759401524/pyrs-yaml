@@ -63,10 +63,6 @@ def _ignored_names(entry: dict) -> set[str]:
     return {i["dependency-name"] for i in entry.get("ignore", [])}
 
 
-def _allowed_names(entry: dict) -> set[str]:
-    return {a["dependency-name"] for a in entry.get("allow", [])}
-
-
 def _bot_pr(**overrides) -> dict:
     pr = {"user": {"login": "dependabot[bot]"}, "state": "open", "mergeable": True, "labels": []}
     return {**pr, **overrides}
@@ -161,15 +157,51 @@ def test_a_parser_major_is_a_migration_not_a_bump(config):
 def test_pyo3_is_tracked_by_exactly_one_entry_that_carries_a_refused_label(config, gate):
     """pyo3 0.30+ raises the interpreter floor to 3.9 while the shipped wheels are `abi3-py38`.
 
-    Two halves, both needed. The routine cargo entry must ignore pyo3, or the same bump arrives twice
-    and one copy is unlabelled; and the entry that does track it must carry a label `decide()`
-    refuses, or an auto-merge answers the Python 3.8 question by itself.
+    The name is kept for the ledger that cites it, but the mechanism is now path-based: pyo3 is
+    declared in a workspace member's `Cargo.toml`, and the merge gate refuses every manifest bump by
+    path, so a floor-raising pyo3 change still waits for a human. The two cargo entries must also
+    own disjoint `(directory, target-branch)` pairs: a duplicate pair makes Dependabot reject the
+    whole config, which stops every ecosystem instead of just the duplicated one.
     """
-    assert "pyo3" in _ignored_names(_entries(config, "cargo")[0])
-    tracked = [e for e in config["updates"] if "pyo3" in _allowed_names(e)]
-    assert len(tracked) == 1, "pyo3 must be tracked by exactly one entry"
-    refused = set(tracked[0]["labels"]) & set(gate.REFUSED_LABELS)
-    assert refused, f"no label on the pyo3 entry stops the merge gate: {tracked[0]['labels']}"
+    manifest = REPO_ROOT / "crates" / "pyrs-yaml" / "Cargo.toml"
+    manifest_text = manifest.read_text(encoding="utf-8")
+    assert re.search(r"(?m)^\s*pyo3\s*=\s*", manifest_text), (
+        "pyo3 is no longer declared in crates/pyrs-yaml/Cargo.toml; the path rule this test pins "
+        "would no longer describe the interpreter floor"
+    )
+    assert manifest.name in gate.REFUSED_NAMES, (
+        "a manifest bump is no longer refused by path, so a pyo3 floor change could auto-merge"
+    )
+    relative_manifest = manifest.relative_to(REPO_ROOT).as_posix()
+    decision = gate.decide(_bot_pr(), [relative_manifest], "success")
+    assert not decision.merge and "declared range" in decision.reason, decision
+
+    # The floor invariant still holds under manual labelling, and a resolution-only pyo3 move
+    # (no manifest edit, no floor change) remains auto-mergeable.
+    assert "python-floor" in gate.REFUSED_LABELS
+    labelled = gate.decide(_bot_pr(labels=[{"name": "python-floor"}]), ["Cargo.lock"], "success")
+    assert not labelled.merge and "python-floor" in labelled.reason, labelled
+    assert gate.decide(_bot_pr(), ["Cargo.lock"], "success").merge
+
+    def _identities(entry: dict) -> list[tuple[str, str]]:
+        directories = entry.get("directories")
+        if directories is None:
+            directories = [entry["directory"]]
+        return [(directory, entry["target-branch"]) for directory in directories]
+
+    cargo_entries = _entries(config, "cargo")
+    assert len(cargo_entries) == 2, f"expected one cargo entry per workspace, got {len(cargo_entries)}"
+    cargo_keys = [key for entry in cargo_entries for key in _identities(entry)]
+    assert len(cargo_keys) == len(set(cargo_keys)), f"overlapping cargo entries: {cargo_keys}"
+    assert set(cargo_keys) == {("/", "main"), ("/fuzz", "main")}, cargo_keys
+
+    # Dependabot's own uniqueness check covers all ecosystems, not just cargo.
+    all_keys = [
+        (entry["package-ecosystem"], directory, branch)
+        for entry in config["updates"]
+        for directory, branch in _identities(entry)
+    ]
+    assert len(all_keys) == len(set(all_keys)), f"Dependabot would reject the whole config: {all_keys}"
 
 
 # ── the auto-merge wiring ──────────────────────────────────────────────────────────

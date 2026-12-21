@@ -71,6 +71,11 @@ status: new
   `rustup toolchain install` 的普通参数，没有 ref 可供 bump。工具链版本、component、target
   与 `CARGO_INCREMENTAL=0` 均保持不变，指令计数与运行时 baseline 仍可比；失效的 dependabot
   ignore 规则已删除（issue #875）。
+- **Dependabot 不再因重复的 cargo entry 丢掉全部更新** —— 两个 cargo entry 都覆盖 `main` 上的
+  根 workspace，导致 Dependabot 拒绝整个配置并停止所有 ecosystem。fuzz entry 现在只管 `/fuzz`；
+  根 entry 承担常规更新分组与 granit major ignore，并用 merge gate 的 `Cargo.toml` 路径规则
+  替代原先仅针对 PyO3 的 `allow` 加 `python-floor` label，以保护 Python 3.8 下限。
+  `python-floor` label 仍可作为通用的人工停止标记。
 - **XML 注释的规范化项计数改为七** —— 两处 `pyrs-xml` 模块注释列举了七项却写"六项"，
   现已与引擎及四语格式指南一致。仅注释改动，行为不变。
 - **补齐 XML 文档的只读契约声明** —— 四语格式指南补上引擎一直在做的第 7 项规范化（属性间
