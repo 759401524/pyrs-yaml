@@ -147,11 +147,46 @@ def test_the_docs_toolchain_is_not_bumped_by_a_bot(config):
 
 
 def test_a_parser_major_is_a_migration_not_a_bump(config):
-    """granit 1.3 -> 2.0 was a measured migration of spans and comment placement; a major must not
-    arrive as a lockfile line, while patch and minor updates still do."""
-    majors = [i for i in _entries(config, "cargo")[0].get("ignore", [])]
-    granit = [i for i in majors if i.get("dependency-name") == "granit-parser"]
-    assert granit and granit[0]["update-types"] == ["version-update:semver-major"]
+    """Both cargo entries hold granit major *and* minor; the root also holds the floor crate.
+
+    granit 1.3 -> 2.0 was a measured migration of spans and comment placement, and 2.0 -> 2.2
+    was measured to drop YAML compliance to 99.26% (< 99.5%; `DK95#2` / `QB6E#1` invalid YAML
+    was accepted). A major or a minor arriving as a routine bump is therefore a regression:
+    both are held for a human, while patch updates still arrive. `pyo3-build-config` 0.30
+    raises the Python 3.8 floor against `abi3-py38`, so the root entry holds every version of
+    that build-dependency too. The fuzz workspace does not declare it and needs no rule.
+    """
+    cargo_entries = _entries(config, "cargo")
+    assert len(cargo_entries) == 2, f"expected one cargo entry per workspace, got {len(cargo_entries)}"
+    for entry in cargo_entries:
+        directory = entry["directory"]
+        ignores = entry.get("ignore", [])
+        granit = [i for i in ignores if i.get("dependency-name") == "granit-parser"]
+        assert len(granit) == 1, (directory, granit)
+        update_types = set(granit[0].get("update-types", []))
+        assert {"version-update:semver-major", "version-update:semver-minor"} <= update_types, (
+            f"cargo {directory}: granit-parser ignore is {sorted(update_types)}. Dropping the "
+            "minor ignore lets another 2.0 -> 2.2 bump auto-merge (99.26% < 99.5% compliance, "
+            "DK95#2 / QB6E#1 invalid YAML accepted); dropping the major reopens the 1.3 -> 2.0 "
+            "migration."
+        )
+        assert "version-update:semver-patch" not in update_types, (directory, update_types)
+
+    root = next(e for e in cargo_entries if e["directory"] == "/")
+    floor_deps = [i for i in root.get("ignore", []) if i.get("dependency-name") == "pyo3-build-config"]
+    assert len(floor_deps) == 1, (
+        "the root cargo entry must ignore pyo3-build-config; without it a 0.30 bump can raise "
+        "the Python 3.8 floor against abi3-py38 without a human decision"
+    )
+    floor_types = set(floor_deps[0].get("update-types", []))
+    assert not floor_types or floor_types == {
+        "version-update:semver-patch",
+        "version-update:semver-minor",
+        "version-update:semver-major",
+    }, (
+        f"pyo3-build-config must be held at every version, not only {sorted(floor_types)}; "
+        "0.29 -> 0.30 trips target_abi.version() >= MINIMUM_SUPPORTED_VERSION"
+    )
 
 
 def test_pyo3_is_tracked_by_exactly_one_entry_that_carries_a_refused_label(config, gate):

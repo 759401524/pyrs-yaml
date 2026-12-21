@@ -49,12 +49,15 @@ updates:
     # to finish - a manually merged lockfile under a moved manifest is what the Ir floor cannot be
     # trusted to read.
     ignore:
-      # A granit-parser major is a breaking change to the event vocabulary, not a version bump:
-      # 1.3 -> 2.0 was a measured migration of spans, comment placement and the directive events.
-      # Patch and minor updates still arrive; the major needs the migration priced first.
+      # A granit-parser major or minor is a migration or a measured regression, not a version bump:
+      # 1.3 -> 2.0 was a measured migration of spans, comment placement and the directive events,
+      # and 2.0 -> 2.2 was measured to drop YAML compliance to 99.26% (< 99.5%; the invalid YAML at
+      # `DK95#2` / `QB6E#1` was accepted). Both major and minor need a human evaluation; patch
+      # updates still arrive, and a 3.x migration is chartered separately.
       - dependency-name: granit-parser
         update-types:
           - version-update:semver-major
+          - version-update:semver-minor
     groups:
       # Patch and minor bumps in one pull request: they cannot change what compiles against the
       # declared ranges, and the CI verdict that gates them is per run, not per crate.
@@ -94,11 +97,22 @@ updates:
       prefix: "chore(deps)"
       include: scope
     ignore:
-      # A granit-parser major changes the event vocabulary and needs a migration first; patch and
-      # minor updates still arrive. This mirrors the fuzz-workspace entry above.
+      # A granit-parser major or minor changes behaviour and needs a measured migration first:
+      # 1.3 -> 2.0 moved spans and comment placement, and 2.0 -> 2.2 dropped compliance to
+      # 99.26% (< 99.5%; `DK95#2` / `QB6E#1` invalid YAML accepted). Both major and minor need a
+      # human evaluation, patch updates still arrive, and a 3.x migration is chartered separately.
+      # This mirrors the fuzz-workspace entry above.
       - dependency-name: granit-parser
         update-types:
           - version-update:semver-major
+          - version-update:semver-minor
+      # `pyo3-build-config` is a build-dependency of the root workspace member that declares
+      # `abi3-py38`. 0.29 -> 0.30 raises the Python 3.8 floor and trips the
+      # `target_abi.version() >= MINIMUM_SUPPORTED_VERSION` check; changing the floor needs a
+      # human, the same decision as `pyo3`. Whole-package ignore: every version is held, not
+      # just one semver class. The fuzz workspace does not declare this crate, so its entry
+      # needs no matching rule.
+      - dependency-name: pyo3-build-config
     groups:
       # Keep the same grouping as the fuzz workspace: compatible bumps travel together, majors stay
       # one-per-pull-request so the refused manifest names one decision.

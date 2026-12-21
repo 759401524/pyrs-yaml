@@ -65,6 +65,14 @@ status: new
 
 #### 修复
 
+- **Dependabot 不再提交会让 YAML 解析回归的 `granit-parser` minor 更新** —— 原先 cargo
+  ignore 只挡 major，于是 `cargo-routine` group 的 PR 带来 `granit-parser` 2.0→2.2
+  （minor），实测 YAML 合规率降到 99.26%，低于 99.5% 门槛（`DK95#2` / `QB6E#1`
+  的无效 YAML 被接受）。两个 cargo entry 现在都 ignore `granit-parser` 的 major 与
+  minor；patch 更新仍会提交，3.x 迁移另立 charter。根 entry 还整包 ignore
+  `pyo3-build-config`：0.30 抬高 Python 3.8 floor，与 `abi3-py38` 冲突，floor
+  变更与 `pyo3` 一样需要人工决策。两个有问题的 PR（#879、#880）已关闭；
+  仅改 lockfile 的 `/fuzz` PR #878 不受影响。
 - **GitHub 把机器人写成 `app/dependabot` 时依赖更新也能再次自动合并** —— 合并门禁此前只把
   `gh pr view` 的作者 login 与单一字符串 `dependabot[bot]` 比较，CLI 给出的
   `app/dependabot` 因此被拒；即使 verdict 为 success、改动仅限 lockfile，Dependabot PR

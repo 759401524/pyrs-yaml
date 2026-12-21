@@ -16630,3 +16630,30 @@ every engine scenario moved at most 0.01% and the widest binding-layer reading w
 `safe_dump_small +0.26%`, with `to_python_anchors +0.13%` — all below the 0.50% line. CI on the
 enforcing image remains the authority for the committed floors. Version choice stays
 **实现后裁决**: this branch does not bump any crate.
+
+### (oh) granit-parser 3.x stays a bounded debt, not a migration (2026-12-21)
+
+Dependabot PR #879 moved `granit-parser 2.0.0 → 2.2.0` as a *minor* and dropped yaml-test-suite
+compliance from 405/406 (99.75%) to 99.26%: `DK95#2` and `QB6E#1` invalid documents began to be
+accepted. `tests/test_yaml_suite.py:150-152` caught it (rate ≥ 0.995, only `ZYU8` may fail). #880
+moved `pyo3-build-config 0.29.3 → 0.30.1`, whose abi3 floor check fails against the shipped
+`abi3-py38`. Both PRs were closed and the two cargo `ignore` rules now block granit-parser minor
+alongside major, plus `pyo3-build-config` at the root — the floor decision stays human.
+
+The user then asked about `granit-parser 3.1.1` (upstream's latest non-yanked). The
+`.workbuddy/granit-3x-migration-charter.md` charter measured the option and the user ratified
+OQ-1…OQ-8 on 2026-12-21: **do not migrate 3.x this round**. The evidence: 3.1.1 turns `TokenType`
+and `Event` variants into `#[non_exhaustive]` struct variants, so `pyrs-direct-gate`'s scanner
+verdicts cannot be rewritten without a design change (9 compile errors, then core fails by
+dependency); the 3.1.1 changelog's invalid-YAML fixes are mostly in the 2.0.0/2.2.0 sections,
+not 3.1.1's own (`[? :]` empty key is the exception); and `strict_indentation` already exists in
+the pinned 2.0.0 (`options.rs:29`, default false), so a 2.x-only switch may recover the refused
+cases at a fraction of a major migration's cost. Compliance on 2.0 is already saturated at
+99.75%, so 3.x has no visible upside on the project's own metric.
+
+Ratified scope: keep 2.0, register 3.x as a **bounded technical debt** with triggers —
+(1) any future need to recover a class of invalid YAML that 2.x cannot refuse, test
+`strict_indentation = true` first in an isolated worktree (OQ7); (2) only if 3.1.1 is proven by
+that same-suite A/B to recover cases 2.x cannot, reopen the charter and move to architecture —
+with WSL IR A/B and no baseline/tolerance washing (OQ3/OQ4). No version bump, no public API
+change, no implementation this round. The charter is `.workbuddy/granit-3x-migration-charter.md`.
