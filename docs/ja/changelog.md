@@ -79,6 +79,12 @@ status: new
   ツールチェーンのバージョン、component、target、`CARGO_INCREMENTAL=0` は維持され、
   命令数・ランタイムの baseline の比較性は変わらず、死んだ dependabot ignore 規則は
   削除されました (issue #875)。
+- **Dependabot が重複する cargo entry ですべての更新を失わなくなった** — 二つの cargo entry が
+  どちらも `main` のルート workspace を対象にしていたため、Dependabot は設定全体を拒否し、
+  すべての ecosystem を停止していました。fuzz entry は `/fuzz` のみを担当し、ルート entry が
+  通常更新のグループ化と granit major の ignore を引き継ぎます。Python 3.8 の下限は、
+  PyO3 専用の `allow` と `python-floor` label ではなく、merge gate の `Cargo.toml` パス規則で
+  保護されます。`python-floor` label は汎用の手動停止手段として残っています。
 - **XML コメントの正規化項目数を七に訂正** — `pyrs-xml` のモジュールコメント二箇所が
   七項目を挙げながら「六項目」としていたため、エンジンと四言語ガイドに合わせました。
   コメントのみの変更で動作は変わりません。

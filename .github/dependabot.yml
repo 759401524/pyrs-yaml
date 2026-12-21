@@ -9,8 +9,8 @@
 # merges itself, a **manifest** move changes what is supported and waits for a human.
 #
 # Every key below is one the hosted schema documents, and two vocabularies share this file: `ignore`
-# and `allow` take `version-update:semver-patch`-style values, while `groups.*.update-types` takes the
-# short `patch` / `minor` / `major`. Mixing them is not a style question. The schema rejects the wrong
+# takes `version-update:semver-patch`-style values, while `groups.*.update-types` takes the short
+# `patch` / `minor` / `major`. Mixing them is not a style question. The schema rejects the wrong
 # form quietly - it stops the updates that entry exists to schedule, and the other ecosystems keep
 # working, so nothing looks broken - which is the same silent-failure shape this repository spends its
 # gates on: a check that never reports is not a pass, and a bot that never opens a pull request is not
@@ -21,11 +21,12 @@
 version: 2
 
 updates:
-  # ── the Rust workspace ─────────────────────────────────────────────────────────────
+  # ── the fuzz workspace, which carries its own lockfile ────────────────────────────
+  # This entry deliberately covers only `/fuzz`; the root workspace has its own entry below.
+  # Dependabot rejects two cargo entries that share a directory and target branch, which would stop
+  # every ecosystem in this file rather than just the duplicated one.
   - package-ecosystem: cargo
-    directories:
-      - "/"
-      - "/fuzz"
+    directory: "/fuzz"
     target-branch: main
     schedule:
       interval: weekly
@@ -48,9 +49,6 @@ updates:
     # to finish - a manually merged lockfile under a moved manifest is what the Ir floor cannot be
     # trusted to read.
     ignore:
-      # pyo3 moves the supported interpreter floor with it (0.30 requires 3.9; the shipped wheels are
-      # `abi3-py38`), so it is handled by its own entry below and never by the routine bump.
-      - dependency-name: pyo3
       # A granit-parser major is a breaking change to the event vocabulary, not a version bump:
       # 1.3 -> 2.0 was a measured migration of spans, comment placement and the directive events.
       # Patch and minor updates still arrive; the major needs the migration priced first.
@@ -74,7 +72,12 @@ updates:
         update-types:
           - major
 
-  # ── the binding layer's own version decision ───────────────────────────────────────
+  # ── the root Rust workspace: routine updates, with pyo3 protected by path ──────────
+  # This entry owns the root workspace. pyo3 is no longer isolated in its own allow/label entry:
+  # it is declared in `crates/pyrs-yaml/Cargo.toml`, and `scripts/dependency_merge_gate.py` refuses
+  # every `Cargo.toml` bump by path, so a floor-raising pyo3 change still waits for a human. A
+  # lockfile-only pyo3 move does not change the floor and may merge itself. `python-floor` remains a
+  # general stop label that a human can apply to any pull request.
   - package-ecosystem: cargo
     directory: "/"
     target-branch: main
@@ -83,18 +86,33 @@ updates:
       day: monday
       time: "03:00"
       timezone: UTC
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 6
     labels:
       - dependencies
       - rust
-      # The stop label. `scripts/dependency_merge_gate.py` refuses anything carrying it, so a pyo3
-      # bump arrives as a question about Python 3.8 rather than as a green checkmark that answers it.
-      - python-floor
     commit-message:
       prefix: "chore(deps)"
       include: scope
-    allow:
-      - dependency-name: pyo3
+    ignore:
+      # A granit-parser major changes the event vocabulary and needs a migration first; patch and
+      # minor updates still arrive. This mirrors the fuzz-workspace entry above.
+      - dependency-name: granit-parser
+        update-types:
+          - version-update:semver-major
+    groups:
+      # Keep the same grouping as the fuzz workspace: compatible bumps travel together, majors stay
+      # one-per-pull-request so the refused manifest names one decision.
+      cargo-routine:
+        patterns:
+          - "*"
+        update-types:
+          - patch
+          - minor
+      cargo-major:
+        patterns:
+          - "*"
+        update-types:
+          - major
 
   # ── the Python layer: pyproject.toml + uv.lock ─────────────────────────────────────
   - package-ecosystem: uv

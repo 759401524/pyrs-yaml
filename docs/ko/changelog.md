@@ -76,6 +76,12 @@ status: new
   일반 인자일 뿐이어서 bump할 ref가 없습니다. 툴체인 버전, component, target,
   `CARGO_INCREMENTAL=0`은 그대로 유지되어 명령 수·런타임 baseline의 비교 가능성이 보존되며,
   더 이상 필요 없는 dependabot ignore 규칙은 삭제되었습니다 (issue #875).
+- **Dependabot이 중복 cargo entry로 모든 업데이트를 잃지 않도록 수정** — 두 cargo entry가 모두
+  `main`의 루트 workspace를 대상으로 해 Dependabot이 설정 전체를 거부하고 모든 ecosystem을
+  중지했습니다. 이제 fuzz entry는 `/fuzz`만 담당하고, 루트 entry가 정기 업데이트 그룹화와
+  granit major ignore를 맡습니다. Python 3.8 하한은 PyO3 전용 `allow`와 `python-floor` label
+  대신 merge gate의 `Cargo.toml` 경로 규칙으로 보호됩니다. `python-floor` label은 수동 정지용
+  일반 수단으로 남아 있습니다.
 - **XML 주석의 정규화 항목 수를 일곱으로 수정** — `pyrs-xml` 모듈 주석 두 곳이
   일곱 항목을 나열하면서 "여섯 항목"이라고 적어, 엔진과 네 로케일 가이드에 맞췄습니다.
   주석만 수정했으며 동작은 변하지 않습니다.
