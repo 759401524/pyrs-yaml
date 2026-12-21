@@ -194,41 +194,71 @@ def test_the_gate_is_wired_where_a_merge_can_be_blocked(gate):
     # Rule 3 has to be granted by author, or the exemption becomes a hole: anyone who names their
     # branch like the bot would ship a bump with no note.
     assert "--allow-lockfile-bumps" in workflow, "the bot's exemption is not wired"
-    assert "github.actor" in _exemption_expression(workflow), (
+    assert "github.event.pull_request.user.login" in _exemption_expression(workflow), (
         "the exemption must be conditional on the pull request's author, not unconditional"
     )
 
 
 def test_the_coupling_exemption_names_exactly_the_three_dependabot_logins():
-    """The flag is granted by actor, and GitHub reports this one bot in three spellings.
+    """The flag is granted by the PR *author*, and GitHub reports this one bot in three spellings.
 
-    The gate script accepts CLI `app/dependabot`, REST `dependabot[bot]` and GraphQL `dependabot`
-    as one exact set. CI used to match only the REST spelling, so the actor GitHub actually sends
-    (`app/dependabot`) withheld the flag and reddened every lockfile bump on its required check.
+    The coupling script does not check the author itself - it trusts whatever flag CI passes - so
+    this expression is the only judge of who is the bot. `github.event.pull_request.user.login` is
+    the author from the pull_request payload, GitHub's own identity for the PR, which PR content
+    (title, body, branch name) cannot forge: granting by branch name would be the hole the design
+    note above warns about. `github.actor` is instead the event *trigger*, which a manual re-run
+    replaces with the human who pressed the button; judging by it stripped the flag from bot PRs
+    on re-run (#878/#883). Even with the flag, the script still requires every trigger path to be
+    lockfile-only, so this is not a privilege grant - it only spares the bot's resolution moves a
+    release note.
+
+    CLI `app/dependabot`, REST `dependabot[bot]` and GraphQL `dependabot` are one exact set, as in
+    the merge gate's `DEPENDABOT_LOGINS`; matching only one spelling withheld the flag entirely.
     """
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     expression = _exemption_expression(workflow)
-    # An allowlist of shapes: a disjunction of exact actor comparisons followed by the flag or ''.
-    # An unconditional flag, a `contains()` or a suffix match must not pass this test.
+    # An allowlist of shapes: a disjunction of exact author comparisons followed by the flag or ''.
+    # An unconditional flag, a `contains()`, a suffix match, or a fall back to `github.actor` must
+    # not pass this test.
     assert re.fullmatch(
-        r"\s*\(\s*github\.actor == '[^']+'(?:\s*\|\|\s*github\.actor == '[^']+')*\s*\)"
+        r"\s*\(\s*github\.event\.pull_request\.user\.login == '[^']+'"
+        r"(?:\s*\|\|\s*github\.event\.pull_request\.user\.login == '[^']+')*\s*\)"
         r"\s*&&\s*'--allow-lockfile-bumps'\s*\|\|\s*''\s*",
         expression,
     ), expression
-    logins = re.findall(r"github\.actor == '([^']+)'", expression)
+    logins = re.findall(r"github\.event\.pull_request\.user\.login == '([^']+)'", expression)
     assert set(logins) == {"dependabot[bot]", "app/dependabot", "dependabot"}, logins
     assert len(logins) == 3, f"duplicate login in the exemption expression: {logins}"
 
-    def granted(actor: str) -> bool:
-        # The expression is an allowlisted shape, so translating its two operators is enough to
-        # evaluate it exactly as Actions would, without a YAML/expression engine in the test.
+    def granted(author: str, actor: str = "759401524") -> bool:
+        """Evaluate the allowlisted expression as Actions would, without a YAML engine.
+
+        `author` feeds `github.event.pull_request.user.login`; `actor` independently feeds
+        `github.actor`. The default actor is the human who re-ran #878/#883, so every case below
+        models the very scenario that broke: a human trigger over a bot pull request.
+        """
         python_expression = expression.replace("||", " or ").replace("&&", " and ")
-        return bool(eval(python_expression, {"__builtins__": {}, "github": SimpleNamespace(actor=actor)}, {}))
+        github = SimpleNamespace(
+            actor=actor,
+            event=SimpleNamespace(pull_request=SimpleNamespace(user=SimpleNamespace(login=author))),
+        )
+        return bool(eval(python_expression, {"__builtins__": {}, "github": github}, {}))
 
     for login in logins:
         assert granted(login), f"{login} is a Dependabot login and must get the exemption"
-    for actor in ("someone", "app/other-bot", "github-actions[bot]", "", "dependabot[bot] "):
-        assert not granted(actor), f"{actor!r} must not get the bot's exemption"
+    # The regression this change fixes, stated explicitly: a manual re-run turns `github.actor`
+    # into the human who pressed the button (759401524 on #878/#883), but the PR author stays the
+    # bot. The exemption must survive that trigger change.
+    assert granted("dependabot[bot]", actor="759401524"), (
+        "a human re-run actor must not strip the exemption from a bot-authored PR"
+    )
+    for author in ("someone", "app/other-bot", "github-actions[bot]", "", "dependabot[bot] "):
+        assert not granted(author), f"{author!r} must not get the bot's exemption"
+    # And the other direction: a human-authored PR may not claim the bot's exemption merely because
+    # the event was triggered by the bot itself.
+    assert not granted("someone", actor="dependabot[bot]"), (
+        "a human-authored PR must not get the exemption just because the bot triggered the run"
+    )
 
 
 def test_base_mode_reads_a_real_diff(gate):

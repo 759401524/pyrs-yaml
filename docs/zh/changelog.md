@@ -65,6 +65,15 @@ status: new
 
 #### 修复
 
+- **Dependabot 的 lockfile 豁免现在按 PR author 判定，而非事件触发者** —— coupling 门禁只向 bot 授予
+  `--allow-lockfile-bumps`，但 `ci.yml` 曾从 `github.actor`（workflow run 的**触发者**）判断调用方
+  是不是 bot。手动 re-run 时该字段变成按键的人类（#878/#883 上为 `759401524`），于是 flag 被撤回、
+  bot 的仅 lockfile PR 被当成需要 release note 的产品变更，required coupling check 一直红、
+  automerge 再也不触发。该步骤现在读取 `github.event.pull_request.user.login`，即 PR author——
+  无论谁触发或 re-run workflow，它都稳定为 `dependabot[bot]`。三种已知表示
+  （`app/dependabot`、`dependabot[bot]`、`dependabot`）全部保留，与 merge gate 使用的精确集合一致。
+  其他 author 仍需写 release note，且门禁仍要求所有变更路径都是 lockfile，所以这不是提权。
+  本次不改版本。
 - **Dependabot 的 lockfile 豁免适配了 GitHub 实际发送的 actor** —— coupling 门禁只向 bot 授予
   `--allow-lockfile-bumps`，但 `ci.yml` 只匹配 REST 拼写 `dependabot[bot]`。GitHub 实际把 actor
   报为 `app/dependabot`，导致该 flag 从未传入；所有仅改 lockfile 的 bump 都被当成需要 release note

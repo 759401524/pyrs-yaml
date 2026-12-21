@@ -69,6 +69,16 @@ status: new
 
 #### 수정
 
+- **Dependabot의 lockfile 면제가 이벤트 트리거가 아닌 PR author를 따릅니다** — coupling
+  게이트는 `--allow-lockfile-bumps`를 bot에게만 부여하지만 `ci.yml`은 bot 여부를 `github.actor`
+  (run의 *트리거*)로 판단했습니다. 수동 re-run에서는 이 값이 버튼을 누른 사람(#878/#883에서는
+  `759401524`)이 되어 플래그가 전달되지 않고, bot의 lockfile 전용 PR이 릴리스 노트가 필요한
+  제품 변경으로 취급되어 required coupling check가 계속 빨개지고 automerge가 실행되지 않았습니다.
+  이 단계는 이제 `github.event.pull_request.user.login`, 즉 PR author를 읽습니다. 이는 누가
+  workflow를 트리거하거나 재실행해도 `dependabot[bot]`로 안정적입니다. 세 가지 알려진 표기
+  (`app/dependabot`, `dependabot[bot]`, `dependabot`)를 그대로 유지하며 merge gate가 사용하는
+  정확한 집합과 동일합니다. 다른 author는 여전히 릴리스 노트가 필요하고 게이트는 변경 경로가
+  모두 lockfile임을 요구하므로 권한 상승이 아닙니다. 버전은 올리지 않습니다.
 - **Dependabot의 lockfile 면제가 GitHub가 실제로 보내는 actor에 맞게 동작합니다** — coupling
   게이트는 `--allow-lockfile-bumps`를 bot에게만 부여하지만 `ci.yml`은 REST 표기 `dependabot[bot]`만
   비교했습니다. GitHub는 actor를 `app/dependabot`로 보고하므로 플래그가 전달되지 않아 lockfile만

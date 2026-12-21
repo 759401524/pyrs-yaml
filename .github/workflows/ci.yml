@@ -308,15 +308,25 @@ jobs:
         # author, so the dependency bot's resolution moves go green while a human touching the same
         # file still owes the note. `scripts/dependency_merge_gate.py` holds the matching rule about
         # which of those bumps may then merge themselves.
-        # `github.actor` serialises this one account in three ways, exactly as the merge gate's
-        # `DEPENDABOT_LOGINS` does: the CLI reports `app/dependabot`, the REST API
-        # `dependabot[bot]`, and GraphQL `dependabot`. GitHub currently reports `app/dependabot`
-        # here; matching only the REST spelling silently withheld the flag and reddened every
-        # lockfile-only bump on its required check.
+        # Grant it from `github.event.pull_request.user.login` (the PR author), NOT `github.actor`:
+        # the latter is the event *trigger* and becomes the human who presses "re-run". A manual
+        # re-run once replaced the bot with a human actor, stripped the flag from a bot PR, reddened
+        # its required coupling check and stopped automerge. The author is a stable fact of the PR
+        # and does not change with who triggers or re-runs the workflow.
+        # This is safe because the coupling script does not check the author itself - it trusts
+        # whatever flag CI passes - so this expression is the only judge of who is the bot. The
+        # author comes from the pull_request payload, GitHub's own identity for the PR, which PR
+        # content (title, body, branch name) cannot forge; judging by branch name would be the hole
+        # this rule avoids. Nor is the flag a privilege grant: the script still requires every
+        # trigger path to be lockfile-only, so at most it spares the bot's resolution moves a note.
+        # This one account serialises in three ways, exactly as the merge gate's `DEPENDABOT_LOGINS`
+        # does: the CLI reports `app/dependabot`, the REST API `dependabot[bot]`, and GraphQL
+        # `dependabot`. Matching only one spelling silently withheld the flag and reddened every
+        # lockfile-only bump on its required check, so all three are accepted here.
         run: |
           python scripts/check_changelog_coupling.py \
             --base ${{ github.event.pull_request.base.sha }} \
-            ${{ (github.actor == 'dependabot[bot]' || github.actor == 'app/dependabot' || github.actor == 'dependabot') && '--allow-lockfile-bumps' || '' }}
+            ${{ (github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.user.login == 'app/dependabot' || github.event.pull_request.user.login == 'dependabot') && '--allow-lockfile-bumps' || '' }}
 
       - name: Run every hook over the repository
         # `--all-files`, not the default staged-files mode: this tree's commits are made by
