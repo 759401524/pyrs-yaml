@@ -31,7 +31,7 @@ indexmap = "2.7"
 granit-parser = "2.0"
 
 [build-dependencies]
-pyo3-build-config = "0.29.2"
+pyo3-build-config = "0.30.1"
 
 [features]
 default = ["numpy"]
