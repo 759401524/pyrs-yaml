@@ -564,15 +564,15 @@ jobs:
       # is measured by the Python gate above. mmap is opt-in and gated by its
       # own cargo job below, not run here.
       - name: Miri - JSON parser SSE2 boundary
-        run: cargo +nightly miri test -p pyrs-json --lib a_long_body_ending_or_refusing_at_every_vector_slot_decodes_as_before
+        run: cargo +nightly-2026-08-15 miri test -p pyrs-json --lib a_long_body_ending_or_refusing_at_every_vector_slot_decodes_as_before
       - name: Miri - JSON writer SSE2 boundary
-        run: cargo +nightly miri test -p pyrs-json --lib the_escape_scan_stops_where_the_byte_loop_stops_at_every_offset
+        run: cargo +nightly-2026-08-15 miri test -p pyrs-json --lib the_escape_scan_stops_where_the_byte_loop_stops_at_every_offset
       - name: Miri - TOML parser SSE2 boundary
-        run: cargo +nightly miri test -p pyrs-toml --lib every_string_scanner_answers_where_the_byte_scan_would
+        run: cargo +nightly-2026-08-15 miri test -p pyrs-toml --lib every_string_scanner_answers_where_the_byte_scan_would
       - name: Miri - TOML writer SSE2 boundary
-        run: cargo +nightly miri test -p pyrs-toml --lib the_bulk_path_and_the_loop_escape_identically_over_every_byte
+        run: cargo +nightly-2026-08-15 miri test -p pyrs-toml --lib the_bulk_path_and_the_loop_escape_identically_over_every_byte
       - name: Miri - TOML pointer-alias descent
-        run: cargo +nightly miri test -p pyrs-toml --lib parses_dotted_keys
+        run: cargo +nightly-2026-08-15 miri test -p pyrs-toml --lib parses_dotted_keys
 
       # ASAN cannot execute against an uninstrumented Python interpreter (the
       # binding layer's ASAN run dies in the interpreter's own allocator before
@@ -583,7 +583,7 @@ jobs:
       - name: ASAN compile probe on the binding layer
         env:
           RUSTFLAGS: "-Zsanitizer=address"
-        run: cargo +nightly check --workspace --locked
+        run: cargo +nightly-2026-08-15 check --workspace --locked
 
   no-std-check:
     name: no_std
