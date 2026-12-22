@@ -71,6 +71,12 @@ status: new
 
 #### 修正
 
+- **wheel-smoke を OS ごとの直列バッチに変更** —— smoke 層は従来 12 本の並列 leg（OS ごとに 6 本）で
+  実行されていましたが、PR #887 では `macos-latest, 3.10` が空ログのまま 5 回連続でキャンセルされ、
+  同じ実行の他の macOS smoke は 11〜30 秒で完了していました。各 OS で 1 本の runner が `uv` で 6 つ
+  の降格版をインストールし、順番に各方言を検証するようになり、並列ピークは 12 から 2 に下がりまし
+  た。すべての cell とアサーションは維持され、カバレッジ契約は不変で、バージョンは削除されず、
+  verdict は `cancelled` を拒否のまま扱います。今回の変更でバージョンは上げません。
 - **Dependabot の lockfile 免除がイベントの起動者ではなく PR author に従うようになりました** —
   coupling ゲートは `--allow-lockfile-bumps` を bot にだけ与えますが、`ci.yml` は bot かどうかを
   `github.actor`（run の*起動者*）で判定していました。手動 re-run ではこれがボタンを押した人間

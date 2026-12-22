@@ -75,6 +75,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Fixed
 
+- **wheel-smoke now runs as one serial batch per OS** — the smoke tier used to fan out into
+  twelve concurrent legs, six per OS; on PR #887 the `macos-latest, 3.10` leg was cancelled five
+  times running with an empty log while its siblings finished in 11-30 s. Each OS now gets one
+  runner that installs all six demoted interpreters with `uv` and exercises every dialect on
+  each in turn, cutting the layer's concurrency peak from 12 to 2. Every cell and assertion is
+  kept: the coverage contract is unchanged, no version is deleted, and the verdict still treats
+  `cancelled` as a refusal. No version bump in this change.
 - **Dependabot's lockfile exemption now follows the PR author, not the event actor** — the coupling
   gate grants `--allow-lockfile-bumps` only to the bot, but `ci.yml` decided who counted as the bot
   from `github.actor`, the *trigger* of the run. On a manual re-run that is the human who pressed

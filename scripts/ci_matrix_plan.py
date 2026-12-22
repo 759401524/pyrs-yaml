@@ -44,6 +44,7 @@ Usage:
     python scripts/ci_matrix_plan.py --check
     python scripts/ci_matrix_plan.py --event pull_request
     python scripts/ci_matrix_plan.py --event schedule --smoke
+    python scripts/ci_matrix_plan.py --event pull_request --smoke-batches
 """
 
 from __future__ import annotations
@@ -186,7 +187,22 @@ def smoke_plan(versions: list) -> list:
     ]
 
 
-def check(versions: list, legs: list | None = None, smoke: list | None = None) -> list:
+def smoke_batches(versions: list, smoke: list | None = None) -> list:
+    """把 per-cell smoke_plan 按 OS 分组为串行 batch。纯投影: 不丢、不重。"""
+    if smoke is None:
+        smoke = smoke_plan(versions)
+    by_os = {os_name: [] for os_name in OS_ALL}
+    for leg in smoke:
+        by_os[leg["os"]].append(leg["python-version"])
+    return [{"os": os_name, "versions": sorted(by_os[os_name], key=_key)} for os_name in OS_ALL if by_os[os_name]]
+
+
+def check(
+    versions: list,
+    legs: list | None = None,
+    smoke: list | None = None,
+    batches: list | None = None,
+) -> list:
     """The invariants the ci.yml wiring depends on, as problems rather than assertions.
 
     `legs` and `smoke` default to the live plan. They are parameters so a test can hand this function
@@ -198,6 +214,8 @@ def check(versions: list, legs: list | None = None, smoke: list | None = None) -
         legs = plan("pull_request", versions)
     if smoke is None:
         smoke = smoke_plan(versions)
+    if batches is None:
+        batches = smoke_batches(versions)
     full = plan("schedule", versions)
     problems = []
     roles = {"coverage": 0, "compliance": 0}
@@ -243,6 +261,33 @@ def check(versions: list, legs: list | None = None, smoke: list | None = None) -
         problems.append("the scheduled tier must run the suite in every cell, not just the PR tier")
     if _key(MIN_VERSION) > _key(versions[0]):
         problems.append(f"the floor declared in requires-python ({MIN_VERSION}) is above {versions[0]}")
+
+    # The per-OS batch projection must be a lossless, duplicate-free restatement of the smoke tier:
+    # ci.yml feeds these batches to wheel-smoke, so a cell lost here is a cell the PR tier never runs.
+    seen_batch_os = set()
+    expanded = []
+    for batch in batches:
+        os_name = batch["os"]
+        if os_name not in OS_ALL:
+            problems.append(f"a smoke batch names OS {os_name!r}, outside OS_ALL")
+        if os_name in seen_batch_os:
+            problems.append(f"OS {os_name!r} has more than one smoke batch")
+        seen_batch_os.add(os_name)
+        versions_in_batch = batch["versions"]
+        if not isinstance(versions_in_batch, list) or not versions_in_batch:
+            problems.append(f"the smoke batch for {os_name!r} has no versions")
+            continue
+        for version in versions_in_batch:
+            expanded.append((os_name, version))
+    if len(expanded) != len(set(expanded)):
+        problems.append("a smoke cell appears in more than one batch entry")
+    batch_cells = set(expanded)
+    missing_cells = smoke_cells - batch_cells
+    extra_cells = batch_cells - smoke_cells
+    if missing_cells:
+        problems.append(f"smoke batches drop cells: {sorted(missing_cells)}")
+    if extra_cells:
+        problems.append(f"smoke batches add cells outside the smoke plan: {sorted(extra_cells)}")
     return problems
 
 
@@ -251,6 +296,7 @@ def main(argv: list) -> int:
     parser.add_argument("--event", default="pull_request", help="the GitHub event name to plan for")
     parser.add_argument("--check", action="store_true", help="validate the plan instead of printing it")
     parser.add_argument("--smoke", action="store_true", help="print the cheap cross-product tier")
+    parser.add_argument("--smoke-batches", action="store_true", help="print the per-OS serial smoke batches")
     args = parser.parse_args(argv[1:])
 
     versions = supported_versions(PYPROJECT.read_text(encoding="utf-8"))
@@ -262,11 +308,19 @@ def main(argv: list) -> int:
                 print(f"  - {line}")
             return 1
         legs = plan("pull_request", versions)
+        batches = smoke_batches(versions)
         print(
             f"OK: {len(legs)} suite legs of {len(OS_ALL) * len(versions)} cells on a pull request, "
-            f"{len(smoke_plan(versions))} smoke legs, {len(versions)} declared versions "
-            f"({versions[0]}-{versions[-1]}), one coverage leg, one compliance leg"
+            f"{len(smoke_plan(versions))} smoke legs in {len(batches)} per-OS batches, "
+            f"{len(versions)} declared versions ({versions[0]}-{versions[-1]}), "
+            f"one coverage leg, one compliance leg"
         )
+        return 0
+    if args.smoke_batches:
+        if args.event in ("schedule", "workflow_dispatch"):
+            print(json.dumps([]))  # the whole grid already runs the suite; nothing to demote
+        else:
+            print(json.dumps(smoke_batches(versions)))
         return 0
     if args.smoke:
         if args.event in ("schedule", "workflow_dispatch"):

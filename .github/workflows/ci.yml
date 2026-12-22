@@ -101,6 +101,7 @@ jobs:
       suite-legs: ${{ steps.plan.outputs.suite_legs }}
       smoke-legs: ${{ steps.plan.outputs.smoke_legs }}
       smoke-count: ${{ steps.plan.outputs.smoke_count }}
+      smoke-batches: ${{ steps.plan.outputs.smoke_batches }}
     steps:
       - uses: actions/checkout@v7
 
@@ -123,6 +124,7 @@ jobs:
           smoke=$(python scripts/ci_matrix_plan.py --event "$EVENT" --smoke)
           echo "smoke_legs=$smoke" >> "$GITHUB_OUTPUT"
           echo "smoke_count=$(python -c 'import json,sys; print(len(json.loads(sys.argv[1])))' "$smoke")" >> "$GITHUB_OUTPUT"
+          echo "smoke_batches=$(python scripts/ci_matrix_plan.py --event "$EVENT" --smoke-batches)" >> "$GITHUB_OUTPUT"
 
   # Everything the merge decision consumes is classified here first. Prose-only changes skip the heavy legs
   # *on purpose*, and the verdict is told that they were: `check_matrix_verdict.py` tolerates a skipped leg
@@ -905,39 +907,61 @@ jobs:
   # which corpus clones by looking for a whole-suite run, and a smoke tier that pretends to be one would
   # either inherit a requirement it does not need or hide the requirement from a job that does.
   wheel-smoke:
-    name: wheel smoke (${{ matrix.os }}, ${{ matrix.python-version }})
+    name: wheel smoke (${{ matrix.os }})
     needs: [build, changes, matrix-plan]
     if: ${{ github.event_name != 'push' && needs.changes.outputs.code == 'true' && needs.matrix-plan.outputs.smoke-count != '0' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.matrix-plan.outputs.smoke-legs) }}
+        include: ${{ fromJSON(needs.matrix-plan.outputs.smoke-batches) }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - name: Install uv and the driver interpreter
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: ${{ matrix.python-version }}
-
+          version: "latest"
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
       - name: Download abi3 wheel
         uses: actions/download-artifact@v8
         with:
           name: wheel-${{ matrix.os }}
           path: dist/
-
-      - name: Install the wheel the published way
+      - name: Install every smoke interpreter
         shell: bash
-        run: pip install dist/*.whl
-
-      # Import, then a round trip per format family: YAML with a comment and an anchor, the three JSON
-      # dialects, and TOML - through the shipped module, not a test helper. It lives in `scripts/` on
-      # purpose: a `python -c` program inside a YAML plain scalar is not valid YAML (`a: 1` reads as a
-      # mapping, measured on this job's first draft), and every `scripts/*.py` is imported by the 3.8 leg
-      # so this cannot quietly become 3.9-only syntax.
-      - name: Exercise every dialect
-        run: python scripts/wheel_smoke.py
+        env:
+          SMOKE_VERSIONS: ${{ join(matrix.versions, ' ') }}
+        run: |
+          set -euo pipefail
+          for version in $SMOKE_VERSIONS; do
+            echo "installing Python $version"
+            uv python install "$version"
+          done
+      - name: Exercise every dialect on every demoted version
+        shell: bash
+        env:
+          SMOKE_VERSIONS: ${{ join(matrix.versions, ' ') }}
+        run: |
+          set -uo pipefail
+          if [ "$(echo dist/*.whl | wc -w)" -ne 1 ]; then
+            echo "::error::expected exactly one wheel in dist/, got: $(echo dist/*.whl)"
+            exit 1
+          fi
+          wheel="$(echo dist/*.whl)"
+          failed=0
+          for version in $SMOKE_VERSIONS; do
+            echo "::group::wheel smoke (${{ matrix.os }}, Python $version)"
+            if uv run --no-project --python "$version" --with "$wheel" python scripts/wheel_smoke.py; then
+              echo "::notice::wheel smoke ok (${{ matrix.os }}, Python $version)"
+            else
+              echo "::error::wheel smoke failed on ${{ matrix.os }} Python $version"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
 
   # Branch protection matches checks by name, and a matrix contributes one name per leg - fourteen
   # suite legs and ten smoke legs here, where it used to be twenty-four of the first. Measured

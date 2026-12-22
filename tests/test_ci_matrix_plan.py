@@ -40,6 +40,8 @@ import importlib.util
 import json
 import pathlib
 import re
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -172,6 +174,58 @@ def test_the_scheduled_tier_is_the_full_cross_product() -> None:
     assert len(plan_owner.plan("schedule", versions)) == len(plan_owner.OS_ALL) * len(versions)
 
 
+# ── the smoke tier is one serial batch per OS ────────────────────────────────────
+
+
+def test_smoke_batches_group_by_os_in_canonical_order() -> None:
+    """Two batches in OS_ALL order, versions numerically ascending, no empty batch."""
+    versions = declared_versions()
+    batches = plan_owner.smoke_batches(versions)
+    assert [batch["os"] for batch in batches] == ["windows-latest", "macos-latest"]
+    # The inner versions are derived from what the suite tier already covers at each OS - never a
+    # literal - so a newly declared version flows into the batch without editing this test.
+    inner = [v for v in versions if v not in plan_owner.expensive_suite_versions(versions)]
+    assert inner == sorted(inner, key=lambda v: tuple(int(p) for p in v.split(".")))
+    assert inner, "the smoke tier collapsed to nothing"
+    for batch in batches:
+        assert isinstance(batch["versions"], list) and batch["versions"], batch
+        assert batch["versions"] == inner, batch
+
+
+def test_smoke_batches_expand_to_exactly_the_smoke_cells() -> None:
+    """The batch projection is a pure regrouping: no cell lost, none repeated, none invented."""
+    versions = declared_versions()
+    batches = plan_owner.smoke_batches(versions)
+    expanded = [(batch["os"], version) for batch in batches for version in batch["versions"]]
+    assert len(expanded) == len(set(expanded)), "a cell appears twice across the batches"
+    assert set(expanded) == cells(plan_owner.smoke_plan(versions))
+    assert set(expanded) | cells(pr_plan()) == cells(plan_owner.plan("schedule", versions)), (
+        "batches plus the suite tier no longer rebuild the full grid"
+    )
+
+
+def test_smoke_batches_derive_from_classifiers() -> None:
+    """A newly declared version joins both batches; a small range keeps its boundaries out."""
+    text = PYPROJECT.read_text(encoding="utf-8")
+    # `3.99` sorts above the current top, so a second, higher classifier keeps it in the demoted
+    # middle range rather than promoting it to the top boundary that runs the suite on every OS.
+    with_extra = text.replace(
+        '"Programming Language :: Python :: 3.15",',
+        '"Programming Language :: Python :: 3.15",\n'
+        '    "Programming Language :: Python :: 3.99",\n'
+        '    "Programming Language :: Python :: 3.100",',
+    )
+    assert with_extra != text, "the classifier line moved; this check no longer proves anything"
+    versions = plan_owner.supported_versions(with_extra)
+    for batch in plan_owner.smoke_batches(versions):
+        assert "3.99" in batch["versions"], batch
+
+    small = ["3.8", "3.9", "3.15"]
+    for batch in plan_owner.smoke_batches(small):
+        assert batch["versions"] == ["3.9"], batch
+        assert not (set(batch["versions"]) & set(plan_owner.expensive_suite_versions(small))), batch
+
+
 # ── the two roles, which used to be silent ───────────────────────────────────────
 
 
@@ -278,6 +332,45 @@ def test_check_reports_two_tiers_overlapping_one_cell() -> None:
     assert any("in both tiers" in problem for problem in problems), problems
 
 
+def test_check_reports_a_batch_that_drops_a_cell() -> None:
+    """Every batch shape ci.yml could consume is checked, not trusted: each defect is named.
+
+    The control is the committed plan, which must be clean. Then four mutations of a real batch
+    projection: a cell removed, a cell repeated, a foreign OS, and one OS split into two batches.
+    A validator that only ever sees the shape it was born with cannot fail, which is the defect
+    class the planner exists to close.
+    """
+    versions = declared_versions()
+    batches = plan_owner.smoke_batches(versions)
+    assert plan_owner.check(versions) == [], "the committed plan is not sound"
+
+    dropped = [dict(batch) for batch in batches]
+    for batch in dropped:
+        if batch["os"] == "macos-latest":
+            batch["versions"] = [v for v in batch["versions"] if v != "3.10"]
+    problems = plan_owner.check(versions, batches=dropped)
+    assert any("drop cells" in p and "3.10" in p for p in problems), problems
+
+    duplicated = [dict(batch) for batch in batches]
+    duplicated[0] = {
+        **duplicated[0],
+        "versions": duplicated[0]["versions"] + duplicated[0]["versions"][:1],
+    }
+    problems = plan_owner.check(versions, batches=duplicated)
+    assert any("more than one batch entry" in p for p in problems), problems
+
+    alien = [dict(batch) for batch in batches]
+    alien[0] = {**alien[0], "os": "linux-latest"}
+    problems = plan_owner.check(versions, batches=alien)
+    assert any("outside OS_ALL" in p for p in problems), problems
+
+    split = [{"os": b["os"], "versions": b["versions"][:1]} for b in batches] + [
+        {"os": b["os"], "versions": b["versions"][1:]} for b in batches
+    ]
+    problems = plan_owner.check(versions, batches=split)
+    assert any("more than one smoke batch" in p for p in problems), problems
+
+
 # ── the workflow is wired to the plan, not to a copy of it ───────────────────────
 
 
@@ -322,6 +415,30 @@ def test_leg_names_are_still_the_shape_branch_protection_matches() -> None:
     assert smoke["name"].startswith("wheel smoke ("), smoke["name"]
 
 
+def test_wheel_smoke_matrix_is_batches_not_cells() -> None:
+    """The smoke job fans out over OSes and loops the versions serially inside one runner.
+
+    Twelve concurrent legs were the shape that let one macOS leg be cancelled five times running.
+    The matrix must carry only `os` (no `python-version` key), the batch list must come from the
+    planner, and the two loop steps must read `matrix.versions` under `bash` so the same runner
+    installs and exercises every demoted version in turn.
+    """
+    job = workflow_document()["jobs"]["wheel-smoke"]
+    matrix = job["strategy"]["matrix"]
+    assert "include" in matrix and "python-version" not in matrix, matrix.keys()
+    assert "fromJSON(needs.matrix-plan.outputs.smoke-batches)" in str(matrix["include"])
+    assert job["name"] == "wheel smoke (${{ matrix.os }})", job["name"]
+    loops = [step for step in job["steps"] if "matrix.versions" in str(step.get("env", {}))]
+    assert len(loops) == 2, [step.get("name") for step in loops]
+    assert all(step.get("shell") == "bash" for step in loops), loops
+    for step in loops:
+        assert "${{ join(matrix.versions, ' ') }}" in step["env"]["SMOKE_VERSIONS"], step
+    # The shell loop must aggregate failures: one cancelled/failed version cannot disappear because
+    # a later one passed, and the step must not exit on the first failure (that would skip versions).
+    exercise = next(s for s in loops if "Exercise" in str(s.get("name")))
+    assert "failed=0" in exercise["run"] and 'exit "$failed"' in exercise["run"], exercise["run"]
+
+
 def test_the_fan_in_waits_on_the_new_jobs() -> None:
     """`test_matrix_verdict_gate.py` pins this too; asserted here with the plan's own vocabulary."""
     needs = workflow_document()["jobs"]["matrix-verdict"]["needs"]
@@ -354,6 +471,18 @@ def test_the_plan_is_valid_json_for_a_matrix_include() -> None:
         assert set(leg) == {"os", "python-version", "coverage", "compliance", "suite"}, leg
 
 
+def test_smoke_batches_are_empty_for_the_full_grid_events() -> None:
+    """The whole grid already runs the suite on schedule and dispatch; no smoke leg is owed."""
+    for event in ("schedule", "workflow_dispatch"):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--event", event, "--smoke-batches"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert json.loads(result.stdout) == [], (event, result.stdout)
+
+
 def test_the_workflow_checks_the_plan_before_spending_legs() -> None:
     """`--check` in the planner job: an unsound plan must fail before any leg is paid for."""
     WORKFLOW.read_text(encoding="utf-8")
@@ -361,6 +490,8 @@ def test_the_workflow_checks_the_plan_before_spending_legs() -> None:
     runs = " ".join(str(step.get("run", "")) for step in job["steps"])
     assert "--check" in runs, "the planner emits without validating"
     assert "smoke-count" in json.dumps(job["outputs"]), "the empty-smoke case would launch a phantom leg"
+    assert "smoke-batches" in json.dumps(job["outputs"]), "the batch plan is not wired to wheel-smoke"
+    assert "smoke_batches=" in runs, "the planner never emits the batch plan"
 
 
 def test_the_pinned_versions_and_the_plan_agree() -> None:

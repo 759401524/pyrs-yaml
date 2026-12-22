@@ -65,6 +65,11 @@ status: new
 
 #### 修复
 
+- **wheel-smoke 改为按 OS 串行批处理** —— smoke 层原先展开为 12 个并发 leg（每个 OS 六个）；在
+  PR #887 中 `macos-latest, 3.10` 连续五次被取消且日志为空，同批其他 macOS smoke 仅需 11–30 秒。现在
+  每个 OS 只启一个 runner，用 `uv` 安装全部六个降级版本并逐个运行方言校验，并发峰值从 12 降至 2。所
+  有 cell 与断言保持不变：覆盖契约不变、不删任何版本，verdict 仍将 `cancelled` 判为拒绝。本次不升版
+  本。
 - **Dependabot 的 lockfile 豁免现在按 PR author 判定，而非事件触发者** —— coupling 门禁只向 bot 授予
   `--allow-lockfile-bumps`，但 `ci.yml` 曾从 `github.actor`（workflow run 的**触发者**）判断调用方
   是不是 bot。手动 re-run 时该字段变成按键的人类（#878/#883 上为 `759401524`），于是 flag 被撤回、
