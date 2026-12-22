@@ -18,6 +18,18 @@ status: new
 
 #### 追加
 
+- **メモリ安全境界が測定可能な契約になりました** — ワークスペース内の 11 個すべての
+  `unsafe` ブロック（SSE2 ロード 5 個、TOML ポインタ走査 5 個、opt-in の mmap 読み取り
+  経路 1 個）と、他の場所の unsafe を正当化する 4 つの不変条件が
+  `.ci/memory-boundary.json` に登録されました。`scripts/check_memory_boundary.py` は
+  行番号ではなく `(ファイル, 関数, 序数)` で各ブロックをアンカーし、双方向に失敗します:
+  未登録ブロックの追加、消えた登録項目、壊れた不変条件、`py.detach` 内のアドレス由来
+  キーはすべてゲートを赤くし、測定不能なら終了コード 2 を返します。
+  `tests/test_memory_boundary.py` は変異テストで全失敗形を証明し、`VALIDATOR_CACHE` の
+  ABA 防止強参照を実行時に検証します。新しい `memory-boundary` CI ジョブは全 unsafe
+  プリミティブを覆う 5 つの対象 Miri テストと ASAN コンパイル検査を実行し、マージ判定に
+  参加します。
+
 - **INI の書き戻しを開放: `to_ini` と `pyq to-ini`** — INI スポークは双方向になりました。
   新しい `pyrs-ini` crate が `ini_to_node` reader を移行し、決定的な正規 writer を追加
   しました（`key = value`、空白一つ、挿入順、LF 行末、BOM なし、継続行なし）。INI には

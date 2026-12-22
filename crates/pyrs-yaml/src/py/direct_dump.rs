@@ -360,6 +360,15 @@ fn scan_shared_containers(obj: &Bound<'_, PyAny>) -> Option<HashSet<usize>> {
     shared
 }
 
+// SAFETY: identity tables store borrowed Python object addresses (`usize`, no strong
+// reference). They are sound only while the GIL is held and the Python object walk
+// cannot re-enter user code that releases a referenced container: the root `Bound` is
+// alive for the whole call, and every nested container is kept alive by its parent,
+// so an address cannot be recycled into a different object mid-dump. Unlike
+// `VALIDATOR_CACHE`, which pins `original: Py<PyAny>` to prevent ABA on `Id` keys,
+// these tables do not hold strong references; `scripts/check_memory_boundary.py`
+// therefore forbids `as_ptr() as usize` inside any `py.detach` closure, and
+// `tests/test_memory_boundary.py` pins both halves of that rule.
 struct DirectWriter<const IDENTITY: bool> {
     output: String,
     indent_cache: Vec<String>,
