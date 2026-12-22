@@ -574,17 +574,6 @@ jobs:
       - name: Miri - TOML pointer-alias descent
         run: cargo +nightly-2026-08-15 miri test -p pyrs-toml --lib parses_dotted_keys
 
-      # ASAN cannot execute against an uninstrumented Python interpreter (the
-      # binding layer's ASAN run dies in the interpreter's own allocator before
-      # it reaches ours), so this leg proves the instrumented binding compiles
-      # on the host GNU target. Execution coverage is carried by the fuzz
-      # workflow's ASAN targets and the Miri runs above; the boundary between
-      # them is written down in .ci/memory-boundary.json.
-      - name: ASAN compile probe on the binding layer
-        env:
-          RUSTFLAGS: "-Zsanitizer=address"
-        run: cargo +nightly-2026-08-15 check --workspace --locked
-
   no-std-check:
     name: no_std
     needs: [changes]

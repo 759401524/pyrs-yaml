@@ -27,7 +27,7 @@ status: new
   登记项、被破坏的不变量，或 `py.detach` 内使用地址派生的身份键，都会使门禁变红；
   无法测量时退出 2。`tests/test_memory_boundary.py` 用变异测试证明每一种失败形态，
   并在运行时校验 `VALIDATOR_CACHE` 的 ABA 强引用。新的 `memory-boundary` CI job
-  运行覆盖全部 unsafe 原语的 5 条定向 Miri 测试和一次 ASAN 编译探测，并接入合并判定。
+  运行覆盖全部 unsafe 原语的 5 条定向 Miri 测试，并接入合并判定。
 
 - **INI 写回开放：`to_ini` 与 `pyq to-ini`** —— INI 辐条现在是双向的。
   新的 `pyrs-ini` crate 迁入 `ini_to_node` reader，并新增确定性规范 writer
