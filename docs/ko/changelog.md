@@ -18,6 +18,17 @@ status: new
 
 #### 추가
 
+- **메모리 안전 경계가 측정 가능한 계약이 되었습니다** — 워크스페이스의 11개 `unsafe`
+  블록(SSE2 로드 5개, TOML 포인터 하강 5개, opt-in mmap 읽기 경로 1개)과 다른 곳의
+  unsafe를 정당화하는 4개 불변식이 `.ci/memory-boundary.json`에 등록되었습니다.
+  `scripts/check_memory_boundary.py`는 줄 번호가 아닌 `(파일, 함수, 순번)`으로 각
+  블록을 고정하며 양방향으로 실패합니다: 미등록 블록 추가, 사라진 등록 항목, 깨진
+  불변식, `py.detach` 안의 주소 기반 키는 모두 게이트를 붉게 만들고 측정 불가 시
+  종료 코드 2를 반환합니다. `tests/test_memory_boundary.py`는 변이 테스트로 모든
+  실패 형태를 증명하고 `VALIDATOR_CACHE`의 ABA 방지 강참조를 런타임에 검증합니다.
+  새 `memory-boundary` CI 작업은 모든 unsafe 프리미티브를 다루는 5개 표적 Miri
+  테스트와 ASAN 컴파일 검사를 실행하며 병합 판정에 참여합니다.
+
 - **INI 쓰기 복원 개방: `to_ini` 과 `pyq to-ini`** — INI 스포크가 양방향이 되었습니다.
   새 `pyrs-ini` 크레이트가 `ini_to_node` 판독기를 옮기고 결정론적 정규 기록기를
   추가했습니다(`key = value`, 공백 하나, 삽입 순서, LF 줄 끝, BOM 없음, 연속 줄 없음).

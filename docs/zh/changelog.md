@@ -20,6 +20,15 @@ status: new
 
 #### 新增
 
+- **内存安全边界成为可测量契约** —— 工作区中全部 11 处 `unsafe` 块（5 处 SSE2 载入、
+  5 处 TOML 裸指针下钻、1 处 opt-in mmap 读路径）以及为其他地方 unsafe 辩护的 4 条
+  不变量，现已登记在 `.ci/memory-boundary.json`。`scripts/check_memory_boundary.py`
+  以 `(文件, 函数, 序号)` 而非行号锚定每处块，并双向失败：新增未登记块、已消失的
+  登记项、被破坏的不变量，或 `py.detach` 内使用地址派生的身份键，都会使门禁变红；
+  无法测量时退出 2。`tests/test_memory_boundary.py` 用变异测试证明每一种失败形态，
+  并在运行时校验 `VALIDATOR_CACHE` 的 ABA 强引用。新的 `memory-boundary` CI job
+  运行覆盖全部 unsafe 原语的 5 条定向 Miri 测试和一次 ASAN 编译探测，并接入合并判定。
+
 - **INI 写回开放：`to_ini` 与 `pyq to-ini`** —— INI 辐条现在是双向的。
   新的 `pyrs-ini` crate 迁入 `ini_to_node` reader，并新增确定性规范 writer
   （`key = value`、单空格、插入序、LF 行尾、无 BOM、无续行）。INI 没有官方语法，

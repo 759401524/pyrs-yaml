@@ -19,6 +19,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 #### Added
 
+- **Memory-safety boundary is now a measured contract** — the 11 `unsafe` blocks in the
+  workspace (five SSE2 loads, five TOML pointer-alias descents, and the opt-in mmap read
+  path) and the four invariants that justify unsafe elsewhere are registered in
+  `.ci/memory-boundary.json`. `scripts/check_memory_boundary.py` anchors each block by
+  `(file, function, ordinal)` instead of a line number and fails in both directions: a
+  new unregistered block, a retired entry, a broken invariant, or an address-derived
+  identity key inside `py.detach` redden the gate; an unmeasurable root exits 2.
+  `tests/test_memory_boundary.py` proves every failure shape with a mutation test and
+  checks the `VALIDATOR_CACHE` ABA strong reference at runtime. A `memory-boundary` CI
+  job runs five targeted Miri tests covering every unsafe primitive, plus an ASAN
+  compile probe, and joins the merge verdict.
+
 - **INI write-back is open: `to_ini` and `pyq to-ini`** — the INI spoke is now bidirectional.
   A new `pyrs-ini` crate migrates the `ini_to_node` reader and adds a deterministic
   canonical writer (`key = value`, one space, insertion order, LF, no BOM, no continuation

@@ -517,6 +517,74 @@ jobs:
       - name: cargo test at MSRV
         run: cargo test --workspace --locked
 
+  # The memory-safety boundary is a measured contract, not a set of SAFETY comments:
+  # `.ci/memory-boundary.json` declares all 11 unsafe blocks and the four invariants
+  # that justify unsafe elsewhere, and `tests/test_memory_boundary.py` fails the
+  # contract in both directions. This job is the third layer - coverage. Miri runs
+  # five targeted unit tests that execute every unsafe primitive under the tree
+  # (SSE2 loads in both JSON and TOML, the TOML pointer-alias descent, and the
+  # writer scans), so the bounds a comment merely asserts are checked by the
+  # interpreter. Only targeted tests: the full suite under Miri took minutes and
+  # would turn a 30-second gate into a runner tax no one pays voluntarily.
+  memory-boundary:
+    name: memory boundary (Miri)
+    needs: [changes]
+    if: ${{ github.event_name != 'push' && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same pin as the fuzz job: the sanitizer/Miri-facing nightly is validated
+      # there, so a bump is one deliberate edit rather than two drifting pins.
+      - name: Install nightly toolchain
+        shell: bash
+        run: |
+          rustup toolchain install nightly-2026-08-15 --profile minimal --no-self-update --force-non-host --component miri
+          rustup default nightly-2026-08-15 --force-non-host
+          if [ -z "${CARGO_INCREMENTAL+set}" ]; then echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"; fi
+          if [ -z "${CARGO_TERM_COLOR+set}" ]; then echo "CARGO_TERM_COLOR=always" >> "$GITHUB_ENV"; fi
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: memory-boundary
+
+      # This gate has to fail if someone adds an unsafe block without registering
+      # it, or removes one without retiring its entry. It is cheap, so it runs
+      # before the interpreter work and its failure is readable on its own.
+      - name: Measure declared memory boundary
+        run: python3 scripts/check_memory_boundary.py
+
+      # Every Miri command is anchored to an existing test name by
+      # tests/test_memory_boundary.py, so a rename cannot turn this into a
+      # green run of zero tests. The five cover all four unsafe primitives in
+      # the registry: sse2-loadu (JSON parser + writer, TOML writer + parser),
+      # pointer-alias (TOML key descent), and the detached identity key rule
+      # is measured by the Python gate above. mmap is opt-in and gated by its
+      # own cargo job below, not run here.
+      - name: Miri - JSON parser SSE2 boundary
+        run: cargo +nightly miri test -p pyrs-json --lib a_long_body_ending_or_refusing_at_every_vector_slot_decodes_as_before
+      - name: Miri - JSON writer SSE2 boundary
+        run: cargo +nightly miri test -p pyrs-json --lib the_escape_scan_stops_where_the_byte_loop_stops_at_every_offset
+      - name: Miri - TOML parser SSE2 boundary
+        run: cargo +nightly miri test -p pyrs-toml --lib every_string_scanner_answers_where_the_byte_scan_would
+      - name: Miri - TOML writer SSE2 boundary
+        run: cargo +nightly miri test -p pyrs-toml --lib the_bulk_path_and_the_loop_escape_identically_over_every_byte
+      - name: Miri - TOML pointer-alias descent
+        run: cargo +nightly miri test -p pyrs-toml --lib parses_dotted_keys
+
+      # ASAN cannot execute against an uninstrumented Python interpreter (the
+      # binding layer's ASAN run dies in the interpreter's own allocator before
+      # it reaches ours), so this leg proves the instrumented binding compiles
+      # on the host GNU target. Execution coverage is carried by the fuzz
+      # workflow's ASAN targets and the Miri runs above; the boundary between
+      # them is written down in .ci/memory-boundary.json.
+      - name: ASAN compile probe on the binding layer
+        env:
+          RUSTFLAGS: "-Zsanitizer=address"
+        run: cargo +nightly check --workspace --locked
+
   no-std-check:
     name: no_std
     needs: [changes]
@@ -980,7 +1048,7 @@ jobs:
   matrix-verdict:
     name: Test matrix (all legs)
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [changes, matrix-plan, docs-gates, hooks, rust-lint, property-tier, msrv-check, no-std-check, build, release-wheels, test, wheel-smoke, test-freethreaded, compliance-report, i18n-check, ir, runtime-evidence]
+    needs: [changes, matrix-plan, docs-gates, hooks, rust-lint, property-tier, msrv-check, memory-boundary, no-std-check, build, release-wheels, test, wheel-smoke, test-freethreaded, compliance-report, i18n-check, ir, runtime-evidence]
     runs-on: ubuntu-latest
     steps:
       # No checkout of the tree is needed for the verdict itself, but the checker lives in

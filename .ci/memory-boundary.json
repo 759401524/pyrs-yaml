@@ -1,0 +1,163 @@
+{
+  "_comment": [
+    "Declared memory-safety boundary of the quality defence, as measured by scripts/check_memory_boundary.py.",
+    "This file is a registry, not a to-do list: tests/test_memory_boundary.py fails when the measured set",
+    "of unsafe blocks or invariants differs from the set declared here, in EITHER direction. A new unsafe",
+    "block therefore cannot land silently - its anchor and SAFETY rationale have to be written down first -",
+    "and a block that gets removed cannot stay here as decoration, because an obsolete entry reads as an",
+    "open surface. The same rule holds for the invariants that justify unsafe elsewhere in the tree.",
+    "",
+    "Unsafe anchors are (file, function, ordinal) rather than line numbers: line edits inside a function",
+    "must not break the gate, while a new or removed unsafe block inside that function must.",
+    "Fields: id = '<primitive>:<crate-rel-path>:<function>#<ordinal>'; file = path from repository root;",
+    "function = enclosing fn name; ordinal = 1-based index of the unsafe block inside that function;",
+    "primitive = sse2-loadu | pointer-alias | mmap; safety = the invariant that makes the block sound;",
+    "covered_by = where that invariant is measured or exercised.",
+    "Invariant fields: id = 'invariant:<name>'; checks = [{file, token}] that must all be present;",
+    "exit = the concrete, checkable state that removes the need for the invariant."
+  ],
+ "unsafe_blocks": [
+  {
+   "id": "sse2-loadu:pyrs-json/parser.rs:body_end_sse2#1",
+   "file": "crates/pyrs-json/src/parser.rs",
+   "function": "body_end_sse2",
+   "ordinal": 1,
+   "primitive": "sse2-loadu",
+   "safety": "SSE2 is in the x86_64 baseline; the loop loads only while pos + 16 <= bytes.len(), and the trailing partial vector falls back to the scalar loop.",
+   "covered_by": "crates/pyrs-json/src/parser.rs unit tests; fuzz/fuzz_targets/parse_json.rs"
+  },
+  {
+   "id": "sse2-loadu:pyrs-json/writer.rs:escape_start_sse2#1",
+   "file": "crates/pyrs-json/src/writer.rs",
+   "function": "escape_start_sse2",
+   "ordinal": 1,
+   "primitive": "sse2-loadu",
+   "safety": "SSE2 is in the x86_64 baseline; the loop loads only while pos + 16 <= bytes.len(), and the trailing partial vector falls back to the scalar loop.",
+   "covered_by": "crates/pyrs-json/src/writer.rs unit tests; fuzz/fuzz_targets/json_roundtrip.rs"
+  },
+  {
+   "id": "sse2-loadu:pyrs-toml/parser.rs:body_end_sse2#1",
+   "file": "crates/pyrs-toml/src/parser.rs",
+   "function": "body_end_sse2",
+   "ordinal": 1,
+   "primitive": "sse2-loadu",
+   "safety": "SSE2 is in the x86_64 baseline; the loop loads only while pos + 16 <= bytes.len(), and the trailing partial vector falls back to the scalar loop.",
+   "covered_by": "crates/pyrs-toml/src/parser.rs unit tests; fuzz/fuzz_targets/parse_toml.rs"
+  },
+  {
+   "id": "sse2-loadu:pyrs-toml/parser.rs:next_cr#1",
+   "file": "crates/pyrs-toml/src/parser.rs",
+   "function": "next_cr",
+   "ordinal": 1,
+   "primitive": "sse2-loadu",
+   "safety": "SSE2 is in the x86_64 baseline; every load satisfies i + 16 <= bytes.len(), followed by a scalar tail.",
+   "covered_by": "crates/pyrs-toml/src/parser.rs unit tests; fuzz/fuzz_targets/parse_toml.rs"
+  },
+  {
+   "id": "sse2-loadu:pyrs-toml/writer.rs:forbidden_start_sse2#1",
+   "file": "crates/pyrs-toml/src/writer.rs",
+   "function": "forbidden_start_sse2",
+   "ordinal": 1,
+   "primitive": "sse2-loadu",
+   "safety": "SSE2 is in the x86_64 baseline; the loop loads only while pos + 16 <= bytes.len(), and the trailing partial vector falls back to the scalar loop.",
+   "covered_by": "crates/pyrs-toml/src/writer.rs unit tests; fuzz/fuzz_targets/toml_roundtrip.rs"
+  },
+  {
+   "id": "pointer-alias:pyrs-toml/parser.rs:register_kv#1",
+   "file": "crates/pyrs-toml/src/parser.rs",
+   "function": "register_kv",
+   "ordinal": 1,
+   "primitive": "pointer-alias",
+   "safety": "The raw pointer descends self.root's own nested CowTable chain; each iteration reborrows it once, holds at most one &mut into that tree, and the root is untouched until the function returns. Depth is capped by DEFAULT_MAX_DEPTH.",
+   "covered_by": "crates/pyrs-toml/src/parser.rs dotted-key tests; fuzz/fuzz_targets/parse_toml.rs"
+  },
+  {
+   "id": "pointer-alias:pyrs-toml/parser.rs:register_kv#2",
+   "file": "crates/pyrs-toml/src/parser.rs",
+   "function": "register_kv",
+   "ordinal": 2,
+   "primitive": "pointer-alias",
+   "safety": "Same single-chain descent as ordinal 1: the loop borrows root_ptr once per segment and does not retain a sibling &mut while advancing; depth is capped before the walk.",
+   "covered_by": "crates/pyrs-toml/src/parser.rs dotted-key tests; fuzz/fuzz_targets/parse_toml.rs"
+  },
+  {
+   "id": "pointer-alias:pyrs-toml/parser.rs:register_header#1",
+   "file": "crates/pyrs-toml/src/parser.rs",
+   "function": "register_header",
+   "ordinal": 1,
+   "primitive": "pointer-alias",
+   "safety": "Descent from &mut self.root into a single nested CowTable chain; at most one live &mut into that chain at a time, no aliasing writes to self during the walk. key.len() <= DEFAULT_MAX_DEPTH is checked before entry.",
+   "covered_by": "crates/pyrs-toml/src/parser.rs table-header tests; official TOML corpus"
+  },
+  {
+   "id": "pointer-alias:pyrs-toml/parser.rs:nest_inline#1",
+   "file": "crates/pyrs-toml/src/parser.rs",
+   "function": "nest_inline",
+   "ordinal": 1,
+   "primitive": "pointer-alias",
+   "safety": "The raw pointer descends a single InlineEntries -> Vec -> InlineEntries chain owned by the local `out`; no sibling &mut is live while advancing, and the parent Vec is not mutated during the walk.",
+   "covered_by": "crates/pyrs-toml/src/parser.rs dotted-inline-key tests; fuzz/fuzz_targets/parse_toml.rs"
+  },
+  {
+   "id": "pointer-alias:pyrs-toml/parser.rs:nest_inline#2",
+   "file": "crates/pyrs-toml/src/parser.rs",
+   "function": "nest_inline",
+   "ordinal": 2,
+   "primitive": "pointer-alias",
+   "safety": "Final push through the pointer reached by the single-chain descent above; no other reference into `level` is live at that point.",
+   "covered_by": "crates/pyrs-toml/src/parser.rs dotted-inline-key tests; fuzz/fuzz_targets/parse_toml.rs"
+  },
+  {
+   "id": "mmap:pyrs-yaml-core/file.rs:read_file_text#1",
+   "file": "crates/pyrs-yaml-core/src/file.rs",
+   "function": "read_file_text",
+   "ordinal": 1,
+   "primitive": "mmap",
+   "safety": "Read-only memmap2::Mmap of a regular non-empty file, validated as UTF-8 by FileText::as_str. Unsound only if the file is truncated or shrinks while mapped (SIGBUS); opt-in `mmap` feature, off by default in shipped wheels.",
+   "covered_by": "crates/pyrs-yaml-core/src/file.rs cfg(feature = \"mmap\") tests; ci.yml opt-in mmap job"
+  }
+ ],
+ "invariants": [
+  {
+   "id": "invariant:mmap-opt-in",
+   "checks": [
+    {"file": "crates/pyrs-yaml-core/Cargo.toml", "token": "off by default, so the shipped wheel"},
+    {"file": "crates/pyrs-yaml/Cargo.toml", "token": "off by default, so the wheel that ships"},
+    {"file": "crates/pyrs-yaml-core/src/file.rs", "token": "truncated or otherwise"},
+    {"file": "crates/pyrs-yaml-core/src/file.rs", "token": "opt-in feature rather than the default"},
+    {"file": ".github/workflows/ci.yml", "token": "Test the opt-in mmap read path"}
+   ],
+   "why": "The only explicitly unsound unsafe block in the tree; its exposure boundary must stay opt-in and its SIGBUS condition must stay written down.",
+   "exit": "The read path copies the file instead of mapping it, or maps through a mechanism that is sound under concurrent truncation."
+  },
+  {
+   "id": "invariant:static-parser-lifetime",
+   "checks": [
+    {"file": "crates/pyrs-yaml/src/py/streaming.rs", "token": "`'static` lifetime is a lie"},
+    {"file": "crates/pyrs-yaml/src/py/streaming.rs", "token": "owned by the parser, so no dangling refs"},
+    {"file": "crates/pyrs-yaml/src/py/streaming.rs", "token": "incremental reader rotates the buffer a borrowed event would point into"}
+   ],
+   "why": "YamlStream stores SaphyrParser<'static> by manual proof rather than by the type system; the ownership chain and the detach rule for borrowed events are the whole proof.",
+   "exit": "The upstream parser's lifetime parameter is narrowed so no 'static assertion is needed, or the stream owns an owned-buffer parser."
+  },
+  {
+   "id": "invariant:validator-cache-aba",
+   "checks": [
+    {"file": "crates/pyrs-yaml/src/py/document.rs", "token": "original: Py<PyAny>"},
+    {"file": "crates/pyrs-yaml/src/py/document.rs", "token": "prevents ABA on `Id`"},
+    {"file": "crates/pyrs-yaml/src/py/document.rs", "token": "comparing dicts can execute arbitrary Python"}
+   ],
+   "why": "VALIDATOR_CACHE keys dict schemas by object address; a strong reference is what stops that address from being recycled underneath a live entry.",
+   "exit": "The cache keys dict schemas by content (or a stable handle) so no address identity is needed."
+  },
+  {
+   "id": "invariant:identity-table-gil",
+   "checks": [
+    {"file": "crates/pyrs-yaml/src/py/direct_dump.rs", "token": "SAFETY: identity tables store borrowed Python object addresses"},
+    {"file": "crates/pyrs-yaml/src/py/direct_dump.rs", "token": "CPython object address"}
+   ],
+   "why": "direct_dump's `seen`/`shared`/`in_progress` sets hold usize addresses without strong references; soundness depends on the GIL being held and no Python reentrancy releasing the referenced containers.",
+   "exit": "The identity tables hold strong references or content hashes, so address lifetime is no longer a precondition."
+  }
+ ]
+}
