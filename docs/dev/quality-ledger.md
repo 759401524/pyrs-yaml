@@ -16657,3 +16657,37 @@ Ratified scope: keep 2.0, register 3.x as a **bounded technical debt** with trig
 that same-suite A/B to recover cases 2.x cannot, reopen the charter and move to architecture —
 with WSL IR A/B and no baseline/tolerance washing (OQ3/OQ4). No version bump, no public API
 change, no implementation this round. The charter is `.workbuddy/granit-3x-migration-charter.md`.
+
+### (pi) wheel-smoke batches per OS instead of fanning out per cell (2026-12-22)
+
+The user ruled on 2026-12-22 that the wheel-smoke layer must stop launching one runner per
+`(OS, version)` cell. PR #887 was stuck on `wheel smoke (macos-latest, 3.10)`: five consecutive
+re-run attempts each died at ~15 minutes with an empty log and `BlobNotFound`, while every other
+macOS smoke cell on the same run finished in 11-30 s. The cell itself was never the failing
+assertion - it was a runner cancelled before it could emit a log - but
+`check_matrix_verdict.py` reads `cancelled` as a refusal, so the merge gate could not pass and
+the re-run bot kept retrying the same empty leg. The evidence is the five empty attempts against
+the 11-30 s of every sibling macOS smoke cell, not a suspected dialect regression.
+
+Three directions were considered and refused. Deleting the macOS smoke cells would remove the
+cross-platform half of the install claim `docs/en/installation.md` makes and break the
+"demoted, not dropped" rule that licenses the whole suite tier. Widening the verdict's
+`ACCEPTED` set to include `cancelled` would teach the merge gate to ignore a leg that never
+spoke, which is the exact hole the verdict exists to close. Moving the smoke cells to a runner
+label with more capacity changes the machine that tests the published wheel rather than the
+contention that starved it, and carries the same 12-leg fan-out somewhere else.
+
+The change keeps every cell and every assertion. `scripts/ci_matrix_plan.py` projects the same
+per-cell `smoke_plan` into one batch per OS (`smoke_batches`), and `check()` now refuses a
+projection that drops, repeats or invents a cell; `ci.yml` feeds those two batches to
+`wheel-smoke`, which installs all six demoted interpreters with `uv` in one runner, loops the
+dialect smoke script over them and aggregates failures instead of stopping at the first. The
+concurrency peak the layer can demand falls from 12 to 2; the runner-minutes, the coverage
+contract and the weekly full grid are unchanged. The verdict's `ACCEPTED = ("success",)` and
+the fan-in `needs:` list are untouched, so a cancelled batch stays a refusal.
+
+Rollback is a single revert of the projection: restore the per-cell `smoke-legs` include in
+`wheel-smoke` and drop `smoke-batches` from `matrix-plan` outputs. The suite tier, the role
+gates and the full grid are not part of this change, so reverting needs no re-baseline and no
+ledger repair. Once this lands, PR #887 rebases onto it and re-runs; the macOS smoke question
+is answered by the one batch instead of six contending cells.
