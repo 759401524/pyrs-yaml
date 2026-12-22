@@ -27,8 +27,7 @@ status: new
   キーはすべてゲートを赤くし、測定不能なら終了コード 2 を返します。
   `tests/test_memory_boundary.py` は変異テストで全失敗形を証明し、`VALIDATOR_CACHE` の
   ABA 防止強参照を実行時に検証します。新しい `memory-boundary` CI ジョブは全 unsafe
-  プリミティブを覆う 5 つの対象 Miri テストと ASAN コンパイル検査を実行し、マージ判定に
-  参加します。
+  プリミティブを覆う 5 つの対象 Miri テストを実行し、マージ判定に参加します。
 
 - **INI の書き戻しを開放: `to_ini` と `pyq to-ini`** — INI スポークは双方向になりました。
   新しい `pyrs-ini` crate が `ini_to_node` reader を移行し、決定的な正規 writer を追加

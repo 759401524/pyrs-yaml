@@ -18,8 +18,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   identity key inside `py.detach` all redden the gate; an unmeasurable root exits 2.
   `tests/test_memory_boundary.py` proves every failure shape with a mutation test and
   checks the `VALIDATOR_CACHE` ABA strong reference at runtime. A `memory-boundary` CI
-  job runs five targeted Miri tests covering every unsafe primitive, plus an ASAN
-  compile probe, and joins the merge verdict. No version bump in this change.
+  job runs five targeted Miri tests covering every unsafe primitive and joins the
+  merge verdict. No version bump in this change.
 
 - **INI write-back is open: `to_ini` and `pyq to-ini`** — the INI spoke is now
   bidirectional. A new `pyrs-ini` crate migrates the `ini_to_node` reader and adds

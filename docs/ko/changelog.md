@@ -27,7 +27,7 @@ status: new
   종료 코드 2를 반환합니다. `tests/test_memory_boundary.py`는 변이 테스트로 모든
   실패 형태를 증명하고 `VALIDATOR_CACHE`의 ABA 방지 강참조를 런타임에 검증합니다.
   새 `memory-boundary` CI 작업은 모든 unsafe 프리미티브를 다루는 5개 표적 Miri
-  테스트와 ASAN 컴파일 검사를 실행하며 병합 판정에 참여합니다.
+  테스트를 실행하며 병합 판정에 참여합니다.
 
 - **INI 쓰기 복원 개방: `to_ini` 과 `pyq to-ini`** — INI 스포크가 양방향이 되었습니다.
   새 `pyrs-ini` 크레이트가 `ini_to_node` 판독기를 옮기고 결정론적 정규 기록기를
