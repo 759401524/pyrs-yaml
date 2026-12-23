@@ -85,7 +85,8 @@ status: new
   runner가 배정되지 않으면 PR이 막혔습니다. `scripts/check_matrix_verdict.py`가 페이지네이션으로
   run의 모든 jobs를 확인하고 `conclusion=cancelled`, `status=completed`, `runner_name=""`,
   `runner_id=0`, `steps=[]`, `created_at==started_at` 및 840~1560초 대기 조건을 만족하는 macOS leg와
-  그로 인한 하위 skip만 면제합니다. 검사는 `success`로 병합을 풀면서 명시적인 `DEGRADED` 감사 표와
+  그로 인한 하위 skip(`release-wheels` 이후의 `compliance-report`, `build` 이후의 `test` 및
+  `wheel-smoke`)만 면제합니다. 검사는 `success`로 병합을 풀면서 명시적인 `DEGRADED` 감사 표와
   `::warning`을 출력하며 GREEN이라고 선언하지 않습니다. `ACCEPTED = ("success",)`와 엄격한
   `verdict()` 기준은 그대로이며 실제 failure, 근거 없는 또는 짧은 취소, Linux/Windows 취소는 모두
   RED입니다. 연속 3회 경고, 5회 차단합니다. 이번 변경에서는 버전을 올리지 않습니다.

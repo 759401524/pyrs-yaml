@@ -391,6 +391,54 @@ def test_prose_only_skip_rules_are_unchanged_under_classify(gate):
     assert gate.classify(DEGRADED_NEEDS, code_changed=False, run_jobs=fixture()["run_jobs"]).status == "RED"
 
 
+def test_build_degraded_excuses_induced_test_and_wheel_smoke_skips(gate, capsys, monkeypatch, tmp_path):
+    """A degraded `build` aggregate induces `test` / `wheel-smoke` skips; both stay audited."""
+    needs = {
+        "changes": leg("success"),
+        "build": leg("abandoned"),
+        "test": leg("skipped"),
+        "wheel-smoke": leg("skipped"),
+    }
+    run_jobs = [queued_leg("build (macos-latest)", wait=910)]
+    result = gate.classify(needs, run_jobs=run_jobs)
+    assert result.status == "DEGRADED", result
+    assert result.problems == []
+    assert len(result.exemptions) == 3
+    assert {item.leg for item in result.exemptions} == {"build (macos-latest)", "test", "wheel-smoke"}
+
+    jobs_file = tmp_path / "build_degraded_jobs.json"
+    jobs_file.write_text(json.dumps(run_jobs), encoding="utf-8")
+    summary_path = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary_path))
+    code = gate.main(["x", "--json", json.dumps(needs), "--jobs-file", str(jobs_file), "--run-id", "51292708786"])
+    assert code == 0
+    stdout = capsys.readouterr().out
+    assert "matrix verdict: DEGRADED (3 leg(s) exempted, 0 problem(s))" in stdout
+    assert "GREEN" not in stdout
+    summary = summary_path.read_text(encoding="utf-8")
+    assert "test: skipped" in summary
+    assert "wheel-smoke: skipped" in summary
+    assert "(pj)" in summary
+
+
+def test_build_degraded_still_refuses_a_real_test_failure(gate):
+    """An induced downstream skip cannot mask a test leg that actually executed and failed."""
+    needs = {
+        "changes": leg("success"),
+        "build": leg("abandoned"),
+        "test": leg("skipped"),
+        "wheel-smoke": leg("skipped"),
+    }
+    run_jobs = [
+        queued_leg("build (macos-latest)", wait=910),
+        executed_leg("test (ubuntu-latest, 3.8)", conclusion="failure", os_name="ubuntu-latest"),
+    ]
+    result = gate.classify(needs, run_jobs=run_jobs)
+    assert result.status == "RED", result
+    assert result.exemptions == []
+    assert any("test (ubuntu-latest, 3.8): failure (unexplained)" in problem for problem in result.problems)
+
+
 def test_real_fixture_is_degraded_with_full_audit_and_no_green_claim(gate, capsys, monkeypatch, tmp_path):
     """Run 51203500906 attempt 3: three unassigned macOS legs plus an induced downstream skip."""
     data = fixture()

@@ -16711,8 +16711,10 @@ leg whose name starts with its whitelisted prefix is either `success` or satisfi
 `conclusion == "cancelled"`, `status == "completed"`, `runner_name == ""`, `runner_id == 0`,
 `steps == []`, `created_at == started_at`,
 `840 <= (completed_at - created_at).total_seconds() <= 1560`, and a macOS name or label. At least
-one leg must satisfy that test. The induced downstream `compliance-report: skipped` is exempted only
-with its parent degraded and `changes` successful. Any job in the run with `failure`, `timed_out`,
+one leg must satisfy that test. An induced downstream `skipped` (`compliance-report` after
+`release-wheels`, or `test` / `wheel-smoke` after `build`) is exempted only with its parent degraded
+and `changes` successful; those skips are listed in the same audit table, and any real `test`
+failure in the run still forces RED. Any job in the run with `failure`, `timed_out`,
 `action_required` or `cancelled` that fails the test is appended as `(unexplained)` and forces RED;
 missing evidence, a non-whitelisted aggregate, a short wait, or a runner that was assigned all force
 RED.

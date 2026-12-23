@@ -62,7 +62,11 @@ DEGRADABLE_AGGREGATES = {
     "test": "test (",
     "wheel-smoke": "wheel smoke (",
 }
-DOWNSTREAM_OF_DEGRADED = {"compliance-report": "release-wheels"}
+DOWNSTREAM_OF_DEGRADED = {
+    "compliance-report": "release-wheels",
+    "test": "build",
+    "wheel-smoke": "build",
+}
 MIN_QUEUE_SECONDS = 840
 MAX_QUEUE_SECONDS = 1560
 MAX_CONSECUTIVE_DEGRADED = 5
@@ -306,7 +310,8 @@ def classify(
             remaining.append(f"{label}: {conclusion} (unexplained)")
 
     # Two passes: `verdict()` sorts job names, so an induced downstream skip such as
-    # `compliance-report` can appear before its `release-wheels` parent in `problems`.
+    # `compliance-report` (after `release-wheels`) or `test` (after `build`) can appear before
+    # its degraded parent in `problems`.
     for line in problems:
         job, sep, result = line.partition(": ")
         if not sep or result.strip() != "abandoned" or job not in DEGRADABLE_AGGREGATES:

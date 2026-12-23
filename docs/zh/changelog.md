@@ -78,7 +78,8 @@ status: new
   被队列放弃时给出 `abandoned` 而非 `cancelled`，macOS runner 迟迟未分配时会卡住 PR。
   `scripts/check_matrix_verdict.py` 现通过分页读取 run 的全部 jobs，仅豁免满足
   `conclusion=cancelled`、`status=completed`、`runner_name=""`、`runner_id=0`、`steps=[]`、
-  `created_at==started_at` 且排队 840–1560 秒的 macOS leg，以及其引发的下游 skip；检查以
+  `created_at==started_at` 且排队 840–1560 秒的 macOS leg，以及其引发的下游 skip
+  （`release-wheels` 后的 `compliance-report`，`build` 后的 `test` 与 `wheel-smoke`）；检查以
   `success` 解锁合并，同时输出显式 `DEGRADED` 审计表与 `::warning`，绝不宣称 GREEN。
   `ACCEPTED = ("success",)` 与严格 `verdict()` 基线不变：真 failure、无正证据或短时取消、
   Linux/Windows 取消一律 RED；连续 3 次告警、5 次熔断。本次不改版本。
