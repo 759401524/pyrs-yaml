@@ -83,6 +83,14 @@ status: new
   `success` 解锁合并，同时输出显式 `DEGRADED` 审计表与 `::warning`，绝不宣称 GREEN。
   `ACCEPTED = ("success",)` 与严格 `verdict()` 基线不变：真 failure、无正证据或短时取消、
   Linux/Windows 取消一律 RED；连续 3 次告警、5 次熔断。本次不改版本。
+- **fuzz 轮次现在如实报告执行量、展示 libFuzzer 统计并跑满预算** —— `scripts/fuzz_rounds.sh`
+  此前在仅跑 1 个 clean 轮后就打印 `no crash in 3 round(s)`、丢弃 clean 轮日志并 `break`，使最需要
+  灵敏度的干净期只消耗三分之一预算，而有 crash 的 run 却跑满全部轮次。现在末行报告真实执行轮数与
+  耗时（相对总预算），每轮从日志有界打印最多 12 行 `INITED`/`stat::`/`exec/s` 统计，clean 轮不再
+  提前停止（无新 crash 输入的停止条件保留）。同时捕获 `cargo fuzz` 退出码：无 crash 文件且退出非零、
+  日志含明确编译/启动错误标记时，把日志尾部打到 stderr 并以 3 退出（基础设施失败），把静默假健康
+  变成显式 CI 失败；其余非零退出仅告警。以上行为均由 `tests/test_fuzz_rounds.py` 覆盖。
+  本次不升版本。
 - **wheel-smoke 改为按 OS 串行批处理** —— smoke 层原先展开为 12 个并发 leg（每个 OS 六个）；在
   PR #887 中 `macos-latest, 3.10` 连续五次被取消且日志为空，同批其他 macOS smoke 仅需 11–30 秒。现在
   每个 OS 只启一个 runner，用 `uv` 安装全部六个降级版本并逐个运行方言校验，并发峰值从 12 降至 2。所
