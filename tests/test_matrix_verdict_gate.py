@@ -24,6 +24,7 @@ import importlib.util
 import json
 import re
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GATE_PATH = REPO_ROOT / "scripts" / "check_matrix_verdict.py"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+FIXTURE_PATH = REPO_ROOT / "tests" / "fixtures" / "matrix_verdict_degraded.json"
 
 
 def _load():
@@ -281,3 +283,256 @@ def test_the_checker_stays_loadable_on_the_supported_floor(gate):
     text = GATE_PATH.read_text(encoding="utf-8")
     assert "from __future__ import annotations" in text
     assert "removeprefix" not in text and "removesuffix" not in text
+
+
+# ── bounded macOS queue-timeout tolerance ────────────────────────────────────────────
+
+
+def fixture():
+    return json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def queued_leg(name: str, wait: int = 900, os_name: str = "macos-latest") -> dict:
+    """A completed cancelled leg that never got a runner and sat in the queue `wait` seconds."""
+    created = datetime(2026, 12, 23, 1, 8, 26)
+    completed = created + timedelta(seconds=wait)
+
+    def stamp(value: datetime) -> str:
+        return value.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    return {
+        "name": name,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "runner_id": 0,
+        "steps": [],
+        "created_at": stamp(created),
+        "started_at": stamp(created),
+        "completed_at": stamp(completed),
+        "labels": [os_name],
+    }
+
+
+def executed_leg(
+    name: str,
+    conclusion: str = "failure",
+    os_name: str = "macos-latest",
+    runner_name: str = "GitHub Actions 1000091937",
+    runner_id: int = 1000091937,
+    steps: list | None = None,
+) -> dict:
+    """A leg that actually reached a runner, so its cancellation/failure has to count."""
+    created = datetime(2026, 12, 23, 1, 8, 26)
+    return {
+        "name": name,
+        "status": "completed",
+        "conclusion": conclusion,
+        "runner_name": runner_name,
+        "runner_id": runner_id,
+        "steps": [{"name": "Set up job", "conclusion": "success"}] if steps is None else steps,
+        "created_at": created.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "started_at": (created + timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "completed_at": (created + timedelta(seconds=120)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "labels": [os_name],
+    }
+
+
+DEGRADED_NEEDS = {
+    "changes": leg("success"),
+    "build": leg("success"),
+    "release-wheels": leg("abandoned"),
+    "test": leg("abandoned"),
+    "wheel-smoke": leg("abandoned"),
+    "compliance-report": leg("skipped"),
+}
+
+
+def test_a_macos_failure_is_never_excused_even_beside_valid_queue_timeouts(gate):
+    """Two legitimate queue timeouts do not launder a sibling leg that really failed."""
+    run_jobs = [
+        queued_leg("test (macos-latest, 3.8)"),
+        queued_leg("test (macos-latest, 3.9)", wait=901),
+        executed_leg("test (macos-latest, 3.15)", conclusion="failure"),
+    ]
+    needs = {"changes": leg("success"), "test": leg("abandoned")}
+    result = gate.classify(needs, run_jobs=run_jobs)
+    assert result.status == "RED", result
+    assert result.exemptions == []
+    assert any("test (macos-latest, 3.15)" in problem for problem in result.problems)
+
+
+@pytest.mark.parametrize("os_name", ["ubuntu-latest", "windows-latest"])
+def test_linux_and_windows_cancellations_are_never_excused(gate, os_name):
+    """The positive evidence requires macOS: same signature on another OS stays RED."""
+    run_jobs = [
+        queued_leg(f"test ({os_name}, 3.8)", os_name=os_name),
+        queued_leg(f"test ({os_name}, 3.9)", wait=901, os_name=os_name),
+        queued_leg("test (macos-latest, 3.8)"),
+    ]
+    needs = {"changes": leg("success"), "test": leg("abandoned")}
+    result = gate.classify(needs, run_jobs=run_jobs)
+    assert result.status == "RED", result
+    assert result.exemptions == []
+    assert any("(unexplained)" in problem for problem in result.problems)
+
+
+def test_prose_only_skip_rules_are_unchanged_under_classify(gate):
+    prose_needs = {
+        "changes": leg("success"),
+        "docs-gates": leg("success"),
+        "build": leg("skipped"),
+        "test": leg("skipped"),
+    }
+    assert gate.classify(prose_needs, code_changed=False, run_jobs=None).status == "GREEN"
+    changed = dict(prose_needs, changes=leg("skipped"))
+    assert gate.classify(changed, code_changed=False, run_jobs=None).status == "RED"
+    assert gate.classify(prose_needs, code_changed=True, run_jobs=None).status == "RED"
+    assert gate.classify(DEGRADED_NEEDS, code_changed=False, run_jobs=fixture()["run_jobs"]).status == "RED"
+
+
+def test_real_fixture_is_degraded_with_full_audit_and_no_green_claim(gate, capsys, monkeypatch, tmp_path):
+    """Run 51203500906 attempt 3: three unassigned macOS legs plus an induced downstream skip."""
+    data = fixture()
+    needs, run_jobs = data["needs"], data["run_jobs"]
+    result = gate.classify(needs, run_jobs=run_jobs)
+    assert result.status == "DEGRADED", result
+    assert result.problems == []
+    assert len(result.exemptions) == 4
+    assert {item.leg for item in result.exemptions} == {
+        "release wheel recipe (macos-latest)",
+        "wheel smoke (macos-latest)",
+        "test (macos-latest, 3.8)",
+        "compliance-report",
+    }
+    expected_legs = ("release wheel recipe (macos-latest)", "wheel smoke (macos-latest)", "test (macos-latest, 3.8)")
+    for item in result.exemptions:
+        if item.leg in expected_legs:
+            assert 'runner_name=""' in item.reason
+            assert "runner_id=0" in item.reason
+            assert "steps=[]" in item.reason
+            assert "created_at==started_at" in item.reason
+            assert "macOS" in item.reason
+            assert item.queue_seconds in (900, 901)
+
+    summary_path = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary_path))
+    code = gate.main(["x", "--json", json.dumps(needs), "--jobs-file", str(FIXTURE_PATH), "--run-id", "51203500906"])
+    assert code == 0
+    stdout = capsys.readouterr().out
+    assert "matrix verdict: DEGRADED (4 leg(s) exempted, 0 problem(s))" in stdout
+    assert "::warning title=CI DEGRADED::" in stdout
+    assert "GREEN" not in stdout
+    for leg_name in (*expected_legs, "compliance-report"):
+        assert leg_name in stdout
+    for evidence in ('runner_name=""', "runner_id=0", "steps=[]", "created_at==started_at"):
+        assert evidence in stdout
+
+    summary = summary_path.read_text(encoding="utf-8")
+    assert "## Test matrix (all legs): DEGRADED" in summary
+    assert "51203500906" in summary
+    assert "(pj)" in summary
+    assert "consecutive DEGRADED verdicts: 1" in summary
+    assert "GREEN" not in summary
+    for leg_name in expected_legs:
+        assert leg_name in summary
+    assert "compliance-report: skipped" in summary
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("runner_name", "GitHub Actions 1000091914"),
+        ("runner_id", 1000091914),
+        ("steps", [{"name": "Set up job", "conclusion": "cancelled"}]),
+    ],
+)
+def test_a_macos_cancel_with_runner_evidence_is_red(gate, field, value):
+    """A leg that reached a runner cannot be called an unassigned queue timeout."""
+    job = queued_leg("release wheel recipe (macos-latest)")
+    job[field] = value
+    needs = {"changes": leg("success"), "release-wheels": leg("abandoned")}
+    result = gate.classify(needs, run_jobs=[job, queued_leg("wheel smoke (macos-latest)")])
+    assert result.status == "RED", result
+    assert result.exemptions == []
+
+
+def test_a_short_unassigned_cancellation_is_red(gate):
+    """A 120s wait is an ordinary cancellation, not the 840-1560s queue-capacity window."""
+    needs = {"changes": leg("success"), "wheel-smoke": leg("abandoned")}
+    result = gate.classify(needs, run_jobs=[queued_leg("wheel smoke (macos-latest)", wait=120)])
+    assert result.status == "RED", result
+    assert result.exemptions == []
+
+
+@pytest.mark.parametrize("non_whitelisted", ["hooks", "test-freethreaded"])
+def test_non_whitelisted_abandoned_aggregates_are_red(gate, non_whitelisted):
+    """Positive evidence from some macOS legs cannot generalise to another aggregate."""
+    needs = {"changes": leg("success"), non_whitelisted: leg("abandoned")}
+    run_jobs = [queued_leg("test (macos-latest, 3.8)"), queued_leg("wheel smoke (macos-latest)")]
+    result = gate.classify(needs, run_jobs=run_jobs)
+    assert result.status == "RED", result
+    assert result.exemptions == []
+
+
+def test_missing_jobs_evidence_fails_closed(gate, capsys):
+    """A missing or unreadable jobs file is RED, never a silent pass."""
+    data = fixture()
+    missing = REPO_ROOT / "tests" / "fixtures" / "matrix_verdict_does_not_exist.json"
+    assert gate.classify(data["needs"], run_jobs=None).status == "RED"
+    code = gate.main(["x", "--json", json.dumps(data["needs"]), "--jobs-file", str(missing)])
+    assert code == 1
+    stdout = capsys.readouterr().out
+    assert "matrix verdict: RED" in stdout
+    assert "fail closed" in stdout
+
+
+def test_degraded_streak_circuit_breaker(gate, capsys):
+    """Three consecutive warnings are tolerated; five consecutive ones break the circuit."""
+    data = fixture()
+    needs, run_jobs = data["needs"], data["run_jobs"]
+    assert gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=4).status == "DEGRADED"
+    breaker = gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=gate.MAX_CONSECUTIVE_DEGRADED)
+    assert breaker.status == "RED"
+    assert breaker.exemptions == []
+    assert any("circuit breaker" in problem for problem in breaker.problems)
+    assert (
+        gate.main(
+            [
+                "x",
+                "--json",
+                json.dumps(needs),
+                "--jobs-file",
+                str(FIXTURE_PATH),
+                "--history",
+                "5",
+            ]
+        )
+        == 1
+    )
+    assert "matrix verdict: RED" in capsys.readouterr().out
+
+
+def test_degraded_streak_counts_consecutive_summaries_only(gate):
+    """A clean verdict or a RED verdict resets the consecutive DEGRADED count."""
+    degraded = {"name": "Test matrix (all legs)", "output": {"title": gate.SUMMARY_MARKER, "summary": "exempted"}}
+    clean = {"name": "Test matrix (all legs)", "output": {"title": "matrix verdict: GREEN (18 job(s))"}}
+    assert gate.degraded_streak([degraded, degraded, degraded]) == 3
+    assert gate.degraded_streak([degraded, clean, degraded]) == 1
+    assert gate.degraded_streak([clean, degraded]) == 1
+    assert gate.degraded_streak([clean, degraded], newest_first=True) == 0
+
+
+def test_wiring_and_immutable_strict_contract(gate):
+    """The degraded path is wired into the existing check without weakening its strict baseline."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    body = fan_in_body(text)
+    assert "actions: read" in body, "the verdict job cannot paginate run jobs without actions: read"
+    assert "GH_TOKEN: ${{ github.token }}" in body, "gh needs GH_TOKEN"
+    assert "toJSON(needs)" in body
+    assert "check_matrix_verdict.py" in body
+    assert "name: Test matrix (all legs)" in text
+    script = GATE_PATH.read_text(encoding="utf-8")
+    assert 'ACCEPTED = ("success",)' in script
+    assert "from __future__ import annotations" in script
+    assert gate.verdict({"wheel smoke (macos-latest)": {"result": "cancelled"}}, code_changed=True)

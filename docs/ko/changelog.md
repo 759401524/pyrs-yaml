@@ -80,6 +80,15 @@ status: new
 
 #### 수정
 
+- **병합 게이트는 명확한 증거가 있는 macOS 대기열 시간 초과 취소만 허용합니다** —— GitHub의
+  `toJSON(needs)`는 대기열에서 포기된 매트릭스 leg를 `cancelled`가 아닌 `abandoned`로 보고하여 macOS
+  runner가 배정되지 않으면 PR이 막혔습니다. `scripts/check_matrix_verdict.py`가 페이지네이션으로
+  run의 모든 jobs를 확인하고 `conclusion=cancelled`, `status=completed`, `runner_name=""`,
+  `runner_id=0`, `steps=[]`, `created_at==started_at` 및 840~1560초 대기 조건을 만족하는 macOS leg와
+  그로 인한 하위 skip만 면제합니다. 검사는 `success`로 병합을 풀면서 명시적인 `DEGRADED` 감사 표와
+  `::warning`을 출력하며 GREEN이라고 선언하지 않습니다. `ACCEPTED = ("success",)`와 엄격한
+  `verdict()` 기준은 그대로이며 실제 failure, 근거 없는 또는 짧은 취소, Linux/Windows 취소는 모두
+  RED입니다. 연속 3회 경고, 5회 차단합니다. 이번 변경에서는 버전을 올리지 않습니다.
 - **wheel-smoke가 OS별 직렬 배치로 변경되었습니다** —— smoke 계층은 기존에 12개의 병렬 leg(OS별
   6개)로 실행되었는데, PR #887에서 `macos-latest, 3.10`이 빈 로그로 5회 연속 취소되는 동안 같은
   실행의 다른 macOS smoke는 11~30초에 완료했습니다. 이제 각 OS는 단일 runner에서 `uv`로 6개의 강등

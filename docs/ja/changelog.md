@@ -82,6 +82,16 @@ status: new
 
 #### 修正
 
+- **マージゲートは正の証拠がある macOS のキュー待ちタイムアウト取消のみを許容** —— GitHub の
+  `toJSON(needs)` はキューで放棄された行列 leg を `cancelled` ではなく `abandoned` と報告し、
+  macOS runner が割り当てられないと PR が止まりました。`scripts/check_matrix_verdict.py` は
+  run の全 jobs をページングで取得し、`conclusion=cancelled`、`status=completed`、
+  `runner_name=""`、`runner_id=0`、`steps=[]`、`created_at==started_at` かつ 840〜1560 秒
+  待機した macOS leg と、その結果生じた下流 skip のみを豁免します。チェックは `success`
+  でマージを解放しつつ明示的な `DEGRADED` 監査表と `::warning` を出し、GREEN とは宣言しません。
+  `ACCEPTED = ("success",)` と厳格な `verdict()` は不変で、真の failure、証拠のない取消、
+  短時間の取消、Linux/Windows の取消はすべて RED のままです。連続 3 回で警告、5 回で遮断します。
+  今回はバージョンを上げません。
 - **wheel-smoke を OS ごとの直列バッチに変更** —— smoke 層は従来 12 本の並列 leg（OS ごとに 6 本）で
   実行されていましたが、PR #887 では `macos-latest, 3.10` が空ログのまま 5 回連続でキャンセルされ、
   同じ実行の他の macOS smoke は 11〜30 秒で完了していました。各 OS で 1 本の runner が `uv` で 6 つ
