@@ -93,3 +93,33 @@ def test_the_verdict_still_refuses_a_cancelled_leg():
     assert module.verdict({"wheel smoke (macos-latest)": {"result": "cancelled"}}, code_changed=True), (
         "a cancelled leg must remain a refusal; only a re-run that turns it green satisfies the merge"
     )
+
+
+def test_degraded_verdict_still_refuses_an_unexplained_cancelled_leg():
+    """Allowing evidence-backed macOS queue timeouts must not excuse a cancelled leg with a runner."""
+    import json
+
+    fixture = json.loads(
+        (REPO_ROOT / "tests" / "fixtures" / "matrix_verdict_degraded.json").read_text(encoding="utf-8")
+    )
+    spec = importlib.util.spec_from_file_location("check_matrix_verdict", VERDICT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    jobs = list(fixture["run_jobs"])
+    jobs.append(
+        {
+            "name": "test (ubuntu-latest, 3.8)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "runner_name": "GitHub Actions 1000091937",
+            "runner_id": 1000091937,
+            "steps": [{"name": "Set up job", "conclusion": "success"}],
+            "created_at": "2026-12-23T01:10:53Z",
+            "started_at": "2026-12-23T01:10:58Z",
+            "completed_at": "2026-12-23T01:12:53Z",
+            "labels": ["ubuntu-latest"],
+        }
+    )
+    result = module.classify(fixture["needs"], run_jobs=jobs)
+    assert result.status == "RED", result
+    assert result.exemptions == []

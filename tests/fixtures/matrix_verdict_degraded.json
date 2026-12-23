@@ -1,0 +1,274 @@
+{
+  "source": "GitHub Actions run 51203500906, attempt 3 (real data; unrelated fields redacted)",
+  "run_id": "51203500906",
+  "run_attempt": 3,
+  "needs": {
+    "changes": {
+      "result": "success",
+      "outputs": {
+        "code": "true"
+      }
+    },
+    "matrix-plan": {
+      "result": "success",
+      "outputs": {
+        "smoke-batches": "[{\"os\": \"windows-latest\", \"versions\": [\"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]}, {\"os\": \"macos-latest\", \"versions\": [\"3.9\", \"3.10\", \"3.11\", \"3.12\", \"3.13\", \"3.14\"]}]",
+        "suite-legs": "[{\"os\": \"ubuntu-latest\", \"python-version\": \"3.8\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"ubuntu-latest\", \"python-version\": \"3.9\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"ubuntu-latest\", \"python-version\": \"3.10\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"ubuntu-latest\", \"python-version\": \"3.11\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"ubuntu-latest\", \"python-version\": \"3.12\", \"coverage\": true, \"compliance\": false, \"suite\": true}, {\"os\": \"ubuntu-latest\", \"python-version\": \"3.13\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"ubuntu-latest\", \"python-version\": \"3.14\", \"coverage\": false, \"compliance\": true, \"suite\": true}, {\"os\": \"ubuntu-latest\", \"python-version\": \"3.15\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"windows-latest\", \"python-version\": \"3.8\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"windows-latest\", \"python-version\": \"3.15\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"macos-latest\", \"python-version\": \"3.8\", \"coverage\": false, \"compliance\": false, \"suite\": true}, {\"os\": \"macos-latest\", \"python-version\": \"3.15\", \"coverage\": false, \"compliance\": false, \"suite\": true}]",
+        "smoke-legs": "[{\"os\": \"windows-latest\", \"python-version\": \"3.9\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"windows-latest\", \"python-version\": \"3.10\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"windows-latest\", \"python-version\": \"3.11\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"windows-latest\", \"python-version\": \"3.12\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"windows-latest\", \"python-version\": \"3.13\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"windows-latest\", \"python-version\": \"3.14\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"macos-latest\", \"python-version\": \"3.9\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"macos-latest\", \"python-version\": \"3.10\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"macos-latest\", \"python-version\": \"3.11\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"macos-latest\", \"python-version\": \"3.12\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"macos-latest\", \"python-version\": \"3.13\", \"coverage\": false, \"compliance\": false, \"suite\": false}, {\"os\": \"macos-latest\", \"python-version\": \"3.14\", \"coverage\": false, \"compliance\": false, \"suite\": false}]",
+        "smoke-count": "12"
+      }
+    },
+    "docs-gates": {
+      "result": "success",
+      "outputs": {}
+    },
+    "hooks": {
+      "result": "success",
+      "outputs": {}
+    },
+    "rust-lint": {
+      "result": "success",
+      "outputs": {}
+    },
+    "property-tier": {
+      "result": "success",
+      "outputs": {}
+    },
+    "msrv-check": {
+      "result": "success",
+      "outputs": {}
+    },
+    "memory-boundary": {
+      "result": "success",
+      "outputs": {}
+    },
+    "no-std-check": {
+      "result": "success",
+      "outputs": {}
+    },
+    "build": {
+      "result": "success",
+      "outputs": {}
+    },
+    "release-wheels": {
+      "result": "abandoned",
+      "outputs": {}
+    },
+    "test": {
+      "result": "abandoned",
+      "outputs": {}
+    },
+    "wheel-smoke": {
+      "result": "abandoned",
+      "outputs": {}
+    },
+    "test-freethreaded": {
+      "result": "success",
+      "outputs": {}
+    },
+    "compliance-report": {
+      "result": "skipped",
+      "outputs": {}
+    },
+    "i18n-check": {
+      "result": "success",
+      "outputs": {}
+    },
+    "ir": {
+      "result": "success",
+      "outputs": {}
+    },
+    "runtime-evidence": {
+      "result": "success",
+      "outputs": {}
+    }
+  },
+  "run_jobs": [
+    {
+      "name": "build (macos-latest)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_name": "GitHub Actions 1000091914",
+      "runner_id": 1000091914,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install Rust toolchain",
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust cache",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install uv and the abi3 build interpreter",
+          "conclusion": "success"
+        },
+        {
+          "name": "Resolve the pinned interpreter",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build abi3 wheel (for test jobs)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload abi3 wheel",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Install uv and the abi3 build interpreter",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Rust cache",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "created_at": "2026-12-23T01:08:26Z",
+      "started_at": "2026-12-23T01:08:30Z",
+      "completed_at": "2026-12-23T01:10:53Z",
+      "labels": [
+        "macos-latest"
+      ]
+    },
+    {
+      "name": "release wheel recipe (macos-latest)",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_name": "",
+      "runner_id": 0,
+      "steps": [],
+      "created_at": "2026-12-23T01:08:26Z",
+      "started_at": "2026-12-23T01:08:26Z",
+      "completed_at": "2026-12-23T01:23:27Z",
+      "labels": [
+        "macos-latest"
+      ]
+    },
+    {
+      "name": "wheel smoke (macos-latest)",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_name": "",
+      "runner_id": 0,
+      "steps": [],
+      "created_at": "2026-12-23T01:10:53Z",
+      "started_at": "2026-12-23T01:10:53Z",
+      "completed_at": "2026-12-23T01:25:53Z",
+      "labels": [
+        "macos-latest"
+      ]
+    },
+    {
+      "name": "test (macos-latest, 3.15)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_name": "GitHub Actions 1000091937",
+      "runner_id": 1000091937,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install uv and the leg's interpreter",
+          "conclusion": "success"
+        },
+        {
+          "name": "Create virtualenv",
+          "conclusion": "success"
+        },
+        {
+          "name": "Download abi3 wheel",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install wheel",
+          "conclusion": "success"
+        },
+        {
+          "name": "Fetch conformance corpora",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install Python test dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Python tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Compliance summary",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Install uv and the leg's interpreter",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "created_at": "2026-12-23T01:10:53Z",
+      "started_at": "2026-12-23T01:20:56Z",
+      "completed_at": "2026-12-23T01:24:26Z",
+      "labels": [
+        "macos-latest"
+      ]
+    },
+    {
+      "name": "test (macos-latest, 3.8)",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_name": "",
+      "runner_id": 0,
+      "steps": [],
+      "created_at": "2026-12-23T01:10:53Z",
+      "started_at": "2026-12-23T01:10:53Z",
+      "completed_at": "2026-12-23T01:25:54Z",
+      "labels": [
+        "macos-latest"
+      ]
+    },
+    {
+      "name": "compliance-report",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_name": null,
+      "runner_id": null,
+      "steps": [],
+      "created_at": "2026-12-23T01:23:28Z",
+      "started_at": "2026-12-23T01:23:28Z",
+      "completed_at": "2026-12-23T01:23:27Z",
+      "labels": [
+        "ubuntu-latest"
+      ]
+    }
+  ]
+}

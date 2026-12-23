@@ -81,6 +81,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Merge verdict tolerates only positive-evidence macOS queue-timeout cancellations** — GitHub's
+  `toJSON(needs)` reports a matrix aggregate whose legs were abandoned by the queue as `abandoned`
+  rather than `cancelled`, blocking PRs when macOS runners never appeared.
+  `scripts/check_matrix_verdict.py` now checks all paginated run jobs and exempts only macOS legs
+  with `conclusion=cancelled`, `status=completed`, `runner_name=""`, `runner_id=0`, `steps=[]`,
+  `created_at==started_at` and an 840-1560 s queue wait, plus an induced downstream skip; the check
+  concludes `success` with an explicit `DEGRADED` audit table and `::warning`, never a GREEN claim.
+  `ACCEPTED = ("success",)` and the strict `verdict()` baseline are unchanged: real failures,
+  unexplained or short cancellations and Linux/Windows cancellations stay RED, and three consecutive
+  warnings / five consecutive DEGRADED verdicts trip the circuit breaker. No version bump in this
+  change.
 - **wheel-smoke now runs as one serial batch per OS** — the smoke tier used to fan out into
   twelve concurrent legs, six per OS; on PR #887 the `macos-latest, 3.10` leg was cancelled five
   times running with an empty log while its siblings finished in 11-30 s. Each OS now gets one

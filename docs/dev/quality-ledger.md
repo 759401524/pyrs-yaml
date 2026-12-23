@@ -16691,3 +16691,44 @@ Rollback is a single revert of the projection: restore the per-cell `smoke-legs`
 gates and the full grid are not part of this change, so reverting needs no re-baseline and no
 ledger repair. Once this lands, PR #887 rebases onto it and re-runs; the macOS smoke question
 is answered by the one batch instead of six contending cells.
+
+### (pj) bounded macOS queue-timeout tolerance in the merge gate (2026-12-23)
+
+**Known blind spot.** On run `51203500906` attempt 3, GitHub's capacity shortage left three macOS
+legs (`release wheel recipe (macos-latest)`, `wheel smoke (macos-latest)`,
+`test (macos-latest, 3.8)`) queued for 900-901 s before cancelling them without ever assigning a
+runner. `toJSON(needs)` reports the affected aggregates (`release-wheels`, `test`, `wheel-smoke`) as
+`abandoned`, downstream `compliance-report` as `skipped`, and `Test matrix (all legs)` failed on all
+four lines. The merge gate now tolerates that one shape with evidence, so **the macOS legs of the
+pull request that introduces this tolerance were not actually executed**: their code coverage is
+reported as a degraded pass, not as a clean matrix run. Every other leg, every real failure, every
+cancellation with a runner and every Linux/Windows cancellation remains a refusal.
+
+**Positive evidence required (fail closed).** `scripts/check_matrix_verdict.py` paginates
+`gh api --paginate repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs --jq '.jobs[]'` (41
+jobs on that run; a single page returns only 30) and exempts a `abandoned` aggregate only when every
+leg whose name starts with its whitelisted prefix is either `success` or satisfies all of:
+`conclusion == "cancelled"`, `status == "completed"`, `runner_name == ""`, `runner_id == 0`,
+`steps == []`, `created_at == started_at`,
+`840 <= (completed_at - created_at).total_seconds() <= 1560`, and a macOS name or label. At least
+one leg must satisfy that test. The induced downstream `compliance-report: skipped` is exempted only
+with its parent degraded and `changes` successful. Any job in the run with `failure`, `timed_out`,
+`action_required` or `cancelled` that fails the test is appended as `(unexplained)` and forces RED;
+missing evidence, a non-whitelisted aggregate, a short wait, or a runner that was assigned all force
+RED.
+
+**Guards and audit.** The check conclusion is `success` (so branch protection's required
+`Test matrix (all legs)` unlocks merging), but the output is explicitly `DEGRADED` with a
+`::warning` and a `$GITHUB_STEP_SUMMARY` table listing each leg, its evidence fields, queue
+seconds, run ID, induced downstream skip, this `(pj)` pointer and the consecutive exemption count;
+it never prints GREEN. Three consecutive DEGRADED verdicts raise a visible warning, five
+(`MAX_CONSECUTIVE_DEGRADED = 5`) trip a circuit breaker and refuse all further exemptions until a
+clean run resets the streak. `main:scripts/check_matrix_verdict.py`'s strict baseline
+`ACCEPTED = ("success",)` and `verdict()` are unchanged, as are `enforce_admins: true` and the
+18-item fan-in `needs:` list; `scripts/dependency_merge_gate.py` is not touched.
+
+**Exit conditions.** Close this blind spot when GitHub's macOS runner capacity recovers (no
+unassigned queue-timeout cancellations) or after 30 consecutive pull requests with no DEGRADED
+verdict; then remove the exemption path and restore the strict verdict as the only merge answer.
+No `.ci/quality-holes.json` entry is added: this ledger section is the record, and
+`scripts/quality_matrix.py` cross-checks that file in both directions.

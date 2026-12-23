@@ -28,6 +28,7 @@ of change, must succeed whatever the answer says.
 Usage:
     python scripts/check_matrix_verdict.py            # reads $NEEDS and $CODE_CHANGED
     python scripts/check_matrix_verdict.py --json '{}' # explicit input, for tests and poking
+    python scripts/check_matrix_verdict.py --jobs-file jobs.ndjson  # offline evidence replay
 """
 
 from __future__ import annotations
@@ -35,7 +36,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 
 # A leg that never ran is not a pass. `skipped` is what a matrix leg reports when a sibling it
 # depends on failed, and `cancelled` is what `concurrency: cancel-in-progress` leaves behind when a
@@ -46,6 +51,24 @@ ACCEPTED = ("success",)
 # Jobs that run for every pull request regardless of what it touches: the classifier, and the gates that
 # verify the prose this repository publishes. Their being skipped is never explainable by a changeset.
 ALWAYS_RUNNING = ("changes", "docs-gates")
+
+# GitHub's `toJSON(needs)` reports a matrix aggregate whose legs were all abandoned by GitHub's
+# queue as `abandoned` (not `cancelled`). Only the four aggregates below may be degraded, and only
+# when the run's job-level record supplies positive evidence that the missing macOS legs were
+# cancelled before a runner was ever assigned. `verdict()` above stays strictly `success`-only.
+DEGRADABLE_AGGREGATES = {
+    "build": "build (",
+    "release-wheels": "release wheel recipe (",
+    "test": "test (",
+    "wheel-smoke": "wheel smoke (",
+}
+DOWNSTREAM_OF_DEGRADED = {"compliance-report": "release-wheels"}
+MIN_QUEUE_SECONDS = 840
+MAX_QUEUE_SECONDS = 1560
+MAX_CONSECUTIVE_DEGRADED = 5
+SUMMARY_MARKER = "matrix verdict: DEGRADED"
+BLIND_SPOT_POINTER = "(pj)"
+UNEXPLAINED_CONCLUSIONS = ("failure", "timed_out", "action_required", "cancelled")
 
 
 def verdict(needs: dict[str, object], code_changed: bool = True) -> list[str]:
@@ -75,6 +98,322 @@ def verdict(needs: dict[str, object], code_changed: bool = True) -> list[str]:
     return problems
 
 
+@dataclass(frozen=True)
+class Exemption:
+    """One audited leg (or induced downstream skip) that a DEGRADED verdict tolerates."""
+
+    aggregate: str
+    leg: str
+    reason: str
+    queue_seconds: int = 0
+    downstream: str = ""
+
+
+@dataclass(frozen=True)
+class Classification:
+    """The gate's decision: GREEN (clean), DEGRADED (audited exemptions), or RED."""
+
+    status: str
+    problems: list[str] = field(default_factory=list)
+    exemptions: list[Exemption] = field(default_factory=list)
+    degraded_streak_count: int = 0
+
+
+def parse_iso(value: object) -> datetime | None:
+    """Parse a GitHub Actions ISO timestamp, tolerating the trailing `Z` on Python 3.8."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def queue_wait_seconds(job: dict) -> float | None:
+    """Seconds between creation/start and completion when the leg never left the queue."""
+    created = parse_iso(job.get("created_at"))
+    started = parse_iso(job.get("started_at"))
+    completed = parse_iso(job.get("completed_at"))
+    if created is None or started is None or completed is None or started != created:
+        return None
+    return (completed - created).total_seconds()
+
+
+def unassigned_queue_timeout(job: dict) -> bool:
+    """Positive evidence that a macOS leg was cancelled while waiting for a runner.
+
+    Everything here must hold at once: a completed cancelled job, no runner name or id, no steps,
+    start == creation (it never began), a queue wait inside the observed GitHub-capacity window,
+    and a macOS name or label. A job cancelled mid-flight by `cancel-in-progress` has a runner and
+    steps; a short cancellation has not waited out the queue window; a non-macOS cancellation is
+    never excused.
+    """
+    if job.get("conclusion") != "cancelled" or job.get("status") != "completed":
+        return False
+    if job.get("runner_name") != "":
+        return False
+    runner_id = job.get("runner_id")
+    if isinstance(runner_id, bool) or not isinstance(runner_id, int) or runner_id != 0:
+        return False
+    steps = job.get("steps")
+    if not isinstance(steps, list) or steps != []:
+        return False
+    wait = queue_wait_seconds(job)
+    if wait is None or not (MIN_QUEUE_SECONDS <= wait <= MAX_QUEUE_SECONDS):
+        return False
+    name = job.get("name")
+    is_macos = isinstance(name, str) and "macos" in name.lower()
+    if not is_macos:
+        labels = job.get("labels")
+        if isinstance(labels, list):
+            is_macos = any(isinstance(label, str) and "macos" in label.lower() for label in labels)
+    return is_macos
+
+
+def exemption_reason(job: dict, wait: float) -> str:
+    """The audit line printed for one exempted leg."""
+    return (
+        "macOS leg cancelled before a runner was assigned: "
+        'conclusion="cancelled", status="completed", runner_name="", runner_id=0, steps=[], '
+        f"created_at==started_at, waited {round(wait)}s "
+        f"({MIN_QUEUE_SECONDS}-{MAX_QUEUE_SECONDS}s window)"
+    )
+
+
+def _record_text(record: object) -> str:
+    """Extract the printable summary text from a string or a GitHub check-run object."""
+    if isinstance(record, str):
+        return record
+    if isinstance(record, dict):
+        parts: list[str] = []
+        output = record.get("output")
+        if isinstance(output, dict):
+            for key in ("title", "summary"):
+                value = output.get(key)
+                if isinstance(value, str):
+                    parts.append(value)
+        for key in ("summary", "title", "name"):
+            value = record.get(key)
+            if isinstance(value, str):
+                parts.append(value)
+        return "\n".join(parts)
+    return ""
+
+
+def degraded_streak(records, newest_first: bool = False) -> int:
+    """Count consecutive `matrix verdict: DEGRADED` check-run summaries.
+
+    Args:
+        records: check-run summaries as strings or check-run objects.
+        newest_first: pass True when the caller's list starts with the most recent check run;
+            otherwise records are expected oldest -> newest and the trailing run is counted.
+
+    """
+    ordered = list(records)
+    if newest_first:
+        ordered.reverse()
+    count = 0
+    for record in reversed(ordered):
+        if SUMMARY_MARKER in _record_text(record):
+            count += 1
+        else:
+            break
+    return count
+
+
+def fetch_run_jobs(run_id: str, repo: str) -> list[dict]:
+    """All jobs of a run, paginated one JSON object per line (single-page `gh api` truncates at 30)."""
+    proc = subprocess.run(
+        ["gh", "api", "--paginate", f"repos/{repo}/actions/runs/{run_id}/jobs", "--jq", ".jobs[]"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+
+
+def load_jobs_file(path: str) -> list[dict]:
+    """Read job records from an NDJSON or JSON-array file, for offline replays and tests."""
+    with Path(path).open(encoding="utf-8") as handle:
+        text = handle.read().strip()
+    if not text:
+        raise ValueError("jobs file is empty")
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, list):
+            return [row for row in parsed if isinstance(row, dict)]
+        if isinstance(parsed, dict):
+            for key in ("jobs", "run_jobs"):
+                nested = parsed.get(key)
+                if isinstance(nested, list):
+                    return [row for row in nested if isinstance(row, dict)]
+    except json.JSONDecodeError:
+        pass
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+def classify(
+    needs: dict[str, object],
+    code_changed: bool = True,
+    run_jobs: list[dict] | None = None,
+    degraded_streak_count: int = 0,
+) -> Classification:
+    """Apply the strict verdict, then tolerate only evidence-backed macOS queue-timeout cancellations.
+
+    The strict `verdict()` is always the first gate. A clean answer stays GREEN without consulting
+    job-level evidence; anything else requires positive evidence from every job in the run, a
+    whitelisted aggregate, and a streak below the circuit-breaker bound. No evidence means RED.
+    """
+    problems = verdict(needs, code_changed=code_changed)
+    if not problems:
+        return Classification("GREEN")
+    streak = max(0, int(degraded_streak_count))
+    if streak >= MAX_CONSECUTIVE_DEGRADED:
+        return Classification(
+            "RED",
+            problems=[
+                *problems,
+                f"circuit breaker: {streak} consecutive DEGRADED verdicts >= "
+                f"{MAX_CONSECUTIVE_DEGRADED}; no further exemptions until a clean run",
+            ],
+            degraded_streak_count=streak,
+        )
+    if not run_jobs or not code_changed:
+        reason = "no code changes" if not code_changed else "no run jobs evidence"
+        return Classification(
+            "RED",
+            problems=[*problems, f"cannot exempt {len(problems)} problem(s): {reason} (fail closed)"],
+            degraded_streak_count=streak,
+        )
+
+    remaining = list(problems)
+    exempted_lines: set[str] = set()
+    exemptions: list[Exemption] = []
+    degraded_parents: set[str] = set()
+
+    # Global invariant: no failure, timeout, action-required or cancellation anywhere in the run
+    # may pass without its own positive evidence of an unassigned macOS queue timeout.
+    for job in run_jobs:
+        conclusion = job.get("conclusion")
+        if conclusion in UNEXPLAINED_CONCLUSIONS and not unassigned_queue_timeout(job):
+            name = job.get("name")
+            label = name if isinstance(name, str) else "<unnamed job>"
+            remaining.append(f"{label}: {conclusion} (unexplained)")
+
+    # Two passes: `verdict()` sorts job names, so an induced downstream skip such as
+    # `compliance-report` can appear before its `release-wheels` parent in `problems`.
+    for line in problems:
+        job, sep, result = line.partition(": ")
+        if not sep or result.strip() != "abandoned" or job not in DEGRADABLE_AGGREGATES:
+            continue
+        prefix = DEGRADABLE_AGGREGATES[job]
+        legs = [item for item in run_jobs if isinstance(item.get("name"), str) and item["name"].startswith(prefix)]
+        timed_out = [item for item in legs if unassigned_queue_timeout(item)]
+        all_explainable = (
+            bool(legs)
+            and bool(timed_out)
+            and all(item.get("conclusion") == "success" or unassigned_queue_timeout(item) for item in legs)
+        )
+        if not all_explainable:
+            continue
+        degraded_parents.add(job)
+        exempted_lines.add(line)
+        for item in timed_out:
+            wait = queue_wait_seconds(item) or 0.0
+            exemptions.append(
+                Exemption(
+                    aggregate=job,
+                    leg=item["name"],
+                    reason=exemption_reason(item, wait),
+                    queue_seconds=round(wait),
+                )
+            )
+
+    changes_entry = needs.get("changes")
+    changes_ok = isinstance(changes_entry, dict) and changes_entry.get("result") == "success"
+    for line in problems:
+        job, sep, result = line.partition(": ")
+        if not sep or result.strip() != "skipped" or job not in DOWNSTREAM_OF_DEGRADED:
+            continue
+        parent = DOWNSTREAM_OF_DEGRADED[job]
+        if parent in degraded_parents and changes_ok:
+            exempted_lines.add(line)
+            exemptions.append(
+                Exemption(
+                    aggregate=parent,
+                    leg=job,
+                    reason=(f'downstream induced skip of degraded parent `{parent}`; `changes` reported "success"'),
+                    downstream=line,
+                )
+            )
+
+    remaining = [line for line in remaining if line not in exempted_lines]
+    if remaining:
+        return Classification("RED", problems=remaining, degraded_streak_count=streak)
+    status = "DEGRADED" if exemptions else "GREEN"
+    return Classification(
+        status=status,
+        problems=remaining,
+        exemptions=exemptions,
+        degraded_streak_count=streak,
+    )
+
+
+def format_summary(result: Classification, needs: dict[str, object], run_id: str) -> str:
+    """The `$GITHUB_STEP_SUMMARY` audit table for every DEGRADED verdict."""
+    if result.status == "DEGRADED":
+        lines = [
+            "## Test matrix (all legs): DEGRADED",
+            "",
+            'This merge gate is degraded, not clean: `ACCEPTED = ("success",)` and the strict '
+            "`verdict()` baseline are unchanged. Only macOS legs with positive evidence of never "
+            "having been assigned a runner are exempted; every other failure or cancellation stays RED.",
+            "",
+            "| Aggregate job | Leg | Positive evidence | Queue wait (s) | Run ID | "
+            "Downstream induced skip | Blind spot |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for item in result.exemptions:
+            evidence = (
+                item.reason
+                if not item.downstream
+                else f"downstream induced skip of degraded parent `{item.aggregate}`; `changes=success`"
+            )
+            wait = str(item.queue_seconds) if item.queue_seconds else "n/a"
+            downstream = item.downstream if item.downstream else "—"
+            lines.append(
+                f"| `{item.aggregate}` | `{item.leg}` | {evidence} | {wait} | "
+                f"`{run_id}` | {downstream} | `{BLIND_SPOT_POINTER}` |"
+            )
+        lines += [
+            "",
+            f"Exempted entries: {len(result.exemptions)}; unexplained problems: {len(result.problems)}; "
+            f"consecutive DEGRADED verdicts: {result.degraded_streak_count + 1} "
+            f"(warning at 3, circuit breaker at {MAX_CONSECUTIVE_DEGRADED}).",
+            "",
+            f"Known blind spot and exit conditions: `{BLIND_SPOT_POINTER}` in `docs/dev/quality-ledger.md`.",
+            "",
+        ]
+        return "\n".join(lines)
+    if result.status == "RED":
+        return "\n".join(
+            [
+                "## Test matrix (all legs): RED",
+                "",
+                f"{len(result.problems)} problem(s) refused the merge gate; run `{run_id}`.",
+                "",
+            ]
+        )
+    return "\n".join(
+        [
+            "## Test matrix (all legs): clean",
+            "",
+            f"All {len(needs)} job(s) accounted for; run `{run_id}`.",
+            "",
+        ]
+    )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", dest="payload", default=None, help="the needs object, for tests")
@@ -84,6 +423,14 @@ def main(argv: list[str]) -> int:
         default=None,
         help="'true' or 'false'; defaults to the $CODE_CHANGED the fan-in job exports",
     )
+    parser.add_argument("--jobs-file", default=None, help="NDJSON or JSON array of run jobs (offline replay)")
+    parser.add_argument(
+        "--history",
+        type=int,
+        default=None,
+        help="consecutive prior DEGRADED verdicts (default: $DEGRADED_STREAK or 0)",
+    )
+    parser.add_argument("--run-id", default=None, help="GitHub Actions run ID (default: $GITHUB_RUN_ID)")
     args = parser.parse_args(argv[1:])
 
     raw = args.payload if args.payload is not None else os.environ.get("NEEDS", "")
@@ -105,17 +452,59 @@ def main(argv: list[str]) -> int:
         return 1
 
     problems = verdict(needs, code_changed=code_changed)
-    if problems:
-        print(f"matrix verdict: RED ({len(problems)} leg(s) not successful)")
-        for line in problems:
-            print(f"  - {line}")
+    run_jobs: list[dict] | None = None
+    # Job-level evidence is fetched only when GitHub reports an `abandoned` aggregate; reading it
+    # unconditionally would require `actions: read` and a live API on every prose-only pull request.
+    if any(": abandoned" in line for line in problems):
+        try:
+            if args.jobs_file:
+                run_jobs = load_jobs_file(args.jobs_file)
+            else:
+                run_id = args.run_id or os.environ.get("GITHUB_RUN_ID", "")
+                repo = os.environ.get("GITHUB_REPOSITORY", "")
+                if not run_id or not repo:
+                    raise RuntimeError("GITHUB_RUN_ID and GITHUB_REPOSITORY are needed to read run jobs")
+                run_jobs = fetch_run_jobs(run_id, repo)
+        except (OSError, ValueError, json.JSONDecodeError, subprocess.CalledProcessError, RuntimeError) as error:
+            print(f"matrix verdict: RED (could not read run jobs: {error})")
+            for line in problems:
+                print(f"  - {line}")
+            print("  - run jobs evidence unavailable (fail closed)")
+            return 1
+
+    declared_history = args.history if args.history is not None else os.environ.get("DEGRADED_STREAK", "0")
+    try:
+        streak = int(declared_history)
+    except (TypeError, ValueError):
+        streak = MAX_CONSECUTIVE_DEGRADED  # a garbled history fails closed
+
+    result = classify(needs, code_changed=code_changed, run_jobs=run_jobs, degraded_streak_count=streak)
+    run_id = args.run_id or os.environ.get("GITHUB_RUN_ID", "") or "offline"
+    if result.status == "DEGRADED":
+        print(f"matrix verdict: DEGRADED ({len(result.exemptions)} leg(s) exempted, 0 problem(s))")
+        for item in result.exemptions:
+            print(f"  - {item.leg}: {item.reason}")
         print(
-            "\n`Test matrix (all legs)` is the single check to make required in branch protection;\n"
-            "if it is not required, a leg can still fail and the pull request still merge."
+            f"::warning title=CI DEGRADED::{len(result.exemptions)} macOS leg(s) exempted "
+            f"before runner assignment (consecutive DEGRADED {streak + 1}; circuit breaker at "
+            f"{MAX_CONSECUTIVE_DEGRADED}); see {BLIND_SPOT_POINTER} in docs/dev/quality-ledger.md"
         )
-        return 1
-    print(f"matrix verdict: GREEN ({len(needs)} job(s) accounted for, code_changed={str(code_changed).lower()})")
-    return 0
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with Path(summary_path).open("a", encoding="utf-8") as handle:
+                handle.write(format_summary(result, needs, run_id))
+        return 0
+    if result.status == "GREEN":
+        print(f"matrix verdict: GREEN ({len(needs)} job(s) accounted for, code_changed={str(code_changed).lower()})")
+        return 0
+    print(f"matrix verdict: RED ({len(result.problems)} leg(s) not successful)")
+    for line in result.problems:
+        print(f"  - {line}")
+    print(
+        "\n`Test matrix (all legs)` is the single check to make required in branch protection;\n"
+        "if it is not required, a leg can still fail and the pull request still merge."
+    )
+    return 1
 
 
 if __name__ == "__main__":
