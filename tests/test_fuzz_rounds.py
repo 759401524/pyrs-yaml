@@ -25,6 +25,7 @@ Run it locally with the repository's Linux venv:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,19 @@ printf '\\n' >> "$STUB_LOG"
 line=$(sed -n "${n}p" "$STUB_PLAN")
 case "$line" in
   ""|clean) exit 0 ;;
+  stats)
+    echo "#1 INITED corpus: 3 inputs 1024 bytes"
+    for i in $(seq 1 20); do echo "stat::number_of_executed_units: $i"; done
+    exit 0
+    ;;
+  fail:*)
+    printf '%b\\n' "${line#fail:}" >&2
+    exit 1
+    ;;
+  exit:*)
+    echo "libFuzzer: done (no crash artifacts)" >&2
+    exit "${line#exit:}"
+    ;;
 esac
 name=${line%%|*}
 rest=${line#*|}
@@ -201,12 +215,43 @@ def test_two_inputs_reaching_one_signature_are_both_reported(tmp_path: Path) -> 
     assert "nothing new" in proc.stdout, proc.stdout
 
 
-def test_clean_round_stops_and_exits_zero(tmp_path: Path) -> None:
+def test_clean_rounds_use_the_full_budget_and_exits_zero(tmp_path: Path) -> None:
+    """The clean period needs the most sensitivity, so it must not break after round 1."""
     build(tmp_path, ["clean", "clean", "clean"])
     proc = run(tmp_path)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "round 1: clean" in proc.stdout
-    assert "no crash in 3 round(s)" in proc.stdout
+    for round_no in (1, 2, 3):
+        assert f"round {round_no}: clean" in proc.stdout, proc.stdout
+    assert re.search(r"no crash in 3 of 3 round\(s\), \d+s of 30s budget", proc.stdout), proc.stdout
+    calls = (tmp_path / "calls.log").read_text(encoding="utf-8")
+    assert len([line for line in calls.splitlines() if line]) == 3, calls
+
+
+def test_clean_round_surfaces_bounded_libfuzzer_stats(tmp_path: Path) -> None:
+    """`clean` alone proves nothing about exploration; print a bounded stat slice instead."""
+    build(tmp_path, ["stats", "clean", "clean"])
+    proc = run(tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "#1 INITED corpus: 3 inputs 1024 bytes" in proc.stdout, proc.stdout
+    surfaced = [line for line in proc.stdout.splitlines() if "#1 INITED" in line or "stat::" in line]
+    assert len(surfaced) == 12, surfaced
+
+
+def test_compile_failure_without_crashes_is_an_infrastructure_error(tmp_path: Path) -> None:
+    """A broken toolchain must not read as a healthy fuzz run; exit 3 is distinct from 0/1/2."""
+    build(tmp_path, ["fail:error: could not compile `yaml_roundtrip` due to previous error"])
+    proc = run(tmp_path)
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert "could not compile" in proc.stderr, proc.stderr
+
+
+def test_unmarked_nonzero_exit_warns_and_continues(tmp_path: Path) -> None:
+    """Without a compiler error marker, an odd non-zero exit stays a warning (conservative)."""
+    build(tmp_path, ["exit:77", "clean", "clean"])
+    proc = run(tmp_path)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "round 1: cargo fuzz exit=77 (no crash artifacts)" in proc.stdout, proc.stdout
+    assert "round 3: clean" in proc.stdout, proc.stdout
 
 
 def test_budget_over_the_ceiling_is_a_configuration_error(tmp_path: Path) -> None:

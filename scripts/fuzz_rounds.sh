@@ -33,7 +33,9 @@
 # `timeout-minutes: 25` and the push-to-main run of 417ef6 was cut off mid round 2/3
 # with zero crashes in its log. A timed-out sampler reports "failure" for a missing
 # budget, indistinguishable from a found bug, so the arithmetic is the script's job.
-# Exit 0 when every round came back clean; 1 when anything was found.
+# Exit 0 when every round came back clean; 1 when anything was found; 2 on a config
+# error; 3 on an infrastructure failure (cargo/rustc could not compile or start the
+# target, so a clean-looking run would otherwise be a false healthy signal).
 set -uo pipefail
 
 target="${1:?usage: fuzz_rounds.sh <target>}"
@@ -81,19 +83,42 @@ mkdir -p "collected/$target"
 
 found=0
 inputs=0
+executed=0
+start_sec=$SECONDS
 for round in $(seq 1 "$rounds"); do
+    executed=$((executed + 1))
     rm -rf "artifacts/$target"
     mkdir -p "artifacts/$target"
     log="${TMPDIR:-/tmp}/fuzz-$target-round$round.log"
 
     echo "=== $target round $round/$rounds (${libfuzzer_args[*]})"
+    rc=0
     cargo fuzz run "$target" --target x86_64-unknown-linux-gnu -- \
-        "${libfuzzer_args[@]}" -rss_limit_mb=3072 > "$log" 2>&1 || true
+        "${libfuzzer_args[@]}" -rss_limit_mb=3072 > "$log" 2>&1 || rc=$?
+
+    # Print a bounded slice of libFuzzer's progress on *every* round, clean ones included:
+    # without it CI sees only "clean" and no #N INITED / stat:: / exec/s evidence that the
+    # target was actually explored. `|| true` because grep exits 1 when nothing matches
+    # and pipefail would otherwise turn that into a pipeline failure.
+    grep -E 'INITED|stat::|exec/s|Done [0-9]+|#.*DONE' "$log" | head -n 12 || true
 
     crashes=("artifacts/$target"/crash-*)
     if [ ${#crashes[@]} -eq 0 ]; then
         echo "round $round: clean"
-        break
+        # A zero-crash round with a non-zero cargo exit can be either a broken toolchain or
+        # a libFuzzer timeout. Only explicit compile/startup error markers are treated as an
+        # infrastructure failure (exit 3, distinct from 0 clean / 1 crash / 2 config error):
+        # report then sees "failure" instead of a false "nothing to file". Any other non-zero
+        # exit stays a warning, since the normal exit code of -max_total_time is not measured here.
+        if [ "$rc" -ne 0 ]; then
+            if grep -qE 'error:|error\[E|failed to compile|could not compile' "$log"; then
+                echo "cargo fuzz failed (exit=$rc); log tail:" >&2
+                tail -n 30 "$log" >&2
+                exit 3
+            fi
+            echo "round $round: cargo fuzz exit=$rc (no crash artifacts)"
+        fi
+        continue
     fi
 
     # One signature per round: the panic location WITH its line and column, plus the first line of
@@ -166,4 +191,5 @@ if [ "$found" -gt 0 ]; then
     exit 1
 fi
 
-echo "$target: no crash in $rounds round(s)"
+elapsed=$((SECONDS - start_sec))
+echo "$target: no crash in $executed of $rounds round(s), ${elapsed}s of ${total_budget}s budget"

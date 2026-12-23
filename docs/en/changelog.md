@@ -99,6 +99,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unexplained or short cancellations and Linux/Windows cancellations stay RED, and three consecutive
   warnings / five consecutive DEGRADED verdicts trip the circuit breaker. No version bump in this
   change.
+- **fuzz rounds now report real execution, surface libFuzzer stats, and use the full budget** —
+  `scripts/fuzz_rounds.sh` used to print `no crash in 3 round(s)` after a single clean round,
+  discard clean-round logs, and stop on that first clean round, so the clean period spent only
+  one third of its budget while crash runs used all rounds. It now reports executed rounds and
+  elapsed seconds against the total budget, prints up to twelve `INITED`/`stat::`/`exec/s`
+  lines from every round's log, and continues through all configured rounds on clean results
+  (a round with no new crash bytes still stops). It also captures `cargo fuzz`'s exit code: a
+  non-zero exit with explicit compile/startup error markers and no crash artifacts prints the
+  log tail to stderr and exits 3 (infrastructure failure), turning false health into an
+  explicit CI failure; other non-zero exits remain warnings. `tests/test_fuzz_rounds.py`
+  covers each behaviour. No version bump in this change.
 - **wheel-smoke now runs as one serial batch per OS** — the smoke tier used to fan out into
   twelve concurrent legs, six per OS; on PR #887 the `macos-latest, 3.10` leg was cancelled five
   times running with an empty log while its siblings finished in 11-30 s. Each OS now gets one
