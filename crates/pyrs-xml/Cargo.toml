@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.96"
 description = "Read-only XML to YAML engine producing the shared pyrs-ast CustomNode — pure Rust, no Python dependencies"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/759401524/pyrs-yaml"
+repository = "https://github.com/Malone-Dev-X/pyrs-yaml"
 
 [lib]
 name = "pyrs_xml"

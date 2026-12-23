@@ -32,7 +32,7 @@ GIL builds ship as a single **`cp38-abi3` wheel**, so one wheel works across Pyt
 For development or the latest unreleased changes:
 
 ```bash title="Install from source"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 uv run --frozen maturin develop --release
 ```

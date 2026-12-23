@@ -2030,7 +2030,7 @@ surfacing new edge cases to pin, one root cause per PR.
 ### (az) The width fixer rewrote page metadata, and a fold printed its own markup (2026-10-10)
 
 Two defects shipped together, and the report came from a reader of the site rather than from a gate.
-`https://759401524.github.io/pyrs-yaml/zh/changelog/` showed a released version's heading running
+`https://Malone-Dev-X.github.io/pyrs-yaml/zh/changelog/` showed a released version's heading running
 into its body (`pyq CLI 对齐参数#### 新增`). Reading the page for what else had gone found the
 second thing: the changelog's `<meta description>` was the site's, not the page's.
 

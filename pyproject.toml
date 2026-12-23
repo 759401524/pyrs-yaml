@@ -46,10 +46,10 @@ settings = ["pydantic-settings>=2.13.0; python_version >= '3.10'"]
 pyrs-yaml = "pyrs_yaml.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/759401524/pyrs-yaml"
-Documentation = "https://759401524.github.io/pyrs-yaml"
-Repository = "https://github.com/759401524/pyrs-yaml"
-Issues = "https://github.com/759401524/pyrs-yaml/issues"
+Homepage = "https://github.com/Malone-Dev-X/pyrs-yaml"
+Documentation = "https://Malone-Dev-X.github.io/pyrs-yaml"
+Repository = "https://github.com/Malone-Dev-X/pyrs-yaml"
+Issues = "https://github.com/Malone-Dev-X/pyrs-yaml/issues"
 
 [tool.maturin]
 bindings = "pyo3"

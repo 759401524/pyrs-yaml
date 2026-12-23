@@ -31,7 +31,7 @@ GIL 构建发布单个 **`cp38-abi3` wheel**，覆盖 Python 3.8 到 3.15 — �
 用于开发或获取最新未发布更改：
 
 ```bash title="从源码安装"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 uv run --frozen maturin develop --release
 ```

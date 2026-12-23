@@ -56,7 +56,7 @@ const DIALECT_HELP: &str = concat!(
     "  pyq get '.user.name' config.yaml\n",
     "  pyq from-xml document.xml --get '.root'\n",
     "\n",
-    "Full documentation: https://759401524.github.io/pyrs-yaml/\n",
+    "Full documentation: https://Malone-Dev-X.github.io/pyrs-yaml/\n",
 );
 
 /// The one-line description clap puts in `-h`, `--help` and the no-argument

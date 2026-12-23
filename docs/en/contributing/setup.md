@@ -21,7 +21,7 @@ Set up your environment to contribute to pyrs-yaml.
 ### Clone and Install
 
 ```bash title="Clone and install"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 
 # Using uv (recommended)

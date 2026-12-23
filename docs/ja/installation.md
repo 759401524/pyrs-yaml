@@ -31,7 +31,7 @@ GIL ビルドは単一の **`cp38-abi3` ホイール**として提供され、Py
 開発用または最新の未公開変更用：
 
 ```bash title="ソースからインストール"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 uv run --frozen maturin develop --release
 ```
@@ -50,7 +50,7 @@ CPython 3.14t と 3.15t 向けのフリースレッド（GIL なし）ビルド�
 ソースからインストール（開発またはテスト用）：
 
 ```bash title="ソースからインストール"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 uv run --frozen maturin develop --release
 ```

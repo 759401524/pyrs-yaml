@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Repository and documentation links follow the renamed GitHub account** — all repository,
+  badge, docs, CodSpeed and zread URLs now point to `Malone-Dev-X`; the old documentation
+  domain returns 404. Historical GitHub actor names and the author email are unchanged.
+  No version bump in this change.
+
 - **Memory-safety boundary is now a measured contract** — the 11 `unsafe` blocks in the
   workspace (five SSE2 loads, five TOML pointer-alias descents and the opt-in mmap read
   path) and the four invariants that justify unsafe elsewhere are registered in
@@ -598,7 +603,7 @@ keys</summary>
 comment ceiling · one-round edit emissions · floors keyed by runner image</summary>
 
 Measurement history — which run refused what, which attribution was later retracted — lives in
-[`docs/dev/quality-ledger.md`](https://github.com/759401524/pyrs-yaml/blob/main/docs/dev/quality-ledger.md).
+[`docs/dev/quality-ledger.md`](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/docs/dev/quality-ledger.md).
 These notes state what changed for a caller.
 
 ### Added

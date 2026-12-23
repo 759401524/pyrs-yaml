@@ -20,7 +20,7 @@ pyrs-yaml に貢献するための環境をセットアップします。
 ## クローンとインストール
 
 ```bash title="クローンしてインストール"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 
 # uv を使用（推奨）

@@ -20,7 +20,7 @@ status: new
 ## 克隆和安装
 
 ```bash title="克隆并安装"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 
 # 使用 uv（推荐）

@@ -1,14 +1,14 @@
 # pyrs-yaml
 
 [![PyPI 版本](https://img.shields.io/pypi/v/pyrs-yaml)](https://pypi.org/project/pyrs-yaml/) [![Python 版本](https://img.shields.io/pypi/pyversions/pyrs-yaml)](https://pypi.org/project/pyrs-yaml/) [![下载量](https://img.shields.io/pypi/dm/pyrs-yaml)](https://pypi.org/project/pyrs-yaml/)
-[![许可证](https://img.shields.io/github/license/759401524/pyrs-yaml)](LICENSE-MIT) [![CI](https://img.shields.io/github/actions/workflow/status/759401524/pyrs-yaml/ci.yml?branch=main)](https://github.com/759401524/pyrs-yaml/actions) [![GitHub 发布](https://img.shields.io/github/v/release/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml/releases)
-[![文档](https://img.shields.io/website?url=https%3A%2F%2F759401524.github.io%2Fpyrs-yaml%2F&label=docs&color=blue)](https://759401524.github.io/pyrs-yaml) [![GitHub 星标](https://img.shields.io/github/stars/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/759401524/pyrs-yaml?utm_source=badge)
+[![许可证](https://img.shields.io/github/license/Malone-Dev-X/pyrs-yaml)](LICENSE-MIT) [![CI](https://img.shields.io/github/actions/workflow/status/Malone-Dev-X/pyrs-yaml/ci.yml?branch=main)](https://github.com/Malone-Dev-X/pyrs-yaml/actions) [![GitHub 发布](https://img.shields.io/github/v/release/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml/releases)
+[![文档](https://img.shields.io/website?url=https%3A%2F%2FMalone-Dev-X.github.io%2Fpyrs-yaml%2F&label=docs&color=blue)](https://Malone-Dev-X.github.io/pyrs-yaml) [![GitHub 星标](https://img.shields.io/github/stars/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/Malone-Dev-X/pyrs-yaml?utm_source=badge)
 
 [English](README.md) | **简体中文**
 
 ## 指标
 
-[![GitHub 分支](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 关注](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub 问题](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
+[![GitHub 分支](https://img.shields.io/github/forks/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![GitHub 关注](https://img.shields.io/github/watchers/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![GitHub 问题](https://img.shields.io/github/issues/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml)
 
 高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、只读 INI 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
 <!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
@@ -69,7 +69,7 @@ $ pyrs-yaml validate app.yaml --schema-file schema.yaml
 $ pyrs-yaml to-json config.yaml
 ```
 
-命令：`fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `to-toml` / `from-toml` / `to-jsonc` / `from-jsonc` / `to-json5` / `from-json5` / `compliance`，全部编辑/查询命令支持 `-A/--all-docs` 多文档模式——详见 [CLI 指南](https://759401524.github.io/pyrs-yaml/zh/guides/cli/)。
+命令：`fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `to-toml` / `from-toml` / `to-jsonc` / `from-jsonc` / `to-json5` / `from-json5` / `compliance`，全部编辑/查询命令支持 `-A/--all-docs` 多文档模式——详见 [CLI 指南](https://Malone-Dev-X.github.io/pyrs-yaml/zh/guides/cli/)。
 
 ### 原生 CLI（`pyq`）
 
@@ -87,7 +87,7 @@ $ pyq diff base.yaml head.yaml          # 语义对比；有差异时退出码 1
 $ pyq merge base.yaml head.yaml         # 右偏深度合并
 ```
 
-命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://759401524.github.io/pyrs-yaml/zh/guides/pyq/)。
+命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://Malone-Dev-X.github.io/pyrs-yaml/zh/guides/pyq/)。
 
 ## 环境要求
 
@@ -96,7 +96,7 @@ $ pyq merge base.yaml head.yaml         # 右偏深度合并
 
 ## 文档
 
-完整文档（English、简体中文、日本語、한국어）可在 [https://759401524.github.io/pyrs-yaml](https://759401524.github.io/pyrs-yaml) 查看。开发指南见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+完整文档（English、简体中文、日本語、한국어）可在 [https://Malone-Dev-X.github.io/pyrs-yaml](https://Malone-Dev-X.github.io/pyrs-yaml) 查看。开发指南见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 快速开始
 

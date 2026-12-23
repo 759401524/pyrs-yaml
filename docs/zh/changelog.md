@@ -20,6 +20,10 @@ status: new
 
 #### 新增
 
+- **仓库与文档链接迁移至新的 GitHub 账号** —— 所有仓库、徽章、文档、CodSpeed 与 zread 链接
+  现指向 `Malone-Dev-X`；旧文档域名已返回 404。历史 GitHub actor 名与作者邮箱保持不变。
+  本次不改版本。
+
 - **内存安全边界成为可测量契约** —— 工作区中全部 11 处 `unsafe` 块（5 处 SSE2 载入、
   5 处 TOML 裸指针下钻、1 处 opt-in mmap 读路径）以及为其他地方 unsafe 辩护的 4 条
   不变量，现已登记在 `.ci/memory-boundary.json`。`scripts/check_memory_boundary.py`
@@ -491,7 +495,7 @@ status: new
 按执法镜像键控的地板</summary>
 
 测量历史 — 哪一次运行拒绝了什么、哪一处归因后来被撤回 — 住在
-[`docs/dev/quality-ledger.md`](https://github.com/759401524/pyrs-yaml/blob/main/docs/dev/quality-ledger.md)。
+[`docs/dev/quality-ledger.md`](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/docs/dev/quality-ledger.md)。
 这些说明只写调用者这边的变化。
 
 #### 新增

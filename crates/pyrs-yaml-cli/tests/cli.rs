@@ -859,7 +859,7 @@ fn help_flags_show_the_same_full_help() {
     assert!(short.contains("Compatibility shell:"), "{short}");
     assert!(short.contains("Examples:"), "{short}");
     assert!(
-        short.contains("https://759401524.github.io/pyrs-yaml/"),
+        short.contains("https://Malone-Dev-X.github.io/pyrs-yaml/"),
         "{short}"
     );
 }
@@ -876,7 +876,7 @@ fn no_arguments_show_examples_and_the_docs_link() {
     ));
     assert!(err.contains("Examples:"), "{err}");
     assert!(
-        err.contains("https://759401524.github.io/pyrs-yaml/"),
+        err.contains("https://Malone-Dev-X.github.io/pyrs-yaml/"),
         "{err}"
     );
 }
