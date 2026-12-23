@@ -92,7 +92,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rather than `cancelled`, blocking PRs when macOS runners never appeared.
   `scripts/check_matrix_verdict.py` now checks all paginated run jobs and exempts only macOS legs
   with `conclusion=cancelled`, `status=completed`, `runner_name=""`, `runner_id=0`, `steps=[]`,
-  `created_at==started_at` and an 840-1560 s queue wait, plus an induced downstream skip; the check
+  `created_at==started_at` and an 840-1560 s queue wait, plus induced downstream skips
+  (`compliance-report` after `release-wheels`, `test` and `wheel-smoke` after `build`); the check
   concludes `success` with an explicit `DEGRADED` audit table and `::warning`, never a GREEN claim.
   `ACCEPTED = ("success",)` and the strict `verdict()` baseline are unchanged: real failures,
   unexplained or short cancellations and Linux/Windows cancellations stay RED, and three consecutive

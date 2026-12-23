@@ -87,7 +87,8 @@ status: new
   macOS runner が割り当てられないと PR が止まりました。`scripts/check_matrix_verdict.py` は
   run の全 jobs をページングで取得し、`conclusion=cancelled`、`status=completed`、
   `runner_name=""`、`runner_id=0`、`steps=[]`、`created_at==started_at` かつ 840〜1560 秒
-  待機した macOS leg と、その結果生じた下流 skip のみを豁免します。チェックは `success`
+  待機した macOS leg と、その結果生じた下流 skip（`release-wheels` 後の `compliance-report`、
+  `build` 後の `test` と `wheel-smoke`）のみを豁免します。チェックは `success`
   でマージを解放しつつ明示的な `DEGRADED` 監査表と `::warning` を出し、GREEN とは宣言しません。
   `ACCEPTED = ("success",)` と厳格な `verdict()` は不変で、真の failure、証拠のない取消、
   短時間の取消、Linux/Windows の取消はすべて RED のままです。連続 3 回で警告、5 回で遮断します。
