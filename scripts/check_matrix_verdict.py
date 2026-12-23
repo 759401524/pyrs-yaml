@@ -38,9 +38,9 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 # A leg that never ran is not a pass. `skipped` is what a matrix leg reports when a sibling it
 # depends on failed, and `cancelled` is what `concurrency: cancel-in-progress` leaves behind when a
@@ -98,25 +98,28 @@ def verdict(needs: dict[str, object], code_changed: bool = True) -> list[str]:
     return problems
 
 
-@dataclass(frozen=True)
-class Exemption:
+# `NamedTuple` rather than `@dataclass`: the fan-in's checker is also loaded via
+# `importlib.util.spec_from_file_location` in tests, and a dataclass with lazy annotations
+# resolves `sys.modules.get(cls.__module__).__dict__`, which is None for a module that was
+# never registered under its own name. A NamedTuple is immutable, 3.8-compatible, and needs
+# no module registry lookup.
+class Exemption(NamedTuple):
     """One audited leg (or induced downstream skip) that a DEGRADED verdict tolerates."""
 
     aggregate: str
     leg: str
     reason: str
-    queue_seconds: int = 0
-    downstream: str = ""
+    queue_seconds: int
+    downstream: str
 
 
-@dataclass(frozen=True)
-class Classification:
+class Classification(NamedTuple):
     """The gate's decision: GREEN (clean), DEGRADED (audited exemptions), or RED."""
 
     status: str
-    problems: list[str] = field(default_factory=list)
-    exemptions: list[Exemption] = field(default_factory=list)
-    degraded_streak_count: int = 0
+    problems: list[str]
+    exemptions: list[Exemption]
+    degraded_streak_count: int
 
 
 def parse_iso(value: object) -> datetime | None:
@@ -266,24 +269,26 @@ def classify(
     """
     problems = verdict(needs, code_changed=code_changed)
     if not problems:
-        return Classification("GREEN")
+        return Classification("GREEN", [], [], 0)
     streak = max(0, int(degraded_streak_count))
     if streak >= MAX_CONSECUTIVE_DEGRADED:
         return Classification(
             "RED",
-            problems=[
+            [
                 *problems,
                 f"circuit breaker: {streak} consecutive DEGRADED verdicts >= "
                 f"{MAX_CONSECUTIVE_DEGRADED}; no further exemptions until a clean run",
             ],
-            degraded_streak_count=streak,
+            [],
+            streak,
         )
     if not run_jobs or not code_changed:
         reason = "no code changes" if not code_changed else "no run jobs evidence"
         return Classification(
             "RED",
-            problems=[*problems, f"cannot exempt {len(problems)} problem(s): {reason} (fail closed)"],
-            degraded_streak_count=streak,
+            [*problems, f"cannot exempt {len(problems)} problem(s): {reason} (fail closed)"],
+            [],
+            streak,
         )
 
     remaining = list(problems)
@@ -322,10 +327,11 @@ def classify(
             wait = queue_wait_seconds(item) or 0.0
             exemptions.append(
                 Exemption(
-                    aggregate=job,
-                    leg=item["name"],
-                    reason=exemption_reason(item, wait),
-                    queue_seconds=round(wait),
+                    job,
+                    item["name"],
+                    exemption_reason(item, wait),
+                    round(wait),
+                    "",
                 )
             )
 
@@ -340,23 +346,19 @@ def classify(
             exempted_lines.add(line)
             exemptions.append(
                 Exemption(
-                    aggregate=parent,
-                    leg=job,
-                    reason=(f'downstream induced skip of degraded parent `{parent}`; `changes` reported "success"'),
-                    downstream=line,
+                    parent,
+                    job,
+                    f'downstream induced skip of degraded parent `{parent}`; `changes` reported "success"',
+                    0,
+                    line,
                 )
             )
 
     remaining = [line for line in remaining if line not in exempted_lines]
     if remaining:
-        return Classification("RED", problems=remaining, degraded_streak_count=streak)
+        return Classification("RED", remaining, [], streak)
     status = "DEGRADED" if exemptions else "GREEN"
-    return Classification(
-        status=status,
-        problems=remaining,
-        exemptions=exemptions,
-        degraded_streak_count=streak,
-    )
+    return Classification(status, remaining, exemptions, streak)
 
 
 def format_summary(result: Classification, needs: dict[str, object], run_id: str) -> str:
