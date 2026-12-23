@@ -529,6 +529,9 @@ def test_wiring_and_immutable_strict_contract(gate):
     body = fan_in_body(text)
     assert "actions: read" in body, "the verdict job cannot paginate run jobs without actions: read"
     assert "GH_TOKEN: ${{ github.token }}" in body, "gh needs GH_TOKEN"
+    assert "Measure consecutive DEGRADED verdicts" in body, "the streak circuit breaker is not wired"
+    assert "DEGRADED_STREAK=" in body and "$GITHUB_ENV" in body, "the streak is not exported to the verdict"
+    assert '--history "$DEGRADED_STREAK"' in body, "the verdict ignores the measured streak"
     assert "toJSON(needs)" in body
     assert "check_matrix_verdict.py" in body
     assert "name: Test matrix (all legs)" in text

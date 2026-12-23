@@ -1065,6 +1065,48 @@ jobs:
           # "Cache path … does not exist." There is nothing here worth caching.
           enable-cache: false
 
+      # Count how many immediately preceding completed PR runs of this workflow ended DEGRADED,
+      # skipping the current run. `DEGRADED_STREAK` is the *prior* streak the verdict compares
+      # against `MAX_CONSECUTIVE_DEGRADED` (3 warnings, 5 circuit breaker). The verdict job's log
+      # is authoritative here: `$GITHUB_STEP_SUMMARY` is not reliably exposed through the
+      # check-runs API, while `matrix verdict: DEGRADED` is always printed to stdout. A measurement
+      # failure writes 0 with a warning instead of failing the job: the verdict must still stand or
+      # fall on its own job-level evidence, never on an inaccessible API.
+      - name: Measure consecutive DEGRADED verdicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          streak=0
+          if runs="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=pull_request&status=completed&per_page=20" --jq '.workflow_runs[] | .id')"; then
+            while IFS= read -r rid; do
+              [ -n "$rid" ] || continue
+              [ "$rid" = "$GITHUB_RUN_ID" ] && continue
+              if job_id="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${rid}/jobs" --jq '.jobs[] | select(.name == "Test matrix (all legs)") | .id' | head -n 1)"; then
+                if [ -z "$job_id" ]; then
+                  break
+                fi
+                if logs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/jobs/${job_id}/logs" --allow-escape-sequences 2>/dev/null)"; then
+                  case "$logs" in
+                    *"matrix verdict: DEGRADED"*) streak=$((streak + 1)) ;;
+                    *) break ;;
+                  esac
+                else
+                  echo "::warning::could not read the verdict log for ${rid}; using DEGRADED_STREAK=0"
+                  streak=0
+                  break
+                fi
+              else
+                echo "::warning::could not read jobs for run ${rid}; using DEGRADED_STREAK=0"
+                streak=0
+                break
+              fi
+            done <<< "$runs"
+          else
+            echo "::warning::could not list recent ci.yml runs; using DEGRADED_STREAK=0"
+            streak=0
+          fi
+          echo "DEGRADED_STREAK=${streak}" >> "$GITHUB_ENV"
+
       # 3.8 on purpose: the fan-in is the job that must never be the one that breaks, so it runs on
       # the floor of the supported range as well, and `scripts/check_matrix_verdict.py` carries the
       # lazy annotations that makes necessary.
@@ -1073,7 +1115,7 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           CODE_CHANGED: ${{ needs.changes.outputs.code }}
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/check_matrix_verdict.py
+        run: python scripts/check_matrix_verdict.py --history "$DEGRADED_STREAK"
 
   compliance-report:
     needs: [release-wheels, changes]
