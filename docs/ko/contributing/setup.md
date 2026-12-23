@@ -20,7 +20,7 @@ pyrs-yaml에 기여하기 위한 환경을 설정합니다.
 ## 클론 및 설치
 
 ```bash title="클론 및 설치"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 
 # uv 사용 (권장)

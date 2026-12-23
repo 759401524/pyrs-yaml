@@ -31,7 +31,7 @@ GIL 빌드는 단일 **`cp38-abi3` 휠**로 제공되므로 Python 3.8부터 3.1
 개발용 또는 최신 미출시 변경용:
 
 ```bash title="소스에서 설치"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 uv run --frozen maturin develop --release
 ```
@@ -50,7 +50,7 @@ CPython 3.14t와 3.15t용 프리-스레디드(no-GIL) 빌드는 NumPy 통합을 
 소스에서 설치 (개발 또는 테스트용):
 
 ```bash title="소스에서 설치"
-git clone https://github.com/759401524/pyrs-yaml.git
+git clone https://github.com/Malone-Dev-X/pyrs-yaml.git
 cd pyrs-yaml
 uv run --frozen maturin develop --release
 ```

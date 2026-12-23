@@ -15,7 +15,7 @@ status: new
 
 [:material-rocket-launch: 시작하기 :material-arrow-right:](quick-start.md){ .md-button .md-button--primary }
 [:material-code-braces: API 참조](api/reference.md){ .md-button }
-[:fontawesome-brands-github: GitHub에서 보기](https://github.com/759401524/pyrs-yaml){ .md-button }
+[:fontawesome-brands-github: GitHub에서 보기](https://github.com/Malone-Dev-X/pyrs-yaml){ .md-button }
 
 <div class="badges" markdown>
 

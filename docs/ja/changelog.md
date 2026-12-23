@@ -18,6 +18,11 @@ status: new
 
 #### 追加
 
+- **リポジトリとドキュメントのリンクを改名後の GitHub アカウントに更新** —— リポジトリ、
+  バッジ、ドキュメント、CodSpeed、zread の URL はすべて `Malone-Dev-X` を指すようになりまし
+  た。旧ドキュメントドメインは 404 を返します。過去の GitHub actor 名と作者メールアドレスは
+  変更しません。今回はバージョンを上げません。
+
 - **メモリ安全境界が測定可能な契約になりました** — ワークスペース内の 11 個すべての
   `unsafe` ブロック（SSE2 ロード 5 個、TOML ポインタ走査 5 個、opt-in の mmap 読み取り
   経路 1 個）と、他の場所の unsafe を正当化する 4 つの不変条件が
@@ -589,7 +594,7 @@ Chomping</summary>
 1ラウンドで収束する編集と出力 · 執行イメージで引く床</summary>
 
 測定の来歴 — どの実行が何を拒否し、どの帰属があとで撤回されたか — は
-[`docs/dev/quality-ledger.md`](https://github.com/759401524/pyrs-yaml/blob/main/docs/dev/quality-ledger.md)
+[`docs/dev/quality-ledger.md`](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/docs/dev/quality-ledger.md)
 にあります。ここには、呼び出し側で何が変わったかを書きます。
 
 #### 追加

@@ -18,6 +18,10 @@ status: new
 
 #### 추가
 
+- **저장소 및 문서 링크를 변경된 GitHub 계정으로 업데이트했습니다** —— 저장소, 배지, 문서, CodSpeed,
+  zread URL이 모두 `Malone-Dev-X`를 가리키며 이전 문서 도메인은 404를 반환합니다. 과거 GitHub actor
+  이름과 작성자 이메일은 그대로 유지합니다. 이번 변경에서는 버전을 올리지 않습니다.
+
 - **메모리 안전 경계가 측정 가능한 계약이 되었습니다** — 워크스페이스의 11개 `unsafe`
   블록(SSE2 로드 5개, TOML 포인터 하강 5개, opt-in mmap 읽기 경로 1개)과 다른 곳의
   unsafe를 정당화하는 4개 불변식이 `.ci/memory-boundary.json`에 등록되었습니다.
@@ -573,7 +577,7 @@ JSON 엔진 · 로컬 candidate-sync 가드</summary>
 정산되는 편집 · 강제 이미지로 끄는 하한</summary>
 
 측정의 내력 — 어떤 실행이 무엇을 거부했고, 어떤 귀인이 나중에 철회됐는지 — 는
-  [`docs/dev/quality-ledger.md`](https://github.com/759401524/pyrs-yaml/blob/main/docs/dev/quality-ledger.md)에
+  [`docs/dev/quality-ledger.md`](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/docs/dev/quality-ledger.md)에
   있습니다. 이 글은 호출자에게 무엇이 바뀌었는지를 적습니다.
 
 #### 추가

@@ -1,10 +1,10 @@
 [project]
 site_name = "pyrs-yaml"
-site_url = "https://759401524.github.io/pyrs-yaml/"
+site_url = "https://Malone-Dev-X.github.io/pyrs-yaml/"
 site_description = "High-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and read-only XML with perfect round-trip support, built with Rust and PyO3"
 site_author = "MuLong <759401524@qq.com>"
-repo_url = "https://github.com/759401524/pyrs-yaml"
-repo_name = "759401524/pyrs-yaml"
+repo_url = "https://github.com/Malone-Dev-X/pyrs-yaml"
+repo_name = "Malone-Dev-X/pyrs-yaml"
 docs_dir = "docs/en"
 site_dir = "site/en"
 edit_uri = "edit/main/docs/"
@@ -175,7 +175,7 @@ emoji_generator = "zensical.extensions.emoji.to_svg"
 
 [project.extra]
 social = [
-    {icon = "fontawesome/brands/github", link = "https://github.com/759401524/pyrs-yaml"},
+    {icon = "fontawesome/brands/github", link = "https://github.com/Malone-Dev-X/pyrs-yaml"},
     {icon = "fontawesome/brands/python", link = "https://pypi.org/project/pyrs-yaml/"},
 ]
 alternate = [

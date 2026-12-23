@@ -1,15 +1,15 @@
 # pyrs-yaml
 
 [![PyPI version](https://img.shields.io/pypi/v/pyrs-yaml)](https://pypi.org/project/pyrs-yaml/) [![Python versions](https://img.shields.io/pypi/pyversions/pyrs-yaml)](https://pypi.org/project/pyrs-yaml/) [![Downloads](https://img.shields.io/pypi/dm/pyrs-yaml)](https://pypi.org/project/pyrs-yaml/)
-[![License](https://img.shields.io/github/license/759401524/pyrs-yaml)](LICENSE-MIT) [![CI](https://img.shields.io/github/actions/workflow/status/759401524/pyrs-yaml/ci.yml?branch=main)](https://github.com/759401524/pyrs-yaml/actions) [![GitHub release](https://img.shields.io/github/v/release/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml/releases)
-[![Docs](https://img.shields.io/website?url=https%3A%2F%2F759401524.github.io%2Fpyrs-yaml%2F&label=docs&color=blue)](https://759401524.github.io/pyrs-yaml) [![GitHub stars](https://img.shields.io/github/stars/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/759401524/pyrs-yaml?utm_source=badge)
-[![zread](https://img.shields.io/badge/Ask_Zread-_.svg?style=flat-square&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff)](https://zread.ai/759401524/pyrs-yaml)
+[![License](https://img.shields.io/github/license/Malone-Dev-X/pyrs-yaml)](LICENSE-MIT) [![CI](https://img.shields.io/github/actions/workflow/status/Malone-Dev-X/pyrs-yaml/ci.yml?branch=main)](https://github.com/Malone-Dev-X/pyrs-yaml/actions) [![GitHub release](https://img.shields.io/github/v/release/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml/releases)
+[![Docs](https://img.shields.io/website?url=https%3A%2F%2FMalone-Dev-X.github.io%2Fpyrs-yaml%2F&label=docs&color=blue)](https://Malone-Dev-X.github.io/pyrs-yaml) [![GitHub stars](https://img.shields.io/github/stars/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/Malone-Dev-X/pyrs-yaml?utm_source=badge)
+[![zread](https://img.shields.io/badge/Ask_Zread-_.svg?style=flat-square&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff)](https://zread.ai/Malone-Dev-X/pyrs-yaml)
 
 **English** | [简体中文](README.zh-CN.md)
 
 ## Metrics
 
-[![GitHub forks](https://img.shields.io/github/forks/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub watchers](https://img.shields.io/github/watchers/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml) [![GitHub issues](https://img.shields.io/github/issues/759401524/pyrs-yaml)](https://github.com/759401524/pyrs-yaml)
+[![GitHub forks](https://img.shields.io/github/forks/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![GitHub watchers](https://img.shields.io/github/watchers/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![GitHub issues](https://img.shields.io/github/issues/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml)
 
 A high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and bidirectional XML with perfect round-trip support, built with Rust and PyO3.
 <!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
@@ -74,7 +74,7 @@ $ pyrs-yaml validate app.yaml --schema-file schema.yaml
 $ pyrs-yaml to-json config.yaml
 ```
 
-Commands: `fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `to-toml` / `from-toml` / `to-jsonc` / `from-jsonc` / `to-json5` / `from-json5` / `compliance`, with `-A/--all-docs` multi-document support on all edit/query commands — see the [CLI guide](https://759401524.github.io/pyrs-yaml/en/guides/cli/) for details.
+Commands: `fmt` / `get` / `set` / `delete` / `rename` / `sort-keys` / `move` / `frontmatter` / `validate` / `to-json` / `from-json` / `to-toml` / `from-toml` / `to-jsonc` / `from-jsonc` / `to-json5` / `from-json5` / `compliance`, with `-A/--all-docs` multi-document support on all edit/query commands — see the [CLI guide](https://Malone-Dev-X.github.io/pyrs-yaml/en/guides/cli/) for details.
 
 ### Native CLI (`pyq`)
 
@@ -92,7 +92,7 @@ $ pyq diff base.yaml head.yaml          # semantic compare; exit 1 if different
 $ pyq merge base.yaml head.yaml         # right-biased deep merge
 ```
 
-Commands: `fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`. Format is detected from the file extension, and `--input jsonc|json5` reads the JSONC/JSON5 dialects. See the [pyq guide](https://759401524.github.io/pyrs-yaml/en/guides/pyq/) for details.
+Commands: `fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`. Format is detected from the file extension, and `--input jsonc|json5` reads the JSONC/JSON5 dialects. See the [pyq guide](https://Malone-Dev-X.github.io/pyrs-yaml/en/guides/pyq/) for details.
 
 ## Requirements
 
@@ -101,7 +101,7 @@ Commands: `fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `ins
 
 ## Documentation
 
-Full documentation (English, 简体中文, 日本語, 한국어) is available at [https://759401524.github.io/pyrs-yaml](https://759401524.github.io/pyrs-yaml). See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
+Full documentation (English, 简体中文, 日本語, 한국어) is available at [https://Malone-Dev-X.github.io/pyrs-yaml](https://Malone-Dev-X.github.io/pyrs-yaml). See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
 
 ## Quick Start
 
