@@ -16723,14 +16723,22 @@ RED.
 `Test matrix (all legs)` unlocks merging), but the output is explicitly `DEGRADED` with a
 `::warning` and a `$GITHUB_STEP_SUMMARY` table listing each leg, its evidence fields, queue
 seconds, run ID, induced downstream skip, this `(pj)` pointer and the consecutive exemption count;
-it never prints GREEN. Three consecutive DEGRADED verdicts raise a visible warning, five
-(`MAX_CONSECUTIVE_DEGRADED = 5`) trip a circuit breaker and refuse all further exemptions until a
-clean run resets the streak. `main:scripts/check_matrix_verdict.py`'s strict baseline
-`ACCEPTED = ("success",)` and `verdict()` are unchanged, as are `enforce_admins: true` and the
-18-item fan-in `needs:` list; `scripts/dependency_merge_gate.py` is not touched.
+it never prints GREEN. Three consecutive DEGRADED verdicts raise a visible warning and then
+`exemption_budget(streak)` narrows the allowance of positive-evidence macOS legs: streak 3 -> 4,
+4 -> 3, and >= 5 -> 2 (a floor that never deadlocks on 1-2 flaky macOS cells). Induced downstream
+skips (`queue_seconds = 0`) are not charged; exceeding the budget is RED and clears the
+exemptions, and a zero-exemption clean run resets the streak to zero. This replaced the hard
+`MAX_CONSECUTIVE_DEGRADED = 5` circuit breaker, which deadlocked on PR #892: nine reruns, each
+with 1-2 macOS legs queued out for 15 minutes with no runner, while resetting the streak demanded
+a clean run with zero exemptions that GitHub's capacity shortage would not deliver. The `::warning`
+and summary table keep the `(pj)` pointer and now also print the current streak and budget.
+`main:scripts/check_matrix_verdict.py`'s strict baseline `ACCEPTED = ("success",)` and `verdict()`
+are unchanged, as are `enforce_admins: true` and the 18-item fan-in `needs:` list;
+`scripts/dependency_merge_gate.py` is not touched.
 
 **Exit conditions.** Close this blind spot when GitHub's macOS runner capacity recovers (no
 unassigned queue-timeout cancellations) or after 30 consecutive pull requests with no DEGRADED
-verdict; then remove the exemption path and restore the strict verdict as the only merge answer.
+verdict; the progressive budget is a ramp-down while capacity is scarce, not an exit from the
+tolerance. Then remove the exemption path and restore the strict verdict as the only merge answer.
 No `.ci/quality-holes.json` entry is added: this ledger section is the record, and
 `scripts/quality_matrix.py` cross-checks that file in both directions.

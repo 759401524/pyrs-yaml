@@ -89,7 +89,9 @@ status: new
   `wheel-smoke`)만 면제합니다. 검사는 `success`로 병합을 풀면서 명시적인 `DEGRADED` 감사 표와
   `::warning`을 출력하며 GREEN이라고 선언하지 않습니다. `ACCEPTED = ("success",)`와 엄격한
   `verdict()` 기준은 그대로이며 실제 failure, 근거 없는 또는 짧은 취소, Linux/Windows 취소는 모두
-  RED입니다. 연속 3회 경고, 5회 차단합니다. 이번 변경에서는 버전을 올리지 않습니다.
+  RED입니다. 연속 DEGRADED는 이제 단계적 면제 예산(streak 3→4, 4→3, ≥5→2 하한)으로 바뀌어
+  예산을 초과할 때만 RED이며, PR #892의 9회 재실행을 교착시킨 하드 차단을 대체합니다.
+  이번 변경에서는 버전을 올리지 않습니다.
 - **fuzz 라운드가 실제 실행량을 보고하고 libFuzzer 통계를 노출하며 예산을 전부 사용합니다** —
   `scripts/fuzz_rounds.sh`는 기존에 clean 라운드 한 번만 실행하고도 `no crash in 3 round(s)`를
   출력하고 clean 로그를 버린 뒤 `break`했기에, 가장 민감해야 하는 탐색 구간이 예산의 3분의 1만

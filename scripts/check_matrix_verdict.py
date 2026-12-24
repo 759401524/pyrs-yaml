@@ -69,7 +69,6 @@ DOWNSTREAM_OF_DEGRADED = {
 }
 MIN_QUEUE_SECONDS = 840
 MAX_QUEUE_SECONDS = 1560
-MAX_CONSECUTIVE_DEGRADED = 5
 SUMMARY_MARKER = "matrix verdict: DEGRADED"
 BLIND_SPOT_POINTER = "(pj)"
 UNEXPLAINED_CONCLUSIONS = ("failure", "timed_out", "action_required", "cancelled")
@@ -228,6 +227,19 @@ def degraded_streak(records, newest_first: bool = False) -> int:
     return count
 
 
+def exemption_budget(streak: int) -> int | None:
+    """Allowed positive-evidence macOS legs before budget is exhausted.
+
+    streak < 3: None (unbounded)
+    streak == 3: 4
+    streak == 4: 3
+    streak >= 5: 2  (floor: never deadlock on 1-2 flaky macOS cells)
+    """
+    if streak < 3:
+        return None
+    return max(2, 7 - streak)
+
+
 def fetch_run_jobs(run_id: str, repo: str) -> list[dict]:
     """All jobs of a run, paginated one JSON object per line (single-page `gh api` truncates at 30)."""
     proc = subprocess.run(
@@ -268,24 +280,14 @@ def classify(
     """Apply the strict verdict, then tolerate only evidence-backed macOS queue-timeout cancellations.
 
     The strict `verdict()` is always the first gate. A clean answer stays GREEN without consulting
-    job-level evidence; anything else requires positive evidence from every job in the run, a
-    whitelisted aggregate, and a streak below the circuit-breaker bound. No evidence means RED.
+    job-level evidence; anything else requires positive evidence from every job in the run and a
+    whitelisted aggregate. A long DEGRADED streak shrinks the budget of positive-evidence macOS legs
+    rather than cutting all exemptions off. No evidence means RED.
     """
     problems = verdict(needs, code_changed=code_changed)
     if not problems:
         return Classification("GREEN", [], [], 0)
     streak = max(0, int(degraded_streak_count))
-    if streak >= MAX_CONSECUTIVE_DEGRADED:
-        return Classification(
-            "RED",
-            [
-                *problems,
-                f"circuit breaker: {streak} consecutive DEGRADED verdicts >= "
-                f"{MAX_CONSECUTIVE_DEGRADED}; no further exemptions until a clean run",
-            ],
-            [],
-            streak,
-        )
     if not run_jobs or not code_changed:
         reason = "no code changes" if not code_changed else "no run jobs evidence"
         return Classification(
@@ -362,6 +364,19 @@ def classify(
     remaining = [line for line in remaining if line not in exempted_lines]
     if remaining:
         return Classification("RED", remaining, [], streak)
+    budget = exemption_budget(streak)
+    if exemptions and budget is not None:
+        positive = sum(1 for item in exemptions if item.queue_seconds > 0)
+        if positive > budget:
+            return Classification(
+                "RED",
+                [
+                    f"exemption budget exhausted: {positive} positive-evidence macOS legs "
+                    f"exceed budget {budget} at streak {streak}"
+                ],
+                [],
+                streak,
+            )
     status = "DEGRADED" if exemptions else "GREEN"
     return Classification(status, remaining, exemptions, streak)
 
@@ -392,11 +407,13 @@ def format_summary(result: Classification, needs: dict[str, object], run_id: str
                 f"| `{item.aggregate}` | `{item.leg}` | {evidence} | {wait} | "
                 f"`{run_id}` | {downstream} | `{BLIND_SPOT_POINTER}` |"
             )
+        budget = exemption_budget(result.degraded_streak_count)
+        budget_text = "unbounded" if budget is None else str(budget)
         lines += [
             "",
             f"Exempted entries: {len(result.exemptions)}; unexplained problems: {len(result.problems)}; "
             f"consecutive DEGRADED verdicts: {result.degraded_streak_count + 1} "
-            f"(warning at 3, circuit breaker at {MAX_CONSECUTIVE_DEGRADED}).",
+            f"(warning at 3; exemption budget {budget_text} positive-evidence macOS leg(s)).",
             "",
             f"Known blind spot and exit conditions: `{BLIND_SPOT_POINTER}` in `docs/dev/quality-ledger.md`.",
             "",
@@ -483,18 +500,21 @@ def main(argv: list[str]) -> int:
     try:
         streak = int(declared_history)
     except (TypeError, ValueError):
-        streak = MAX_CONSECUTIVE_DEGRADED  # a garbled history fails closed
+        print(f"matrix verdict: RED (could not read DEGRADED streak: {declared_history!r}; fail closed)")
+        return 1
 
     result = classify(needs, code_changed=code_changed, run_jobs=run_jobs, degraded_streak_count=streak)
     run_id = args.run_id or os.environ.get("GITHUB_RUN_ID", "") or "offline"
     if result.status == "DEGRADED":
+        budget = exemption_budget(streak)
+        budget_text = "unbounded" if budget is None else str(budget)
         print(f"matrix verdict: DEGRADED ({len(result.exemptions)} leg(s) exempted, 0 problem(s))")
         for item in result.exemptions:
             print(f"  - {item.leg}: {item.reason}")
         print(
             f"::warning title=CI DEGRADED::{len(result.exemptions)} macOS leg(s) exempted "
-            f"before runner assignment (consecutive DEGRADED {streak + 1}; circuit breaker at "
-            f"{MAX_CONSECUTIVE_DEGRADED}); see {BLIND_SPOT_POINTER} in docs/dev/quality-ledger.md"
+            f"before runner assignment (consecutive DEGRADED {streak + 1}; exemption budget "
+            f"{budget_text} macOS leg(s)); see {BLIND_SPOT_POINTER} in docs/dev/quality-ledger.md"
         )
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary_path:
