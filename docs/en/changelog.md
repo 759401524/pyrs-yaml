@@ -96,9 +96,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`compliance-report` after `release-wheels`, `test` and `wheel-smoke` after `build`); the check
   concludes `success` with an explicit `DEGRADED` audit table and `::warning`, never a GREEN claim.
   `ACCEPTED = ("success",)` and the strict `verdict()` baseline are unchanged: real failures,
-  unexplained or short cancellations and Linux/Windows cancellations stay RED, and three consecutive
-  warnings / five consecutive DEGRADED verdicts trip the circuit breaker. No version bump in this
-  change.
+  unexplained or short cancellations and Linux/Windows cancellations stay RED. Consecutive DEGRADED
+  verdicts now narrow a positive-evidence macOS leg budget (streak 3 -> 4, 4 -> 3, >= 5 -> 2 floor)
+  instead of tripping a hard circuit breaker that deadlocked PR #892's nine reruns; only exceeding
+  the budget is RED. No version bump in this change.
 - **fuzz rounds now report real execution, surface libFuzzer stats, and use the full budget** —
   `scripts/fuzz_rounds.sh` used to print `no crash in 3 round(s)` after a single clean round,
   discard clean-round logs, and stop on that first clean round, so the clean period spent only

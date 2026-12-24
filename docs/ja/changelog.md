@@ -91,8 +91,9 @@ status: new
   `build` 後の `test` と `wheel-smoke`）のみを豁免します。チェックは `success`
   でマージを解放しつつ明示的な `DEGRADED` 監査表と `::warning` を出し、GREEN とは宣言しません。
   `ACCEPTED = ("success",)` と厳格な `verdict()` は不変で、真の failure、証拠のない取消、
-  短時間の取消、Linux/Windows の取消はすべて RED のままです。連続 3 回で警告、5 回で遮断します。
-  今回はバージョンを上げません。
+  短時間の取消、Linux/Windows の取消はすべて RED のままです。連続 DEGRADED は段階的な許容予算
+  （streak 3→4、4→3、≥5→2 下限）へ変更し、予算超過時のみ RED とします。PR #892 の 9 回の
+  再実行をデッドロックさせた硬遮断を置き換えました。今回はバージョンを上げません。
 - **fuzz ラウンドが実際の実行量を報告し、libFuzzer 統計を表示し、予算を使い切るようになりました**
   — `scripts/fuzz_rounds.sh` は従来、1 回の clean ラウンドだけで `no crash in 3 round(s)` と表示し、
   clean ログを捨てて最初の clean で `break` していました。そのため最も感度が必要な検出期は予算の

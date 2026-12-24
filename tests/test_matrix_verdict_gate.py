@@ -348,6 +348,13 @@ DEGRADED_NEEDS = {
 }
 
 
+def positive_evidence_needs(count: int) -> tuple[dict, list[dict]]:
+    """One `test` aggregate with `count` unassigned macOS legs and no other problems."""
+    needs = {"changes": leg("success"), "test": leg("abandoned")}
+    run_jobs = [queued_leg(f"test (macos-latest, 3.{8 + index})", wait=900 + index) for index in range(count)]
+    return needs, run_jobs
+
+
 def test_a_macos_failure_is_never_excused_even_beside_valid_queue_timeouts(gate):
     """Two legitimate queue timeouts do not launder a sibling leg that really failed."""
     run_jobs = [
@@ -535,29 +542,110 @@ def test_missing_jobs_evidence_fails_closed(gate, capsys):
     assert "fail closed" in stdout
 
 
-def test_degraded_streak_circuit_breaker(gate, capsys):
-    """Three consecutive warnings are tolerated; five consecutive ones break the circuit."""
+@pytest.mark.parametrize(
+    "streak,budget",
+    [(0, None), (2, None), (3, 4), (4, 3), (5, 2), (7, 2)],
+)
+def test_exemption_budget_decreases_to_a_floor(gate, streak, budget):
+    """The budget shrinks with the streak but never below two positive-evidence legs."""
+    assert gate.exemption_budget(streak) == budget
+
+
+def test_streak_five_allows_two_positive_legs_and_a_downstream_skip(gate, capsys, monkeypatch, tmp_path):
+    """The floor of two keeps a PR with 1-2 flaky macOS cells from deadlocking."""
+    needs = {
+        "changes": leg("success"),
+        "build": leg("abandoned"),
+        "release-wheels": leg("abandoned"),
+        "compliance-report": leg("skipped"),
+    }
+    run_jobs = [
+        queued_leg("build (macos-latest)", wait=910),
+        queued_leg("release wheel recipe (macos-latest)", wait=920),
+    ]
+    result = gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=5)
+    assert result.status == "DEGRADED", result
+    assert result.problems == []
+    assert len(result.exemptions) == 3
+    assert sum(1 for item in result.exemptions if item.queue_seconds > 0) == 2
+
+    jobs_file = tmp_path / "two_positive_legs.json"
+    jobs_file.write_text(json.dumps(run_jobs), encoding="utf-8")
+    summary_path = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary_path))
+    code = gate.main(
+        ["x", "--json", json.dumps(needs), "--jobs-file", str(jobs_file), "--history", "5", "--run-id", "51315265395"]
+    )
+    assert code == 0
+    stdout = capsys.readouterr().out
+    assert "matrix verdict: DEGRADED (3 leg(s) exempted, 0 problem(s))" in stdout
+    assert "consecutive DEGRADED 6; exemption budget 2 macOS leg(s)" in stdout
+    assert "::warning title=CI DEGRADED::" in stdout
+    assert "(pj)" in stdout
+    assert "GREEN" not in stdout
+    summary = summary_path.read_text(encoding="utf-8")
+    assert "consecutive DEGRADED verdicts: 6" in summary
+    assert "exemption budget 2 positive-evidence macOS leg(s)" in summary
+    assert "(pj)" in summary
+    assert "GREEN" not in summary
+
+
+def test_streak_five_refuses_three_positive_legs(gate, capsys):
+    """Three positive-evidence legs exceed the streak-5 floor of two."""
     data = fixture()
     needs, run_jobs = data["needs"], data["run_jobs"]
-    assert gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=4).status == "DEGRADED"
-    breaker = gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=gate.MAX_CONSECUTIVE_DEGRADED)
-    assert breaker.status == "RED"
-    assert breaker.exemptions == []
-    assert any("circuit breaker" in problem for problem in breaker.problems)
-    assert (
-        gate.main(
-            [
-                "x",
-                "--json",
-                json.dumps(needs),
-                "--jobs-file",
-                str(FIXTURE_PATH),
-                "--history",
-                "5",
-            ]
-        )
-        == 1
+    result = gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=5)
+    assert result.status == "RED", result
+    assert result.exemptions == []
+    assert result.problems == ["exemption budget exhausted: 3 positive-evidence macOS legs exceed budget 2 at streak 5"]
+    code = gate.main(
+        [
+            "x",
+            "--json",
+            json.dumps(needs),
+            "--jobs-file",
+            str(FIXTURE_PATH),
+            "--history",
+            "5",
+            "--run-id",
+            "51203500906",
+        ]
     )
+    assert code == 1
+    stdout = capsys.readouterr().out
+    assert "matrix verdict: RED" in stdout
+    assert "exemption budget exhausted: 3 positive-evidence macOS legs exceed budget 2 at streak 5" in stdout
+    assert "GREEN" not in stdout
+
+
+@pytest.mark.parametrize("streak,count", [(4, 3), (3, 4), (0, 5), (2, 5)])
+def test_progressive_budget_accepts_exact_bounds(gate, streak, count):
+    """A streak's full budget is still DEGRADED; an unbounded streak never charges it."""
+    needs, run_jobs = positive_evidence_needs(count)
+    result = gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=streak)
+    assert result.status == "DEGRADED", result
+    assert result.problems == []
+    assert len(result.exemptions) == count
+
+
+@pytest.mark.parametrize("streak,count,budget", [(5, 3, 2), (7, 3, 2), (4, 4, 3), (3, 5, 4)])
+def test_progressive_budget_refuses_over_budget(gate, streak, count, budget):
+    """One positive-evidence leg past the budget is RED and clears the exemptions."""
+    needs, run_jobs = positive_evidence_needs(count)
+    result = gate.classify(needs, run_jobs=run_jobs, degraded_streak_count=streak)
+    assert result.status == "RED", result
+    assert result.exemptions == []
+    assert result.problems == [
+        f"exemption budget exhausted: {count} positive-evidence macOS legs exceed budget {budget} at streak {streak}"
+    ]
+
+
+def test_garbled_history_fails_closed(gate, capsys, monkeypatch):
+    """An unreadable `$DEGRADED_STREAK` is a RED refusal, never an unbounded budget."""
+    needs, _ = positive_evidence_needs(5)
+    monkeypatch.setenv("DEGRADED_STREAK", "not-a-number")
+    code = gate.main(["x", "--json", json.dumps(needs)])
+    assert code == 1
     assert "matrix verdict: RED" in capsys.readouterr().out
 
 
@@ -577,7 +665,7 @@ def test_wiring_and_immutable_strict_contract(gate):
     body = fan_in_body(text)
     assert "actions: read" in body, "the verdict job cannot paginate run jobs without actions: read"
     assert "GH_TOKEN: ${{ github.token }}" in body, "gh needs GH_TOKEN"
-    assert "Measure consecutive DEGRADED verdicts" in body, "the streak circuit breaker is not wired"
+    assert "Measure consecutive DEGRADED verdicts" in body, "the streak measurement is not wired"
     assert "DEGRADED_STREAK=" in body and "$GITHUB_ENV" in body, "the streak is not exported to the verdict"
     assert '--history "$DEGRADED_STREAK"' in body, "the verdict ignores the measured streak"
     assert "toJSON(needs)" in body

@@ -82,7 +82,8 @@ status: new
   （`release-wheels` 后的 `compliance-report`，`build` 后的 `test` 与 `wheel-smoke`）；检查以
   `success` 解锁合并，同时输出显式 `DEGRADED` 审计表与 `::warning`，绝不宣称 GREEN。
   `ACCEPTED = ("success",)` 与严格 `verdict()` 基线不变：真 failure、无正证据或短时取消、
-  Linux/Windows 取消一律 RED；连续 3 次告警、5 次熔断。本次不改版本。
+  Linux/Windows 取消一律 RED；连续 DEGRADED 改为渐进式豁免预算（streak 3→4、4→3、≥5→2 保底，
+  仅正证据 macOS leg 计数，超出预算才 RED），取代曾令 PR #892 九轮重跑死锁的硬熔断。本次不改版本。
 - **fuzz 轮次现在如实报告执行量、展示 libFuzzer 统计并跑满预算** —— `scripts/fuzz_rounds.sh`
   此前在仅跑 1 个 clean 轮后就打印 `no crash in 3 round(s)`、丢弃 clean 轮日志并 `break`，使最需要
   灵敏度的干净期只消耗三分之一预算，而有 crash 的 run 却跑满全部轮次。现在末行报告真实执行轮数与
