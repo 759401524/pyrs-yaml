@@ -16742,3 +16742,44 @@ verdict; the progressive budget is a ramp-down while capacity is scarce, not an 
 tolerance. Then remove the exemption path and restore the strict verdict as the only merge answer.
 No `.ci/quality-holes.json` entry is added: this ledger section is the record, and
 `scripts/quality_matrix.py` cross-checks that file in both directions.
+
+### (pk) memory-safety layer 4 stays bounded debt: memchr cannot reach 11->6 (2026-12-24)
+
+The user opened a charter to evaluate replacing the five hand-written SSE2 `_mm_loadu_si128`
+loads (`pyrs-json` parser/writer, `pyrs-toml` parser/writer) with `memchr`, reducing the declared
+unsafe surface from 11 to 6 while keeping the five TOML pointer-alias descents and the opt-in
+mmap. `.workbuddy/sse2-convergence-charter.md` records the full analysis and the OQ1-OQ6
+decisions; the user closed the layer as NO-GO, so no code, manifest, contract or lockfile changed.
+
+**Why the target was falsified.** `memchr` 2.8.3's public stable API searches 1, 2 or 3 discrete
+bytes (`memchr`/`memchr2`/`memchr3`), while four of the five scanners have a stop set of 32-35
+bytes containing a C0 or DEL range predicate (`b < 0x20`, `b <= 0x1f`, `0x7f`). Only
+`pyrs-toml/parser.rs:257 next_cr` (`{0x0d}`) maps 1:1. The original 11->6 goal is therefore
+unreachable through `memchr` without a predicate scanner of our own, which would reintroduce the
+unsafe or performance risk the charter was meant to remove.
+
+**Dependency and property cost.** `memchr 2.8.3` is already in `Cargo.lock:626-630` as an
+indirect dependency with zero direct declarations, so promoting it adds no package or checksum.
+But `cargo tree --locked -e features -i memchr --workspace` shows `memchr/std` and `alloc` unified
+on by `serde_json`/`regex`/`aho-corasick`, which activates `is_x86_feature_detected!("avx2")` and
+the atomic ifunc in host builds; `thumbv7em-none-eabi --no-default-features` would gain memchr for
+the first time. The property recorded at `:7733` ("no `is_x86_feature_detected!`, and no `std` -
+both crates stay `no_std`") holds for our own crates and SSE2 baseline, and would no longer hold
+for the host binary. `AGENTS.md:227` requires asking before a new external dependency; the
+cost of one direct dependency edge for one unsafe reduction was not approved.
+
+**Measured performance envelope.** `scripts/ir_gate.py` enforces a 0.5% instruction-count
+tolerance (`.ci/ir-baseline.json:175`) in both directions; CodSpeed simulation cannot reproduce
+sub-10% effects and `.ci/perf-snapshot.json` is a documentation snapshot. `next_cr` on
+`MEDIUM_TOML` (292 B, zero CR) estimates +0.033% of `from_toml_medium`, inside the budget, but
+`body_end_sse2::<true>` estimates 0.36-0.72% of `from_json5_medium` from two memchr passes with
+no gain, and the four 32-35 byte sets would scale call overhead per string and cross the line.
+`portable_simd` remains unstable at the MSRV 1.96 (rustc 1.100 confirmed E0554).
+
+**Decision and exit conditions.** Keep all 11 unsafe blocks in `.ci/memory-boundary.json`
+(5 `sse2-loadu`, 5 `pointer-alias`, 1 `mmap`), 4 invariants, the bidirectional drift probe, the
+per-offset differential tests and the 5 targeted Miri tests. Reopen only if `memchr` publishes a
+stable arbitrary byte-class predicate API (>3 bytes), or `portable_simd` stabilises at the MSRV;
+any future prototype must clear the unchanged IR gate without touching its tolerance. One
+separate coverage improvement was noted but not bundled: `tests/test_memory_boundary.py:217`
+`MIRI_TESTS` omits `parses_dotted_keys`, which pins the remaining TOML pointer-alias descents.
