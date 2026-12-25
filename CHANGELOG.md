@@ -9,6 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Localized license pages now link to the renamed repository** — the eight MIT/Apache links
+  in `docs/{en,zh,ja,ko}/license.md` still pointed at the pre-rename account; they now use
+  `Malone-Dev-X`, matching the rest of the tree. `tests/test_repository_links.py` rejects old
+  repository and documentation URLs in tracked text files and checks the four license mirrors.
+  No version bump in this change.
+
 - **Repository and documentation links follow the renamed GitHub account** — all repository,
   badge, docs, CodSpeed and zread URLs now point to `Malone-Dev-X`; the old documentation
   domain returns 404. Historical GitHub actor names and the author email are unchanged.

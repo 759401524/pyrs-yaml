@@ -20,6 +20,11 @@ status: new
 
 #### 新增
 
+- **本地化许可证页面链接已指向改名后的仓库** —— `docs/{en,zh,ja,ko}/license.md` 中的 8 条
+  MIT/Apache 链接此前仍指向改名前的账号，现统一为 `Malone-Dev-X`，与树内其余链接一致。
+  `tests/test_repository_links.py` 检查所有受跟踪文本文件中的旧仓库/文档 URL，并校验四份
+  许可证镜像。本次不改版本。
+
 - **仓库与文档链接迁移至新的 GitHub 账号** —— 所有仓库、徽章、文档、CodSpeed 与 zread 链接
   现指向 `Malone-Dev-X`；旧文档域名已返回 404。历史 GitHub actor 名与作者邮箱保持不变。
   本次不改版本。

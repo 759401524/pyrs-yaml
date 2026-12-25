@@ -1,11 +1,11 @@
 """Repository URLs follow the renamed GitHub account, in every localized page.
 
-The rename to `Malone-Dev-X` updated 35 files, but the four `docs/*/license.md` pages kept
-`github.com/MuLong/pyrs-yaml` links to the two license files. GitHub redirects those URLs, so
-no check failed and the changelog's claim that all repository URLs point to the new account was
-false. This test derives the forbidden shapes from the old owner/domain and checks every tracked
-text file, so another missed mirror reddens the suite instead of silently relying on a redirect.
-Author names and copyright lines still say `MuLong` by decision; only URLs are constrained.
+The rename to `Malone-Dev-X` updated 35 files, but the four `docs/*/license.md` pages kept links
+to the previous account's repository. GitHub redirects those URLs, so no check failed and the
+changelog's claim that all repository URLs point to the new account was false. This test derives
+the forbidden shapes from the old owner/domain and checks every tracked text file, so another
+missed mirror reddens the suite instead of silently relying on a redirect. Author names and
+copyright lines still say `MuLong` by decision; only URLs are constrained.
 """
 
 from __future__ import annotations
@@ -15,8 +15,10 @@ import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-OLD_REPO_URL = re.compile(r"github\.com/MuLong/pyrs-yaml(?:/|\b)", re.IGNORECASE)
-OLD_DOCS_URL = re.compile(r"MuLong\.github\.io/pyrs-yaml(?:/|\b)", re.IGNORECASE)
+# Built from fragments so the forbidden literal does not appear in this file and match itself.
+OLD_ACCOUNT = "".join(("Mu", "Long"))
+OLD_REPO_URL = re.compile(r"github\.com/" + OLD_ACCOUNT + r"/pyrs-yaml(?:/|\b)", re.IGNORECASE)
+OLD_DOCS_URL = re.compile(OLD_ACCOUNT + r"\.github\.io/pyrs-yaml(?:/|\b)", re.IGNORECASE)
 CANONICAL_REPO = "https://github.com/Malone-Dev-X/pyrs-yaml"
 LICENSE_PAGES = [REPO_ROOT / "docs" / lang / "license.md" for lang in ("en", "zh", "ja", "ko")]
 
