@@ -16788,10 +16788,11 @@ separate coverage improvement was noted but not bundled: `tests/test_memory_boun
 
 On 2026-12-10 Trail of Bits and OpenAI jointly disclosed five unfixed CVEs in `ijl/orjson`
 affecting releases through `3.13.0`, covering `3.13.0` in our `uv.lock` for py3.10-3.13 and
-`3.11.5` for py3.9. Upstream coordination ran 103 days without a fix; the GitHub Advisory DB
-carries six GHSA entries (the five new CVEs plus `CVE-2025-67221`), all with
-`patched_versions: None`. `ijl/orjson` has closed its issue tracker and discussions, so there is
-no upstream issue to follow for a fix.
+`3.11.5` for py3.9. Upstream coordination ran 103 days without a fix; the five GHSA entries for
+those CVEs all have `patched_versions: None`, while the sixth, `GHSA-hx9q-6w63-j58v`
+(`CVE-2025-67221`), is patched in `3.11.6` but still affects our py3.9 lock at `3.11.5`.
+`ijl/orjson` has closed its issue tracker and discussions, so there is no upstream issue to
+follow for a fix.
 
 **Our use and judgement.** `orjson` is an optional dev / crosslib dependency, never a runtime
 dependency of the shipped package. `pyproject.toml:91` caps it at `python_version < '3.14'`
