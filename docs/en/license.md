@@ -10,8 +10,8 @@ status: new
 
 pyrs-yaml is dual-licensed under either:
 
-- [MIT License](https://github.com/MuLong/pyrs-yaml/blob/main/LICENSE-MIT)
-- [Apache License, Version 2.0](https://github.com/MuLong/pyrs-yaml/blob/main/LICENSE-APACHE)
+- [MIT License](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/LICENSE-MIT)
+- [Apache License, Version 2.0](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/LICENSE-APACHE)
 
 at your option.
 

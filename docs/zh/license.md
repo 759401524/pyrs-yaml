@@ -11,8 +11,8 @@ status: new
 
 pyrs-yaml 采用双许可模式，您可任选其一：
 
-- [MIT 许可证](https://github.com/MuLong/pyrs-yaml/blob/main/LICENSE-MIT)
-- [Apache 许可证, Version 2.0](https://github.com/MuLong/pyrs-yaml/blob/main/LICENSE-APACHE)
+- [MIT 许可证](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/LICENSE-MIT)
+- [Apache 许可证, Version 2.0](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/LICENSE-APACHE)
 
 由您选择。
 

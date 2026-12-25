@@ -11,8 +11,8 @@ status: new
 
 pyrs-yaml은 다음 중 하나에 따라 듀얼 라이선스가 적용됩니다:
 
-- [MIT License](https://github.com/MuLong/pyrs-yaml/blob/main/LICENSE-MIT)
-- [Apache License, Version 2.0](https://github.com/MuLong/pyrs-yaml/blob/main/LICENSE-APACHE)
+- [MIT License](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/LICENSE-MIT)
+- [Apache License, Version 2.0](https://github.com/Malone-Dev-X/pyrs-yaml/blob/main/LICENSE-APACHE)
 
 사용자가 선택할 수 있습니다.
 
