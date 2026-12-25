@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.20.3] — 2026-12-25
+
+<details markdown="1">
+<summary>INI and XML write-back · memory-safety boundary · fuzz and CI fixes</summary>
+<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
+
 ### Added
 
 - **Localized license pages now link to the renamed repository** — the eight MIT/Apache links
@@ -245,6 +251,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   where the `?` follows a non-blank and the existing run check already refuses it; a genuinely
   quoted key still closes before the sigil and is skipped as before. The trailing CR of the found
   input is incidental — the pure-LF spelling drifts too and the CRLF spelling settles.
+
+</details>
 
 ## [v0.20.2] — 2026-12-15
 

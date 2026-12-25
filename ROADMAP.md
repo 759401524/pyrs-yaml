@@ -48,6 +48,7 @@ representation; the four others are exchange spokes. `pyq` exposes the same matr
 
 | Version | Date | Changelog |
 |---------|------|-----------|
+| v0.20.3 | 2026-12-25 | [CHANGELOG.md §[0.20.3]](CHANGELOG.md#v0203--2026-12-25) |
 | v0.20.2 | 2026-12-15 | [CHANGELOG.md §[0.20.2]](CHANGELOG.md#v0202--2026-12-15) |
 | v0.20.1 | 2026-12-15 | [CHANGELOG.md §[0.20.1]](CHANGELOG.md#v0201--2026-12-15) |
 | v0.20.0 | 2026-12-05 | [CHANGELOG.md §[0.20.0]](CHANGELOG.md#v0200--2026-12-05) |
@@ -135,7 +136,7 @@ is why it is absent from the table a reader uses to find one.
 
 ## Planned
 
-No scope is open for v0.20.3. A milestone scope is written at a milestone review; when it ships,
+No scope is open for v0.20.4. A milestone scope is written at a milestone review; when it ships,
 its entries move to `CHANGELOG.md` and its table to the ledger. Only an undecided choice with a
 live trigger belongs here.
 

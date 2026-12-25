@@ -1,6 +1,6 @@
 [package]
 name = "pyrs-yaml"
-version = "0.20.2"
+version = "0.20.3"
 edition = "2024"
 rust-version = "1.96"
 description = "High-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and read-only XML with perfect round-trip support"
@@ -24,7 +24,7 @@ pyrs-yaml-core = { path = "../pyrs-yaml-core" }
 pyrs-json = { path = "../pyrs-json" }
 pyrs-toml = { path = "../pyrs-toml" }
 pyrs-csv = { path = "../pyrs-csv" }
-pyrs-ini = { path = "../pyrs-ini", version = "0.20.2" }
+pyrs-ini = { path = "../pyrs-ini", version = "0.20.3" }
 pyrs-xml = { path = "../pyrs-xml" }
 pyo3 = { version = "0.29.2", features = ["experimental-inspect", "abi3-py38", "abi3t", "abi3t-py315"] }
 indexmap = "2.7"

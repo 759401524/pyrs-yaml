@@ -18,6 +18,11 @@ status: new
 
 ### [Unreleased]
 
+### [v0.20.3] — 2026-12-25
+
+<details markdown="1">
+<summary>INI 与 XML 写回 · 内存安全边界契约 · fuzz、CI 与链接修复</summary>
+
 #### 新增
 
 - **本地化许可证页面链接已指向改名后的仓库** —— `docs/{en,zh,ja,ko}/license.md` 中的 8 条
@@ -208,6 +213,8 @@ status: new
   crash-354b3046）。这是 issue #810 bug B 的同族情形——那一例的 `?` 跟在非空白字符之后，
   既有 run check 已将其拒绝；真正带引号的键仍在 sigil 之前闭合，行为保持不变。原输入末尾的
   CR 只是诱因：纯 LF 写法同样漂移，CRLF 写法反而收敛。
+
+</details>
 
 ### [v0.20.2] — 2026-12-15
 
