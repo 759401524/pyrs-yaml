@@ -16829,3 +16829,17 @@ any code: there is no patched version to upgrade to. Migrating to `meteorjson` w
 and rejected because the gain does not justify another cap edge; it remains an option in the
 2027-05-31 maintenance window. Close this blind spot when upstream publishes a fixed `orjson`
 release (then bump the lockfile) or when we drop the `orjson` dependency altogether.
+
+### (pm) v0.20.3 ships the accumulated Unreleased block on the planned patch number (2026-12-25)
+
+The ROADMAP had no scope open for `v0.20.3`, so the maintainer chose that patch number rather than
+opening a new minor line, even though the 27 Unreleased entries include the INI and XML write-back
+contracts `(og)` and `(oe)` plus the measured memory-safety boundary. No version in the 0.x
+line promises
+semantic compatibility across patches, and the release notes describe every addition explicitly in
+all five changelogs; `<!-- released-formats: ... -->` now includes INI alongside the other seven
+families, matching the README and `FORMAT_ROWS`. The release commit bumps the twelve workspace
+crates plus both lockfiles and the four `__version__` doc mirrors, folds the released block in all
+five changelogs, and adds the ROADMAP row. No instruction-count baseline was regenerated and no
+compiler pin moved: the release toolchain check and every gate passed against the committed
+baseline, so no drift was accepted.
