@@ -16783,3 +16783,46 @@ stable arbitrary byte-class predicate API (>3 bytes), or `portable_simd` stabili
 any future prototype must clear the unchanged IR gate without touching its tolerance. One
 separate coverage improvement was noted but not bundled: `tests/test_memory_boundary.py:217`
 `MIRI_TESTS` omits `parses_dotted_keys`, which pins the remaining TOML pointer-alias descents.
+
+### (pl) orjson oracle CVE blind spot recorded, dev-only with no upstream patch (2026-12-24)
+
+On 2026-12-10 Trail of Bits and OpenAI jointly disclosed five unfixed CVEs in `ijl/orjson`
+affecting releases through `3.13.0`, covering `3.13.0` in our `uv.lock` for py3.10-3.13 and
+`3.11.5` for py3.9. Upstream coordination ran 103 days without a fix; the GitHub Advisory DB
+carries six GHSA entries (the five new CVEs plus `CVE-2025-67221`), all with
+`patched_versions: None`. `ijl/orjson` has closed its issue tracker and discussions, so there is
+no upstream issue to follow for a fix.
+
+**Our use and judgement.** `orjson` is an optional dev / crosslib dependency, never a runtime
+dependency of the shipped package. `pyproject.toml:91` caps it at `python_version < '3.14'`
+because no 3.14t wheel exists. `tests/test_json_crosslib.py` uses `orjson.loads` as a strict
+RFC 8259 JSON oracle, and `tests/test_benchmark_crosslib.py` uses `orjson.loads` and
+`orjson.dumps` on fixed data for performance comparison only.
+
+**The single theoretical blind spot: `CVE-2026-111182`** (JSON Key Substitution Through Hash
+Collisions, high). `orjson.loads` caches object keys with a weak hash that persists across
+calls, so the "external authority" oracle has a correctness flaw of its own. Mitigations: every
+corpus key is a fixed short literal (`a`, `b`, `k`), not attacker-controlled, so collisions
+cannot be constructed; and `test_load_json_matches_the_stdlib_reader` cross-checks the same
+corpus against a second oracle, stdlib `json.loads(parse_constant=_refuse_non_rfc8259)`. A
+one-sided substitution would therefore appear as a one-sided test failure, never as a false
+pass of `pyrs_yaml.load_json`. Recorded as a known theoretical blind spot; no code change.
+
+**The four other newly disclosed CVEs do not trigger.** `CVE-2026-111186`,
+`CVE-2026-120505` and `CVE-2026-120506` are dumps-side heap out-of-bounds issues; our only
+`orjson.dumps` calls are fixed-data benchmark peers with no correctness assertion.
+`CVE-2026-111189` is a use-after-free of a freed `memoryview`; we exclusively call
+`orjson.loads(str)` and never pass a `memoryview`. The sixth advisory, `CVE-2025-67221`, is a
+deep-recursion issue in `dumps` affecting only the `3.11.5` locked for py3.9 and was fixed
+upstream in `3.11.6`.
+
+**Dependabot alert filing.** The `uv` entry in `.github/dependabot.yml` watches `uv.lock`, so
+the GitHub Security panel may show up to six unpatched GHSA alerts for `orjson`. Each is
+triaged as "assessed: dev-only / no upstream patch / our usage does not trigger", and none
+blocks merges. CI has no `pip-audit`-style gate.
+
+**Decision and exit conditions.** Do not change `pyproject.toml`, `uv.lock`, the `<3.14` cap or
+any code: there is no patched version to upgrade to. Migrating to `meteorjson` was considered
+and rejected because the gain does not justify another cap edge; it remains an option in the
+2027-05-31 maintenance window. Close this blind spot when upstream publishes a fixed `orjson`
+release (then bump the lockfile) or when we drop the `orjson` dependency altogether.
