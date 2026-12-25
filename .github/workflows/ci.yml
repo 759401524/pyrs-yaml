@@ -1067,7 +1067,8 @@ jobs:
 
       # Count how many immediately preceding completed PR runs of this workflow ended DEGRADED,
       # skipping the current run. `DEGRADED_STREAK` is the *prior* streak the verdict compares
-      # against `MAX_CONSECUTIVE_DEGRADED` (3 warnings, 5 circuit breaker). The verdict job's log
+      # against `exemption_budget(streak)` (prior streak < 3 unbounded; 3 -> 4, 4 -> 3,
+      # >= 5 -> 2 positive-evidence macOS legs; exceeding the budget is RED). The verdict job's log
       # is authoritative here: `$GITHUB_STEP_SUMMARY` is not reliably exposed through the
       # check-runs API, while `matrix verdict: DEGRADED` is always printed to stdout. A measurement
       # failure writes 0 with a warning instead of failing the job: the verdict must still stand or
