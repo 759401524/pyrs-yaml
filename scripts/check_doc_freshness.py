@@ -13,25 +13,31 @@ prose:
     <!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->        (both READMEs)
     <!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, XML -->  (latest release block)
 
-Four rules, each a relation between a declaration and a derived truth:
+Five rules, each a relation between a declaration and a derived truth:
 
 1. The format families named in both READMEs equal the families the code owns. The truth source is
    `scripts/quality_matrix.py:FORMAT_ROWS`, filtered to real format engines (a crate plus either a
-   cross-library reader or the explicit `outward_format` flag for a shipped reader-only format;
-   the two capability rows are excluded) and expanded to the dialect names the docs use. A new
-   engine that lands without a README update reddens the gate.
+   cross-library reader or the explicit `outward_format` flag for a shipped engine with no
+   cross-library reader; the two capability rows are excluded) and expanded to the dialect names
+   the docs use. A new engine that lands without a README update reddens the gate.
 2. The families in the latest release block explain every family the README advertises. A README
    may never claim a format no release shipped, and every released engine must be named once.
 3. `ROADMAP.md` does not carry a shipped format as pending scope. The `## Planned` section may keep
    a historical "Shipped in vX.Y.Z" record, but a row whose text marks a released family as
-   `In progress` / `In progress` / a not-yet state is stale. The `No scope is open for vX.Y.Z` line
-   must name a version at least as new as the latest released version.
+   `In progress` / a not-yet state is stale. The `No scope is open for vX.Y.Z` line must name a
+   version at least as new as the latest released version.
 4. The storefront descriptions — PyPI (`pyproject.toml`), the docs site (`zensical.toml`), the
    crate (`crates/pyrs-yaml/Cargo.toml`), the Rust crate doc and the Python package docstring —
    name every family the code owns. These are prose, not markers, so the checker extracts each
    description and requires the canonical spelling of every owned family to appear in it. The
    family set is still derived from `FORMAT_ROWS`; only the files that carry a storefront are
    enumerated, and a missing or unreadable one is a refusal, not a pass.
+5. The outward capability claims agree with `FORMAT_ROWS.writer` for every family that owns a
+   writer. The five storefronts, the two READMEs and the four-locale home and architecture pages
+   may not call a `writer=True` family read-only or writerless, and each page that names a writer
+   family must carry a positive bidirectional claim. v0.20.3 shipped `to_ini` / `to_xml` while
+   these pages still said "read-only INI and read-only XML" under all four earlier rules; this
+   rule closes that contradiction without hand-listing any format family.
 
 Exit codes follow the house convention: 0 = every declaration matches its truth source; 1 = a
 stale declaration; 2 = the checker could not measure (a marker is missing, a source is unreadable,
@@ -74,9 +80,33 @@ FAMILY_ALIASES = {
     "ini": "ini",
 }
 # A row is a format engine when it owns a crate and either a cross-library reader or the explicit
-# `outward_format` flag (INI ships as read-only and owns no crosslib module). Rows predating the flag
-# keep the crate + crosslib test; the two capability rows have no crate and stay excluded.
+# `outward_format` flag (INI owns no crosslib module). Rows predating the flag keep the crate +
+# crosslib test; the two capability rows have no crate and stay excluded.
 PENDING_WORDS = re.compile(r"\b(?:in progress|not started|planned|upcoming|slice\s*\d+|todo)\b", re.I)
+
+# R5: the outward capability surface. The five storefronts are the same files rule 4 reads, plus
+# the two READMEs and the four-locale home and architecture pages — every place a reader is told
+# what the library can write. `FORMAT_ROWS.writer` is the truth source, so no family name is
+# hard-coded here.
+LOCALES = ("en", "zh", "ja", "ko")
+BIDIRECTIONAL = re.compile(
+    r"\b(?:bidirectional|two-way|write-back|writes back)\b|双向|双方向|書き戻し|양방향|쓰기 복원|读写",
+    re.I,
+)
+READONLY_BEFORE = re.compile(
+    r"(?:read[ -]?only|只读|読み取り専用|읽기 전용)\s*(?:the\s+)?"
+    r"(?<![a-z0-9])(?P<family>[a-z0-9/]+)"
+)
+READONLY_AFTER = (
+    r"(?P<family>{pattern})[^.!?\u3002\uff01\uff1f;\n]{{0,40}}"
+    r"(?:is read[- ]only|只读|は読み取り専用|은 읽기 전용|는 읽기 전용)"
+)
+NO_WRITER = (
+    r"(?P<family>{pattern})[^.!?\u3002\uff01\uff1f;\n]{{0,90}}"
+    r"(?:has no writer|with no writer|without a writer|no writer in this slice|no writer|"
+    r"没有写入器|无写入器|にはライターがなく|にはライターがない|에는 기록기가 없)"
+)
+NO_TO_VERB = re.compile(r"(?:本切片无|没有|no|without)\s*`(?:to[_-](?P<family>[a-z0-9_]+))`")
 
 # Storefront prose that tells a reader what the library parses. Each entry names the file and a
 # regex whose first group is the description text to inspect. Marker-based rules above compare
@@ -94,6 +124,13 @@ FACE_DESCRIPTIONS = (
 # Canonical outward spellings per family, the inverse of FAMILY_ALIASES. A storefront must name
 # at least one spelling of every family; `CSV/TSV` therefore satisfies both csv and tsv readers.
 FACE_PATHS = tuple(rel for rel, _, _ in FACE_DESCRIPTIONS)
+CAPABILITY_PATHS = (
+    *FACE_PATHS,
+    "README.md",
+    "README.zh-CN.md",
+    *(f"docs/{locale}/index.md" for locale in LOCALES),
+    *(f"docs/{locale}/contributing/architecture.md" for locale in LOCALES),
+)
 
 FAMILY_SPELLINGS: dict[str, tuple[str, ...]] = {}
 for _spelling, _family in FAMILY_ALIASES.items():
@@ -139,6 +176,67 @@ def owned_families(root: pathlib.Path) -> set[str]:
     if not families:
         raise RuntimeError("FORMAT_ROWS yielded no format families")
     return families
+
+
+def writer_families(root: pathlib.Path) -> set[str]:
+    """The format families whose `FORMAT_ROWS` row declares `writer=True`.
+
+    Derived on every run rather than transcribed into a list: a new engine with a writer inherits
+    the capability contract, and a writer that is switched off stops demanding a bidirectional
+    claim. Capability rows (`writer=False`) are excluded by the flag itself.
+    """
+    matrix = load_matrix_module(root)
+    rows = getattr(matrix, "FORMAT_ROWS", None)
+    if not rows:
+        raise RuntimeError("quality_matrix.py exposes no FORMAT_ROWS")
+    families: set[str] = set()
+    for row in rows:
+        if not getattr(row, "crate", None) or not getattr(row, "writer", True):
+            continue
+        stem = row.crosslib_stem or getattr(row, "fragment", None)
+        if not stem:
+            raise RuntimeError(f"a FORMAT_ROWS row has no family stem: {row.label}")
+        families.add(FAMILY_ALIASES.get(stem, stem))
+    if not families:
+        raise RuntimeError("FORMAT_ROWS yielded no writer families")
+    return families
+
+
+def family_regex(family: str) -> str:
+    """A boundary-safe matching pattern for every canonical spelling of one family."""
+    spellings = sorted(FAMILY_SPELLINGS.get(family, (family,)), key=len, reverse=True)
+    return r"(?<![a-z0-9])(?:" + "|".join(re.escape(spelling) for spelling in spellings) + r")(?![a-z0-9])"
+
+
+def capability_findings(root: pathlib.Path, writers: set[str]) -> list[str]:
+    """R5: no read-only/writerless qualifier on a writer family, and a positive bidirectional claim."""
+    findings: list[str] = []
+    for rel in CAPABILITY_PATHS:
+        path = root / rel
+        if not path.is_file():
+            raise RuntimeError(f"{rel} is missing")
+        low = path.read_text(encoding="utf-8").lower()
+        named = sorted(family for family in writers if re.search(family_regex(family), low))
+        if not named:
+            continue
+        bad: set[str] = set()
+        for family in named:
+            pattern = family_regex(family)
+            if re.search(READONLY_AFTER.format(pattern=pattern), low):
+                bad.add(f"{family} is called read-only")
+            if re.search(NO_WRITER.format(pattern=pattern), low):
+                bad.add(f"{family} is said to have no writer")
+        for match in READONLY_BEFORE.finditer(low):
+            if match.group("family") in writers:
+                bad.add(f"{match.group('family')} is called read-only")
+        for match in NO_TO_VERB.finditer(low):
+            if match.group("family") in writers:
+                bad.add(f"{match.group('family')} is said to have no to_{match.group('family')} writer")
+        if bad:
+            findings.append(f"{rel} contradicts writer capabilities: {', '.join(sorted(bad))}")
+        if BIDIRECTIONAL.search(low) is None:
+            findings.append(f"{rel} omits a positive bidirectional claim for {named}")
+    return findings
 
 
 def parse_marker(text: str, pattern: re.Pattern[str]) -> set[str] | None:
@@ -263,6 +361,8 @@ def scan(root: pathlib.Path) -> list[str]:
         )
         if missing:
             findings.append(f"{rel} description omits shipped formats: {missing}")
+
+    findings.extend(capability_findings(root, writer_families(root)))
     return findings
 
 
@@ -280,13 +380,13 @@ def main(argv: list[str] | None = None) -> int:
         for finding in findings:
             print(f"  - {finding}", file=sys.stderr)
         print(
-            "Remedy: update the README/released-formats markers and the storefront descriptions\n"
-            "from FORMAT_ROWS and the latest release, and move any shipped format out of the\n"
-            "ROADMAP Planned table.",
+            "Remedy: update the README/released-formats markers, the storefront descriptions and\n"
+            "the outward capability claims from FORMAT_ROWS and the latest release, and move any\n"
+            "shipped format out of the ROADMAP Planned table.",
             file=sys.stderr,
         )
         return 1
-    print("OK: README, release, ROADMAP and storefront descriptions agree with the format engines in the tree")
+    print("OK: README, release, ROADMAP, storefront descriptions and writer capabilities agree with the tree")
     return 0
 
 

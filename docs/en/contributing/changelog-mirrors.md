@@ -8,7 +8,7 @@ status: new
 
 ## Changelog Mirrors
 
-The changelog has a special structure: `docs/{en,ja,ko,zh}/changelog.md` mirrors the root `CHANGELOG.md`, but the `[Unreleased]` section is **translated per locale** while historical entries remain English.
+The changelog has a special structure: root `CHANGELOG.md` is the canonical English source, and `docs/{en,ja,ko,zh}/changelog.md` mirrors it. All five mirrors **fully translate every published entry**, including `docs/en/changelog.md`; the `[Unreleased]` section is a write-first, translate-later workspace.
 
 ### Structural Parity
 
@@ -17,7 +17,7 @@ The guard script `scripts/check_changelog_mirrors.py` checks **structural parity
 ### Workflow
 
 1. Write the entry first in root `CHANGELOG.md` (English, canonical)
-2. Translate the same `[Unreleased]` entry into `docs/{zh,ja,ko}/changelog.md` (keep version headers like `## [Unreleased]` and `### Added` translated)
+2. Translate the same `[Unreleased]` entry into `docs/{en,zh,ja,ko}/changelog.md` (keep version headers like `## [Unreleased]` and `### Added` translated)
 3. Verify:
 
 ```bash title="Check mirror parity"
@@ -29,7 +29,7 @@ uv run python scripts/check_changelog_mirrors.py
 | Rule | Description |
 |------|-------------|
 | **Root is canonical** | `CHANGELOG.md` is the primary English source |
-| **Unreleased is translated** | Only the `[Unreleased]` section differs per locale |
-| **Historical is English** | All past version entries (`[v0.x.y]`) remain English in all mirrors |
-| **Never partial** | All 4 locales must be updated together before committing |
+| **Published entries are translated** | All five mirrors fully translate every published entry, including `docs/en/changelog.md` |
+| **Unreleased is a working draft** | Write in root first, then translate into all five mirrors before committing or cutting a release |
+| **Never partial** | All 5 mirrors must be updated together before committing |
 | **Headers stay** | Version headers (`## [Unreleased]`, `### Added`, etc.) must exist in every locale |

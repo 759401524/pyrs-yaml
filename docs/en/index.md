@@ -1,6 +1,6 @@
 ---
 title: pyrs-yaml
-description: Overview of pyrs-yaml, a high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and bidirectional XML with perfect round-trip support, built with Rust and PyO3.
+description: Overview of pyrs-yaml, a high-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, bidirectional INI and bidirectional XML with perfect round-trip support, built with Rust and PyO3.
 tags:
   - docs
 status: new
@@ -10,7 +10,7 @@ status: new
 
 ## pyrs-yaml
 
-**High-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and bidirectional XML with perfect round-trip support, built with Rust and PyO3.**
+**High-performance Python library for YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, bidirectional INI and bidirectional XML with perfect round-trip support, built with Rust and PyO3.**
 
 [:material-rocket-launch: Get Started :material-arrow-right:](quick-start.md){ .md-button .md-button--primary }
 [:material-code-braces: Browse API Reference](api/reference.md){ .md-button }
@@ -85,3 +85,6 @@ assert doc.to_yaml() == original
 | Serialize (small) | 0.04 ms | 2.2 ms | **55×** |
 | Serialize (medium) | 0.08 ms | 12.6 ms | **159×** |
 | Serialize (large) | 0.17 ms | 30.2 ms | **177×** |
+
+**Upgrading:** from v0.20.0/v0.20.1, check the v0.20.1 BREAKING `pyq --input json` migration and
+the v0.20.3 layered C0/C1/C2 INI/XML round-trip contract in [CHANGELOG.md](changelog.md).

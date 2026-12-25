@@ -1,7 +1,7 @@
 ---
 title: 아키텍처
 lang: ko-KR
-description: pyrs-yaml의 11개 크레이트 워크스페이스, 4개 의존 계층, YAML 허브를 중심으로 한 5개 엔진, 그리고 설명의 노후화를 막는 게이트.
+description: pyrs-yaml의 12개 크레이트 워크스페이스, 4개 의존 계층, YAML 허브를 중심으로 한 6개 엔진, 그리고 설명의 노후화를 막는 게이트.
 tags:
   - docs
 status: new
@@ -13,7 +13,7 @@ status: new
 
 pyrs-yaml는 PyO3 바인딩과 `pyq` CLI를 갖춘 순수 Rust 엔진 묶음입니다. YAML이 유일하게 편집
 가능한 허브이며, 다른 형식은 모두 텍스트를 허브로 투사했다가 다시 되돌리는 교환 스포크입니다.
-워크스페이스는 4개 계층에 속한 11개 크레이트로 이루어지고, 모든 의존성은 아래 방향만 가리킵니다.
+워크스페이스는 4개 계층에 속한 12개 크레이트로 이루어지고, 모든 의존성은 아래 방향만 가리킵니다.
 
 ### 네 계층
 
@@ -21,7 +21,7 @@ pyrs-yaml는 PyO3 바인딩과 `pyq` CLI를 갖춘 순수 Rust 엔진 묶음입�
   의존하지 않는 스칼라 규칙을 소유합니다.
 - **L1 — 이벤트.** `pyrs-event`가 생산자가 내보내고 빌더가 읽는 이벤트 어휘를 정의합니다.
 - **L2 — 엔진.** `pyrs-yaml-core`가 YAML 허브이고, `pyrs-json`, `pyrs-toml`, `pyrs-csv`,
-  `pyrs-xml`이 교환 스포크입니다.
+  `pyrs-ini`, `pyrs-xml`이 교환 스포크입니다.
 - **L3 — 가장자리.** `pyrs-yaml`이 Python 바인딩이고 `pyrs-yaml-cli`가 `pyq` 명령입니다.
 
 여기서 중요한 것은 방향뿐입니다. 한 계층은 바로 아래 계층을 사용할 수 있지만 그 반대는
@@ -32,7 +32,7 @@ pyrs-yaml는 PyO3 바인딩과 `pyq` CLI를 갖춘 순수 Rust 엔진 묶음입�
 ```mermaid title="네 계층, 한 방향"
 graph TB
     L3["L3 · 가장자리 — pyrs-yaml, pyrs-yaml-cli"]
-    L2["L2 · 엔진 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
+    L2["L2 · 엔진 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-ini, pyrs-xml"]
     L1["L1 · 이벤트 — pyrs-event"]
     L0["L0 · 어휘 — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
@@ -42,7 +42,7 @@ graph TB
 
 ## 워크스페이스 구조
 
-루트 `Cargo.toml`이 선언한 11개 멤버를 계층별로 묶은 표입니다.
+루트 `Cargo.toml`이 선언한 12개 멤버를 계층별로 묶은 표입니다.
 
 | 크레이트 | 계층 | 역할 |
 |:--|:--|:--|
@@ -75,7 +75,7 @@ AST는 `pyrs-ast`에 정의되어 있고 다른 곳에는 없습니다. `CustomN
 수 있습니다. `pyrs-event`는 이벤트 어휘를 정의하고 AST의 `ScalarStyle`과 `Tag`를 재사용합니다.
 그 덕분에 이벤트 생산자와 노드 빌더가 스칼라의 의미에 대해 같은 판단을 내릴 수 있습니다.
 
-## 다섯 엔진, 하나의 허브
+## 여섯 엔진, 하나의 허브
 
 | 엔진 | 크레이트 | 형식 | 역할 |
 |:--|:--|:--|:--|
@@ -83,19 +83,21 @@ AST는 `pyrs-ast`에 정의되어 있고 다른 곳에는 없습니다. `CustomN
 | JSON | `pyrs-json` | JSON, JSONC, JSON5 | 트리 없는 이벤트 생산자를 갖는 교환 스포크 |
 | TOML | `pyrs-toml` | TOML | 트리 없는 이벤트 생산자를 갖는 교환 스포크 |
 | CSV | `pyrs-csv` | CSV, TSV | 네이티브 교환 스포크 |
+| INI | `pyrs-ini` | INI | 양방향 교환 스포크 |
 | XML | `pyrs-xml` | XML | 양방향 교환 스포크 |
 
 허브는 파서, 왕복 직렬화기, 주석 보존 편집 프리미티브, 스플라이스 기반 텍스트 조립을
 소유합니다. 메모리 매핑 읽기 경로는 기본값이 아닌 선택적 기능입니다. 국제화 메시지와
 런타임 스키마 경로는 `std`에서만 동작합니다. CSV와 TSV는 각 엔진에서 네이티브로 처리하고,
-XML에는 기록기가 없으며, JSON과 TOML 엔진은 트리를 만들지 않고 이벤트를 내보내는
-생산자도 제공합니다.
+INI와 XML은 공유 AST 위의 양방향 교환 스포크이며, JSON과 TOML 엔진은 트리를 만들지 않고
+이벤트를 내보내는 생산자도 제공합니다.
 
-```mermaid title="편집 가능한 허브 하나, 교환 스포크 넷"
+```mermaid title="편집 가능한 허브 하나, 교환 스포크 다섯"
 graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML 허브"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
+    INI["pyrs-ini<br/>INI, 양방향"] --> HUB
     XML["pyrs-xml<br/>XML, 양방향"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]

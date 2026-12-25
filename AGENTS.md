@@ -258,7 +258,7 @@ Post-release verification (mandatory): confirm the deployed docs changelog shows
 
 ## Changelog Mirrors
 
-- **Root `CHANGELOG.md` is canonical English**. The 4 locale mirrors (`docs/{en,ja,ko,zh}/changelog.md`) share structural parity (same version headers, `[Unreleased]` present) but the Unreleased entry is translated per locale. Historical entries remain English in all mirrors.
+- **Root `CHANGELOG.md` is canonical English**. The 4 locale mirrors (`docs/{en,ja,ko,zh}/changelog.md`) share structural parity (same version headers, `[Unreleased]` present) and fully translate every published entry, including `docs/en/changelog.md`. `[Unreleased]` is a write-first, translate-later workspace: its entries are translated into all five mirrors before committing or cutting a release.
 - **Workflow**: update root first, then translate into each locale. Never commit partial updates.
 - **Guard**: `scripts/check_changelog_mirrors.py` checks structural parity (not verbatim equality) — use it before committing.
 

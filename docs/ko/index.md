@@ -1,7 +1,7 @@
 ---
 title: pyrs-yaml
 lang: ko-KR
-description: 높은 성능의 Python 라이브러리, YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, 읽기 전용 INI 및 양방향 XML 지원, 완벽한 순환 지원, Rust 및 PyO3로 구축됨
+description: 높은 성능의 Python 라이브러리, YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, 양방향 INI 및 양방향 XML 지원, 완벽한 순환 지원, Rust 및 PyO3로 구축됨
 tags:
   - docs
 status: new
@@ -11,7 +11,7 @@ status: new
 
 ## pyrs-yaml
 
-**높은 성능의 Python 라이브러리, YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, 읽기 전용 INI 및 양방향 XML 지원, 완벽한 순환 지원, Rust 및 PyO3로 구축됨**
+**높은 성능의 Python 라이브러리, YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, 양방향 INI 및 양방향 XML 지원, 완벽한 순환 지원, Rust 및 PyO3로 구축됨**
 
 [:material-rocket-launch: 시작하기 :material-arrow-right:](quick-start.md){ .md-button .md-button--primary }
 [:material-code-braces: API 참조](api/reference.md){ .md-button }
@@ -86,3 +86,6 @@ assert doc.to_yaml() == original
 | Serialize (small) | 0.04 ms | 2.2 ms | **55×** |
 | Serialize (medium) | 0.08 ms | 12.6 ms | **159×** |
 | Serialize (large) | 0.17 ms | 30.2 ms | **177×** |
+
+**업그레이드:** v0.20.0/v0.20.1에서 올라올 때는 v0.20.1의 BREAKING `pyq --input json` 변경과
+v0.20.3의 INI/XML 계층 C0/C1/C2 왕복 계약을 [CHANGELOG.md](changelog.md)에서 확인하십시오.

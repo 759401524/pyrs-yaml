@@ -226,7 +226,7 @@ pyq completion powershell > pyq.ps1                 # PowerShell
 | マルチドキュメント照会（`-A`：get/fmt/to-json） | ✅ | ✅ |
 | rename / move / frontmatter / `validate`（構文チェック） | ✅ | ✅ |
 | マルチドキュメント編集（`-A` 全編集コマンド、`to-json -A`） | ✅ | ✅ |
-| append / insert / diff / merge / to-csv / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
+| append / insert / diff / merge / to-csv / to-ini / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
 | JSON Schema 検証（`validate --schema`）、to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 両者とも同一のコア plan/splice エンジンでレイアウト保持編集を行います。

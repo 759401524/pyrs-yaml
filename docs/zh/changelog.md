@@ -18,6 +18,13 @@ status: new
 
 ### [Unreleased]
 
+#### 新增
+
+- **对外能力声明现由 `FORMAT_ROWS.writer` 派生** —— 五处 storefront、两份 README 与四语首页和架构页
+  均将 INI 与 XML 声明为双向，与 v0.20.3 已发布的 `to_ini` / `to_xml` 写入器一致。
+  `scripts/check_doc_freshness.py` 新增 R5 规则：禁止对任何 `writer=True` 家族使用只读或无写入器
+  限定，并要求正向双向表述；`prek.toml` 的钩子也覆盖这些页面。
+
 ### [v0.20.3] — 2026-12-25
 
 <details markdown="1">
@@ -74,7 +81,8 @@ status: new
   DTD 拒绝与嵌套多字节名称/实体。target 已注册进 `fuzz/Cargo.toml` 与 CI matrix，
   `seed_reach` 将其与 `parse_schema` 一并归入 `EXPLAINED_ABSENT` —— 两路都是 `let _ =`，
   被拒绝的 seed 仍会到达「两路不崩」断言。质量矩阵现在把 XML 的 fuzz parse 记为 `yes`；
-  只读引擎本身未改动。
+  只读引擎本身未改动——此说法仅适用于 v0.20.0 时代的仅读引擎；XML 写回与 C0/C1/C2 分层往返
+  同在本版本发布，见上方 `to_ini` 与 `to_xml` 条目。
 
 - **CSV 的读写契约由两个 fuzz target 分别守护** ——
   `fuzz/fuzz_targets/parse_csv.rs` 要求 `from_csv` 接受的每棵树都能被 `to_csv_text` 写出、
@@ -172,7 +180,8 @@ status: new
   现已与引擎及四语格式指南一致。仅注释改动，行为不变。
 - **补齐 XML 文档的只读契约声明** —— 四语格式指南补上引擎一直在做的第 7 项规范化（属性间
   空白），四语 pyq 指南的转换示例补上 `pyq from-xml`，front matter 同时列出 CSV/TSV 与
-  XML。引擎行为未变，所有 XML 示例仍可运行且输出与注释一致。
+  XML。引擎行为未变，所有 XML 示例仍可运行且输出与注释一致。该只读契约仅指 v0.20.0 时代范围；
+  v0.20.3 的双向 XML 契约与七项规范化见上方 `to_xml` 条目。
 - **列名为 U+FEFF 的 CSV 列不再被当成文档 BOM** —— `must_quote` 过去给分隔符、引号、换行与
   边缘空白加引号，却漏了 U+FEFF；于是首列名恰好是 BOM 时会被原样写到 byte 0，
   下一次读取被当作文档 BOM 剥掉，两个空列名以 `E-CSV-003` 被拒绝（issue #863）。
@@ -206,7 +215,8 @@ status: new
 - **补齐已发布 INI 的对外声明** —— `load_ini` 与 `pyq from-ini` 自 v0.16.0 起就已公开，
   但 README 格式 marker、包与 storefront 描述以及本地化首页都漏掉了 INI。现在这些声明将
   INI 标为只读，质量矩阵如实把缺席的测试层记为 `no` / `n/a`；文档一致性门禁也会报出
-  storefront 漏掉的已发布格式。
+  storefront 漏掉的已发布格式。将 INI 标为只读仅描述 v0.20.0 时代范围；INI 双向写回与分层往返
+  同在本版本发布，见上方 `to_ini` 条目。
 - **空块标量与未闭合撇号同行时仍保留 chomping 指示符** —— 块头扫描现在只在该行引号确实闭合时
   才开启引用区域。纯量键文本以 `? ` 后的撇号结尾时（`< ? ': |+`），此前会开启一个不存在的
   单引号区域并吞掉 `|+`；第一次发射被重读为 Clip，第二次就丢掉 `+`（issue #852，libFuzzer

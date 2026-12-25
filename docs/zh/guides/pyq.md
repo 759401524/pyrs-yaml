@@ -214,7 +214,7 @@ jq 写 JSON）；yq 的 `-n`、`-e`、`-P`、`--expression`、`--split-exp`、`-
 | 多文档查询流（`-A`：get/fmt/to-json） | ✅ | ✅ |
 | rename / move / frontmatter / `validate`（解析检查） | ✅ | ✅ |
 | 多文档编辑（`-A` 覆盖全部编辑命令，`to-json -A`） | ✅ | ✅ |
-| append / insert / diff / merge / to-csv / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
+| append / insert / diff / merge / to-csv / to-ini / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
 | JSON Schema 校验（`validate --schema`）、to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 两者均经由同一核心 plan/splice 引擎做版式钉死的编辑。对多文档流，`pyq -A` 更进一步：每个文档独立 splice 状态，未触碰的文档和所有 `---` 分隔行逐字节保持原样，布局异常的文档单独回退（`to-json -A` 输出 JSON 数组）。Python CLI 仅存的差异是按注册的 CustomType 校验——那是 Python 层的概念。
