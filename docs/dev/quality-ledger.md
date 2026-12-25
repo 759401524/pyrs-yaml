@@ -16818,9 +16818,11 @@ deep-recursion issue in `dumps` affecting only the `3.11.5` locked for py3.9 and
 upstream in `3.11.6`.
 
 **Dependabot alert filing.** The `uv` entry in `.github/dependabot.yml` watches `uv.lock`, so
-the GitHub Security panel may show up to six unpatched GHSA alerts for `orjson`. Each is
-triaged as "assessed: dev-only / no upstream patch / our usage does not trigger", and none
-blocks merges. CI has no `pip-audit`-style gate.
+the GitHub Security panel may show up to six GHSA alerts for `orjson`: five with no upstream
+patch, plus `GHSA-hx9q-6w63-j58v` (`CVE-2025-67221`), patched in `3.11.6` but still locked
+at `3.11.5` for py3.9. Each is triaged as "assessed: dev-only / no upstream patch for the five
+unfixed CVEs (the sixth is locked below its `3.11.6` fix) / our usage does not trigger", and
+none blocks merges. CI has no `pip-audit`-style gate.
 
 **Decision and exit conditions.** Do not change `pyproject.toml`, `uv.lock`, the `<3.14` cap or
 any code: there is no patched version to upgrade to. Migrating to `meteorjson` was considered
