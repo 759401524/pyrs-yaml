@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: The eleven-crate workspace, four dependency layers and five format engines around one YAML hub, with the gates that keep the description true.
+description: The twelve-crate workspace, four dependency layers and six format engines around one YAML hub, with the gates that keep the description true.
 tags:
   - docs
 status: new
@@ -19,8 +19,8 @@ back. The workspace holds twelve crates in four layers, and every dependency poi
 - **L0 — vocabulary.** `pyrs-ast` owns the node model and the shared errors; `pyrs-schema` owns
   scalar rules with no dependency on any engine.
 - **L1 — events.** `pyrs-event` names the event vocabulary that producers emit and builders read.
-- **L2 — engines.** `pyrs-yaml-core` is the YAML hub; `pyrs-json`, `pyrs-toml`, `pyrs-csv` and
-  `pyrs-xml` are the exchange spokes.
+- **L2 — engines.** `pyrs-yaml-core` is the YAML hub; `pyrs-json`, `pyrs-toml`, `pyrs-csv`,
+  `pyrs-ini` and `pyrs-xml` are the exchange spokes.
 - **L3 — edge.** `pyrs-yaml` is the Python binding and `pyrs-yaml-cli` is the `pyq` command.
 
 Only the direction matters here: a layer may use the one below it, never the reverse, so the graph
@@ -31,7 +31,7 @@ input.
 ```mermaid title="Four layers, one direction"
 graph TB
     L3["L3 · edge — pyrs-yaml, pyrs-yaml-cli"]
-    L2["L2 · engines — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
+    L2["L2 · engines — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-ini, pyrs-xml"]
     L1["L1 · events — pyrs-event"]
     L0["L0 · vocabulary — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
@@ -74,7 +74,7 @@ starts in `pyrs-ast`.
 can be reused on its own. `pyrs-event` names the event vocabulary and reuses the AST's `ScalarStyle`
 and `Tag`, which is what lets an event producer and a node builder agree on what a scalar means.
 
-## Five engines, one hub
+## Six engines, one hub
 
 | Engine | Crate | Format | Role |
 |:--|:--|:--|:--|
@@ -82,19 +82,21 @@ and `Tag`, which is what lets an event producer and a node builder agree on what
 | JSON | `pyrs-json` | JSON, JSONC, JSON5 | exchange spoke with tree-free event producers |
 | TOML | `pyrs-toml` | TOML | exchange spoke with a tree-free event producer |
 | CSV | `pyrs-csv` | CSV, TSV | native exchange spoke |
+| INI | `pyrs-ini` | INI | bidirectional exchange spoke |
 | XML | `pyrs-xml` | XML | bidirectional exchange spoke |
 
 The hub owns the parser, a round-trip serializer, comment-preserving editing primitives and
 splice-based text assembly. A memory-mapped read path is available as an opt-in feature, not a
 default. Internationalised messages and the runtime schema path are `std`-only. CSV and TSV are
-native to their engine, XML has no writer, and the JSON and TOML engines also expose producers that
-emit events without building a tree.
+native to their engine, INI and XML are bidirectional exchange spokes over the shared AST, and the
+JSON and TOML engines also expose producers that emit events without building a tree.
 
-```mermaid title="One editable hub, four exchange spokes"
+```mermaid title="One editable hub, five exchange spokes"
 graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML hub"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
+    INI["pyrs-ini<br/>INI, bidirectional"] --> HUB
     XML["pyrs-xml<br/>XML, bidirectional"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]

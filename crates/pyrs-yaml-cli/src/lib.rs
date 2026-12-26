@@ -477,7 +477,7 @@ pub enum Format {
     Csv,
     /// Tab-separated values: the same engine with a tab where the comma was.
     Tsv,
-    /// Extensible Markup Language: read-only, mapped into the shared AST.
+    /// Extensible Markup Language: bidirectional, mapped into the shared AST.
     Xml,
 }
 

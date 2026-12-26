@@ -9,7 +9,10 @@ status: new
 
 ## チェンジログミラー
 
-チェンジログは特別な構造を持っています: `docs/{en,ja,ko,zh}/changelog.md` はルートの `CHANGELOG.md` をミラーリングしますが、`[Unreleased]` セクションは **ロケールごとに翻訳** され、過去のエントリは英語のままです。
+チェンジログは特別な構造を持っています: ルートの `CHANGELOG.md` が正規の英語ソースであり、
+`docs/{en,ja,ko,zh}/changelog.md` がそれをミラーリングします。5 つのミラーは **公開済みの
+すべてのエントリを完全に翻訳** し（`docs/en/changelog.md` を含む）、`[Unreleased]` は
+先に書いてから翻訳する作業領域です。
 
 ### Structural Parity
 
@@ -18,7 +21,7 @@ status: new
 ### Workflow
 
 1. 最初にルートの `CHANGELOG.md`（英語、正規）にエントリを記述します
-2. 同じ `[Unreleased]` エントリを `docs/{zh,ja,ko}/changelog.md` に翻訳します（`## [Unreleased]` や `### Added` などのバージョンヘッダーは翻訳します）
+2. 同じ `[Unreleased]` エントリを `docs/{en,zh,ja,ko}/changelog.md` に翻訳します（`## [Unreleased]` や `### Added` などのバージョンヘッダーは翻訳します）
 3. 確認します:
 
 ```bash title="ミラーパリティのチェック"
@@ -30,7 +33,7 @@ uv run python scripts/check_changelog_mirrors.py
 | Rule | Description |
 |------|-------------|
 | **Root is canonical** | `CHANGELOG.md` がプライマリの英語ソースです |
-| **Unreleased is translated** | `[Unreleased]` セクションのみロケールごとに異なります |
-| **Historical is English** | 過去のバージョンエントリ（`[v0.x.y]`）はすべてのミラーで英語のままです |
-| **Never partial** | コミット前に 4 つすべてのロケールを一緒に更新する必要があります |
+| **公開済みエントリは全訳** | `docs/en/changelog.md` を含む 5 つのミラーが公開済みの全エントリを翻訳します |
+| **Unreleased は作業領域** | まずルートに記述し、コミットまたはリリース前に 5 つすべてへ翻訳します |
+| **Never partial** | コミット前に 5 つすべてのミラーを一緒に更新する必要があります |
 | **Headers stay** | バージョンヘッダー（`## [Unreleased]`、`### Added` など）はすべてのロケールに存在する必要があります |

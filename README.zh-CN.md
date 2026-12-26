@@ -10,13 +10,13 @@
 
 [![GitHub 分支](https://img.shields.io/github/forks/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![GitHub 关注](https://img.shields.io/github/watchers/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml) [![GitHub 问题](https://img.shields.io/github/issues/Malone-Dev-X/pyrs-yaml)](https://github.com/Malone-Dev-X/pyrs-yaml)
 
-高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、只读 INI 与只读 XML，完美往返，基于 Rust 和 PyO3 构建。
+高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、双向 INI 与双向 XML，完美往返，基于 Rust 和 PyO3 构建。
 <!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->
 
 ## 特性
 
 - **YAML 1.2 合规** — 使用 granit-parser 实现完整 YAML 1.2 支持，原生保留注释
-- **八种格式，同一文档树** — 原生 TOML、JSON、JSONC、JSON5 读取器（`load_*`、`from_*`）与写入器（`to_toml`、`doc.to_json` / `to_jsonc` / `to_json5`）共享 YAML 文档树；只要目标方言能承载，注释与源码写法都会保留。CSV/TSV 作为交换 spoke 加入（`from_csv` / `to_csv` / `load_csv`），行走的始终是源文本，因此 CSV → YAML → CSV 一轮往返可逐字节复现；INI（`load_ini` / `pyq from-ini`）与 XML（`from_xml` / `load_xml`）则只读地映射到同一 AST，本切片没有写入器。YAML 仍是唯一可编辑的表示
+- **八种格式，同一文档树** — 原生 TOML、JSON、JSONC、JSON5 读取器（`load_*`、`from_*`）与写入器（`to_toml`、`doc.to_json` / `to_jsonc` / `to_json5`）共享 YAML 文档树；只要目标方言能承载，注释与源码写法都会保留。CSV/TSV 作为交换 spoke 加入（`from_csv` / `to_csv` / `load_csv`），行走的始终是源文本，因此 CSV → YAML → CSV 一轮往返可逐字节复现；INI（`load_ini` / `to_ini` / `pyq from-ini` / `pyq to-ini`）与 XML（`from_xml` / `load_xml` / `to_xml` / `pyq from-xml` / `pyq to-xml`）则是同一 AST 上的双向交换 spoke，写回承诺树级定点而非逐字节复现。YAML 仍是唯一可编辑的表示
 - **行分隔 JSON** — `load_json_lines(text)` 返回一个 `JsonLines` 迭代器，每行解析为一个文档，因此读取 `.jsonl` / NDJSON 分片时同一时刻只有一条记录是活的
 - **完美往返** — 保留注释、锚点、标签、chomping 指示符、标量样式和流式/块式格式
 - **就地编辑** — 通过 JSONPath 风格路径（`doc.set("$.a.b", v)`）或 `Node` 树 API 编辑已解析文档，不丢失格式
@@ -73,7 +73,7 @@ $ pyrs-yaml to-json config.yaml
 
 ### 原生 CLI（`pyq`）
 
-这些引擎也可以脱离 Python 使用，即 `pyq` 二进制——基于同一 crate 矩阵（`pyrs-yaml-core`、`pyrs-json`、`pyrs-toml`、`pyrs-csv`、`pyrs-xml`）的 jq/yq 风格工具：
+这些引擎也可以脱离 Python 使用，即 `pyq` 二进制——基于同一 crate 矩阵（`pyrs-yaml-core`、`pyrs-json`、`pyrs-toml`、`pyrs-csv`、`pyrs-ini`、`pyrs-xml`）的 jq/yq 风格工具：
 
 ```bash
 cargo install --path crates/pyrs-yaml-cli
@@ -87,7 +87,7 @@ $ pyq diff base.yaml head.yaml          # 语义对比；有差异时退出码 1
 $ pyq merge base.yaml head.yaml         # 右偏深度合并
 ```
 
-命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://Malone-Dev-X.github.io/pyrs-yaml/zh/guides/pyq/)。
+命令：`fmt` / `get` / `set` / `delete` / `rename` / `move` / `append` / `insert` / `sort-keys` / `frontmatter` / `validate` / `diff` / `merge` / `to-json` / `to-toml` / `to-csv` / `to-ini` / `to-xml` / `from-json` / `from-toml` / `from-ini` / `from-csv` / `from-xml` / `completion`。格式按文件扩展名自动识别，`--input jsonc|json5` 可读取 JSONC/JSON5 方言。详见 [pyq 指南](https://Malone-Dev-X.github.io/pyrs-yaml/zh/guides/pyq/)。
 
 ## 环境要求
 
@@ -299,7 +299,8 @@ cfg.name  # "Alice"
 | 合并键（`<<: *alias`） | 解析（可通过 `resolve_merges=False` 关闭） |
 | **TOML / JSON / JSONC / JSON5** | **完整（读取、写入、往返；方言能承载的注释均保留）** |
 | **CSV / TSV** | **通过同一 AST 读写（`from_csv` / `to_csv` / `load_csv`）；行走的是源文本，因此一轮往返逐字节复现原文；列数不齐的行与重名列会被拒绝** |
-| **XML** | **只读（`from_xml` / `load_xml`）；DTD 与实体声明被拒绝；本切片无 `to_xml`** |
+| **INI** | **双向（`load_ini` / `to_ini`、`pyq from-ini` / `pyq to-ini`）；树级往返而非逐字节复现；不可写形状以 `E-INI-001`..`E-INI-004` 拒绝；`[DEFAULT]` 与 A3 续行被规范化** |
+| **XML** | **双向（`from_xml` / `load_xml` / `to_xml`、`pyq from-xml` / `pyq to-xml`）；DTD 与实体声明被拒绝；树级往返，非逐字节复现** |
 | **事件流** | **五种格式（YAML / TOML / JSON / JSONC / JSON5）支持 `parse_stream(format=...)`** |
 | **NumPy ndarray** | **完整（0 维到 N 维）** |
 | **JSON Schema 校验** | **完整** |

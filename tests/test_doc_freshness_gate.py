@@ -34,8 +34,10 @@ FACE_PATHS = (
     "crates/pyrs-yaml/src/lib.rs",
     "python/pyrs_yaml/__init__.py",
 )
-SEVEN_PROSE = "YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and read-only XML with perfect round-trip support"
-INI_PROSE = "YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, read-only INI and read-only XML with perfect round-trip support"
+SEVEN_PROSE = "YAML, TOML, JSON, JSONC, JSON5, CSV/TSV and bidirectional XML with perfect round-trip support"
+INI_PROSE = (
+    "YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, bidirectional INI and bidirectional XML with perfect round-trip support"
+)
 INI_MARKER = "<!-- formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->"
 INI_RELEASED = "<!-- released-formats: YAML, TOML, JSON, JSONC, JSON5, CSV/TSV, INI, XML -->"
 
@@ -52,6 +54,13 @@ def storefront_text(rel: str, prose: str = SEVEN_PROSE) -> str:
     return f'"""\npyrs-yaml: {prose}.\n\nbody\n"""\n'
 
 
+def capability_text(rel: str, prose: str = SEVEN_PROSE) -> str:
+    """A minimal outward capability page for R5's controlled scope."""
+    if rel.startswith("docs/"):
+        return f"---\ntitle: {rel}\ndescription: {prose}\n---\n\n{prose}\n"
+    return f"# {rel}\n\n{prose}\n"
+
+
 FAKE_MATRIX = textwrap.dedent(
     """\
     # The suite supports 3.8, where `str | None` in an annotation is evaluated at class
@@ -66,9 +75,10 @@ FAKE_MATRIX = textwrap.dedent(
         crate: str | None
         crosslib_stem: str | None
         # Defaults keep every existing three-field row on the legacy crosslib rule. A new test
-        # can model the shipped, reader-only INI row with `fragment` + `outward_format`.
+        # can model the shipped INI row with `fragment` + `outward_format`.
         fragment: str = "unknown"
         outward_format: bool = False
+        writer: bool = True
 
     FORMAT_ROWS = (
         FormatRow("YAML", "pyrs-yaml-core", "yaml"),
@@ -100,13 +110,14 @@ def make_tree(
     released=RELEASED,
     planned="| CSV/TSV | Shipped in v0.20.0 |\n",
     scope="v0.20.1",
+    prose=SEVEN_PROSE,
 ):
-    """A minimal tree with the same four governed pages and a stub FORMAT_ROWS truth source."""
+    """A minimal green tree with the governed pages and a stub FORMAT_ROWS truth source."""
     scripts = tmp_path / "scripts"
     scripts.mkdir(exist_ok=True)
     (scripts / "quality_matrix.py").write_text(FAKE_MATRIX, encoding="utf-8")
-    (tmp_path / "README.md").write_text(f"tagline\n{readme}\n", encoding="utf-8")
-    (tmp_path / "README.zh-CN.md").write_text(f"标语\n{readme_zh}\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(f"tagline\n{readme}\n{prose}\n", encoding="utf-8")
+    (tmp_path / "README.zh-CN.md").write_text(f"标语\n{readme_zh}\n{prose}\n", encoding="utf-8")
     (tmp_path / "CHANGELOG.md").write_text(
         f"# Changelog\n\n## [Unreleased]\n\n## [v0.20.0] — 2026-12-05\n{released}\n\nbody\n",
         encoding="utf-8",
@@ -120,13 +131,27 @@ def make_tree(
     for rel in FACE_PATHS:
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(storefront_text(rel), encoding="utf-8")
+        path.write_text(storefront_text(rel, prose), encoding="utf-8")
+    # R5's controlled pages: the two READMEs above plus the four-locale home/architecture pages.
+    for rel in (
+        *(f"docs/{loc}/index.md" for loc in ("en", "zh", "ja", "ko")),
+        *(f"docs/{loc}/contributing/architecture.md" for loc in ("en", "zh", "ja", "ko")),
+    ):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(capability_text(rel, prose), encoding="utf-8")
     return tmp_path
 
 
 def make_ini_tree(tmp_path):
     """A green tree where INI ships without a crosslib module and is declared in every surface."""
-    root = make_tree(tmp_path, readme=INI_MARKER, readme_zh=INI_MARKER, released=INI_RELEASED)
+    root = make_tree(
+        tmp_path,
+        readme=INI_MARKER,
+        readme_zh=INI_MARKER,
+        released=INI_RELEASED,
+        prose=INI_PROSE,
+    )
     matrix = (root / "scripts" / "quality_matrix.py").read_text(encoding="utf-8")
     matrix = matrix.replace(
         'FormatRow("JSON Schema validation", None, None),',
@@ -134,9 +159,6 @@ def make_ini_tree(tmp_path):
         '        FormatRow("INI", "pyrs-yaml-cli", None, fragment="ini", outward_format=True),',
     )
     (root / "scripts" / "quality_matrix.py").write_text(matrix, encoding="utf-8")
-    for rel in FACE_PATHS:
-        path = root / rel
-        path.write_text(storefront_text(rel, INI_PROSE), encoding="utf-8")
     return root
 
 
@@ -283,13 +305,127 @@ def test_a_declared_ini_reddens_when_a_storefront_drops_it(tmp_path):
 
     path = root / "pyproject.toml"
     original = path.read_text(encoding="utf-8")
-    path.write_text(original.replace("read-only INI and ", ""), encoding="utf-8")
+    path.write_text(original.replace("bidirectional INI and ", ""), encoding="utf-8")
     result = run(root)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "pyproject.toml description omits shipped formats: ['ini']" in result.stderr, result.stderr
 
     path.write_text(original, encoding="utf-8")
     assert run(root).returncode == 0, "restoring the description must take the gate back to green"
+
+
+# ── R5: capability qualifiers, derived from FORMAT_ROWS.writer ────────────────────
+
+
+def test_r5_writer_families_are_derived_from_format_rows(gate, tmp_path):
+    root = make_ini_tree(tmp_path)
+    assert gate.writer_families(root) == {"yaml", "json", "toml", "csv", "xml", "ini"}
+    matrix = (root / "scripts" / "quality_matrix.py").read_text(encoding="utf-8")
+    matrix = matrix.replace(
+        'FormatRow("INI", "pyrs-yaml-cli", None, fragment="ini", outward_format=True),',
+        'FormatRow("INI", "pyrs-yaml-cli", None, fragment="ini", outward_format=True, writer=False),',
+    )
+    (root / "scripts" / "quality_matrix.py").write_text(matrix, encoding="utf-8")
+    assert "ini" not in gate.writer_families(root)
+
+
+@pytest.mark.parametrize(
+    "bad_prose",
+    [
+        "read-only INI and read-only XML",
+        "INI and XML read into the same AST without a writer in this slice",
+        "XML has no writer, and no `to_xml` is provided",
+        "INI 只读\uff0c本切片无 `to_ini`",
+        "読み取り専用 INI、읽기 전용 INI",
+    ],
+)
+def test_r5_a_read_only_claim_on_a_writer_family_is_caught(tmp_path, bad_prose):
+    """The exact v0.20.3 drift: family names present, but the capability qualifier contradicts writer=True."""
+    root = make_ini_tree(tmp_path)
+    assert run(root).returncode == 0, "the fully declared tree must start green"
+
+    path = root / "pyproject.toml"
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original.replace("bidirectional INI and bidirectional XML", bad_prose), encoding="utf-8")
+    result = run(root)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "contradicts writer capabilities" in result.stderr, result.stderr
+
+    path.write_text(original, encoding="utf-8")
+    assert run(root).returncode == 0, "restoring the capability claim must take the gate back to green"
+
+
+@pytest.mark.parametrize(
+    "rel",
+    ["pyproject.toml", "README.md", "docs/en/index.md", "docs/zh/contributing/architecture.md"],
+)
+def test_r5_dropping_the_bidirectional_claim_is_caught(tmp_path, rel):
+    """Deleting the positive wording without adding a negative qualifier must still redden."""
+    root = make_ini_tree(tmp_path)
+    assert run(root).returncode == 0, "the fully declared tree must start green"
+
+    path = root / rel
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original.replace("bidirectional", ""), encoding="utf-8")
+    result = run(root)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "omits a positive bidirectional claim" in result.stderr, result.stderr
+
+    path.write_text(original, encoding="utf-8")
+    assert run(root).returncode == 0, "restoring the claim must take the gate back to green"
+
+
+def test_r5_legitimate_read_only_contexts_stay_quiet(tmp_path):
+    """`MergedView`, historical changelogs and the external `iniconfig` oracle are not format claims."""
+    root = make_ini_tree(tmp_path)
+    readme = root / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8") + "\n`doc.merged()` returns a read-only `MergedView` over YAML.\n",
+        encoding="utf-8",
+    )
+    changelog = root / "CHANGELOG.md"
+    changelog.write_text(
+        changelog.read_text(encoding="utf-8")
+        + "\nHistorical note: the external `iniconfig` oracle is a read-only INI reader.\n",
+        encoding="utf-8",
+    )
+    result = run(root)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_r5_a_writer_false_family_is_not_policed(tmp_path):
+    """A `writer=False` family may honestly be described as read-only; only writer=True is gated."""
+    root = make_ini_tree(tmp_path)
+    matrix = (root / "scripts" / "quality_matrix.py").read_text(encoding="utf-8")
+    matrix = matrix.replace(
+        'FormatRow("INI", "pyrs-yaml-cli", None, fragment="ini", outward_format=True),',
+        'FormatRow("INI", "pyrs-yaml-cli", None, fragment="ini", outward_format=True, writer=False),',
+    )
+    (root / "scripts" / "quality_matrix.py").write_text(matrix, encoding="utf-8")
+    path = root / "pyproject.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("bidirectional INI", "read-only INI"),
+        encoding="utf-8",
+    )
+    result = run(root)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("rel", ["docs/en/index.md", "docs/zh/contributing/architecture.md"])
+def test_r5_a_missing_capability_page_is_a_refusal_not_a_pass(tmp_path, rel):
+    root = make_ini_tree(tmp_path)
+    (root / rel).unlink()
+    result = run(root)
+    assert result.returncode == 2
+    assert "cannot measure" in result.stderr
+
+
+def test_r5_a_missing_capability_declaration_is_a_refusal_not_a_pass(tmp_path):
+    root = make_ini_tree(tmp_path)
+    (root / "zensical.toml").write_text('[project]\nsite_name = "pyrs-yaml"\n', encoding="utf-8")
+    result = run(root)
+    assert result.returncode == 2
+    assert "cannot measure" in result.stderr
 
 
 # ── the shapes that must stay quiet ─────────────────────────────────────────────

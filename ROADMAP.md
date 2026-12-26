@@ -36,8 +36,9 @@ Python layer (flexible, ecosystem-friendly)          Rust layer (fast, safe, det
 | **Python layer** | API design, ecosystem integration, user interaction | Dynamic typing, decorators, introspection, Python toolchain |
 
 The format engines are peers over one AST: `pyrs-yaml-core` (YAML), `pyrs-json` (JSON/JSONC/JSON5),
-`pyrs-toml` (TOML), `pyrs-csv` (CSV/TSV) and `pyrs-xml` (read-only XML). YAML is the editable
-representation; the four others are exchange spokes. `pyq` exposes the same matrix without Python.
+`pyrs-toml` (TOML), `pyrs-csv` (CSV/TSV), `pyrs-ini` (bidirectional INI) and `pyrs-xml`
+(bidirectional XML). YAML is the editable representation; the other five are exchange spokes over
+the same hub. `pyq` exposes the same matrix without Python.
 
 **Data ownership**: `Node` is a borrowed reference into `YamlDocument`'s AST. `Node` is invalid when
 `YamlDocument` is garbage-collected. `Node` must not outlive its parent document.
@@ -45,6 +46,9 @@ representation; the four others are exchange spokes. `pyq` exposes the same matr
 ---
 
 ## Released
+
+**Upgrading:** from v0.20.0/v0.20.1, check the v0.20.1 BREAKING `pyq --input json` migration and
+the v0.20.3 layered C0/C1/C2 INI/XML round-trip contract in `CHANGELOG.md`.
 
 | Version | Date | Changelog |
 |---------|------|-----------|
@@ -149,7 +153,7 @@ representation, exactly as TOML and JSON are.
 | Item | State | Notes |
 |:-----|:------|:------|
 | CSV/TSV reading and writing | Shipped in v0.20.0 | A `pyrs-csv` engine crate beside `pyrs-json` and `pyrs-toml`: the header row becomes the keys of a sequence of mappings, cells are typed against the YAML core schema, and the cell's source text is what travels, so a CSV → YAML → CSV cycle reproduces the original bytes. A ragged row and a duplicate column name are refused with a position. `pyq from-csv` / `to-csv` and `pyrs_yaml.from_csv` / `to_csv` / `load_csv` are the call sites. |
-| XML reading (read-only) | Shipped in v0.20.0 | Round-trip-first with a custom convention — and not the `@attr` / `#text` family, which this repository cannot use: `@` is a YAML reserved indicator (a parse error) and `#text` is read as a comment (silent data loss). The locked prefix is `+`: `+@attr` / `+content` / `+c_<n>` / `+p_<n>`. Read-only in this slice; `pyq from-xml` and `pyrs_yaml.from_xml` / `load_xml` are the call sites, and a DTD is refused at the markup boundary. A DTD is refused by design, which closes the XXE and entity-expansion surface structurally. |
+| XML reading (read-only at v0.20.0) | Shipped in v0.20.0 | Round-trip-first with a custom convention — and not the `@attr` / `#text` family, which this repository cannot use: `@` is a YAML reserved indicator (a parse error) and `#text` is read as a comment (silent data loss). The locked prefix is `+`: `+@attr` / `+content` / `+c_<n>` / `+p_<n>`. Read-only in the v0.20.0 scope; `pyq from-xml` and `pyrs_yaml.from_xml` / `load_xml` were the call sites, and a DTD is refused at the markup boundary. A DTD is refused by design, which closes the XXE and entity-expansion surface structurally. **v0.20.3 added XML write-back** (`to_xml` / `pyq to-xml`) on this same `+` convention with a tree-level round trip; see §[0.20.3] in `CHANGELOG.md`. |
 
 The two decisions, the refusals and the defence-tier gap are written down in
 [`docs/dev/quality-ledger.md`](docs/dev/quality-ledger.md) as entry `(na)`; the design and its
@@ -194,7 +198,7 @@ redone.
 | Item | Decision | Rationale |
 |:-----|:---------|:----------|
 | `rust-i18n` as the error-message backend | **Deferred then, accepted and closed 2026-12-07 — see (nd)** | Measured on this tree over `cargo metadata`'s resolved graph, following normal edges only and treating a proc-macro crate's subtree as build-time: the wheel reaches **113** crates, and cutting the single `rust-i18n` edge leaves **67** - so **46** crates are compiled and linked for the catalog alone (a second `granit-parser` 1.3.0, `toml`, `serde`/`serde_json`/`serde-saphyr`, `globwalk`/`globset`/`ignore`, `encoding_rs`, `crossbeam-*`), and **58** more sit on the build side. `rust-i18n` 4.2.4 offers two optional features (`load-path`, `log-miss-tr`) and neither removes any of that, because the cone is non-optional. No byte share is claimed for the 3,845,632-byte `.pyd`: symbol attribution needs `cargo-bloat`, which is not a project tool, so this row prices the graph and stops there. |
-| Replacing it | **Not scoped** | The surface is one `t!` call site (`crates/pyrs-yaml-core/src/i18n.rs:106`, the `rust_i18n::t!(key)` inside `format_message`) reached through one external caller (`crates/pyrs-yaml/src/py/convert.rs:16`), over four catalog files (`en`, `ja-JP`, `ko-KR`, `zh-CN`) holding 32 keys each. The minimum substitute is a compile-time key table with the same `%{key}` placeholders plus the env/`locale` detection already written here - and the one locale-parity gate (`scripts/check_i18n.py`) would be rewritten against the new shape, since today it reads the YAML catalog. That is a contained change, bought against a benefit that still has no number in bytes or instructions. Closed 2026-12-07 rather than kept on an unreachable trigger: the budget was never written and the substitute was never built. |
+| Replacing it | **Not scoped** | The surface is one `t!` call site (`crates/pyrs-yaml-core/src/i18n.rs:106`, the `rust_i18n::t!(key)` inside `format_message`) reached through one external caller (`crates/pyrs-yaml/src/py/convert.rs:16`), over four catalog files (`en`, `ja-JP`, `ko-KR`, `zh-CN`) holding 32 keys each as of 2026-12-07 (37 keys after v0.20.3). The minimum substitute is a compile-time key table with the same `%{key}` placeholders plus the env/`locale` detection already written here - and the one locale-parity gate (`scripts/check_i18n.py`) would be rewritten against the new shape, since today it reads the YAML catalog. That is a contained change, bought against a benefit that still has no number in bytes or instructions. Closed 2026-12-07 rather than kept on an unreachable trigger: the budget was never written and the substitute was never built. |
 | The earlier ruling on the second `granit-parser` | **Standing, and not overturned here** | That finding was about the *build* graph; this one walks the *link* graph and finds `granit-parser 1.3.0` reached by a normal edge through `rust-i18n-support`. The two agree only if the crate is dead-stripped before the binary is written, which is exactly the claim a graph walk cannot make. Closing this row needs a symbol-level measurement, not another dependency tree. |
 | The open question "replace `granit-parser` with a 100% YAML 1.2 compliant parser" | **Closed, not deferred** | The revisit rule was overdue on it: the item's own note says "Revisit v0.14.0" and four releases have shipped since, and no item may stay unchecked past two reviews. Its premise is gone rather than unproven — the recorded suite rate is 99.75% (405/406) with the single miss `ZYU8` a deliberate strictness rejection, and `docs/dev/quality-ledger.md` already states the rate is saturated, so more work on this axis buys no compliance. The gap that kept the option alive, eager-parse at 0.42x of `yaml-rs`, is measured in the same record to be the structural cost of strict compliance plus comment and span events — the fidelity this project sells, not slack an in-house scanner gets to drop. Reopening needs a measured premise: a prototype that keeps span and comment events and beats granit on the committed Ir scenarios. Until that probe is paid for, a 3-6 month rewrite is a bet, not a roadmap row. |
 

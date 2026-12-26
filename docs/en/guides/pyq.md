@@ -228,7 +228,7 @@ the copy of itself proves nothing.
 | sort-keys at a path | ✅ | ✅ |
 | Rename / move / frontmatter / `validate` (parse check) | ✅ | ✅ |
 | Multi-document edits (`-A` on every edit command, `to-json -A`) | ✅ | ✅ |
-| append / insert / diff / merge / to-csv / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
+| append / insert / diff / merge / to-csv / to-ini / to-xml / from-csv / from-ini / from-xml / completion | ✅ | — |
 | JSON Schema validation (`validate --schema`), to-jsonc / from-jsonc / to-json5 / from-json5 / compliance | — | ✅ |
 
 Both CLIs edit through the same core plan/splice engine. For streams, `pyq -A` goes one step further: each document gets an independent splice state, so untouched documents - and every `---` separator - keep their exact bytes, and one layout-dirty document falls back alone (`to-json -A` emits a JSON array). The Python CLI's remaining edge is validation against registered CustomTypes, a Python-layer concept.

@@ -1,7 +1,7 @@
 ---
 title: 架构
 lang: zh-CN
-description: pyrs-yaml 的十 crate 工作区、四个依赖层级、围绕 YAML 枢纽的五种格式引擎，以及保证描述不过时的门禁。
+description: pyrs-yaml 的十二 crate 工作区、四个依赖层级、围绕 YAML 枢纽的六种格式引擎，以及保证描述不过时的门禁。
 tags:
   - docs
 status: new
@@ -19,8 +19,8 @@ pyrs-yaml 是一组纯 Rust 引擎，配合 PyO3 绑定与 `pyq` 命令行工具
 
 - **L0 — 词汇。** `pyrs-ast` 持有节点模型与共享错误；`pyrs-schema` 持有不依赖任何引擎的标量规则。
 - **L1 — 事件。** `pyrs-event` 定义事件词表，供事件生产者输出、供节点构建器读取。
-- **L2 — 引擎。** `pyrs-yaml-core` 是 YAML 枢纽；`pyrs-json`、`pyrs-toml`、`pyrs-csv` 与
-  `pyrs-xml` 是交换辐条。
+- **L2 — 引擎。** `pyrs-yaml-core` 是 YAML 枢纽；`pyrs-json`、`pyrs-toml`、`pyrs-csv`、
+  `pyrs-ini` 与 `pyrs-xml` 是交换辐条。
 - **L3 — 边缘。** `pyrs-yaml` 是 Python 绑定，`pyrs-yaml-cli` 是 `pyq` 命令。
 
 这里重要的只有方向：一个层级可以使用它下面的层级，绝不能反向使用，因此依赖图无环。
@@ -30,7 +30,7 @@ pyrs-yaml 是一组纯 Rust 引擎，配合 PyO3 绑定与 `pyq` 命令行工具
 ```mermaid title="四个层级，单一方向"
 graph TB
     L3["L3 · 边缘 — pyrs-yaml, pyrs-yaml-cli"]
-    L2["L2 · 引擎 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
+    L2["L2 · 引擎 — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-ini, pyrs-xml"]
     L1["L1 · 事件 — pyrs-event"]
     L0["L0 · 词汇 — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
@@ -71,7 +71,7 @@ YAML 核心并不拥有第二套 AST。在 `crates/pyrs-yaml-core/src/lib.rs:37`
 `pyrs-event` 定义事件词表并复用 AST 的 `ScalarStyle` 与 `Tag`，这才让事件生产者与节点构建器
 对标量含义达成一致。
 
-## 五种引擎，一个枢纽
+## 六种引擎，一个枢纽
 
 | 引擎 | Crate | 格式 | 角色 |
 |:--|:--|:--|:--|
@@ -79,18 +79,20 @@ YAML 核心并不拥有第二套 AST。在 `crates/pyrs-yaml-core/src/lib.rs:37`
 | JSON | `pyrs-json` | JSON、JSONC、JSON5 | 交换辐条，带无树事件生产者 |
 | TOML | `pyrs-toml` | TOML | 交换辐条，带无树事件生产者 |
 | CSV | `pyrs-csv` | CSV、TSV | 原生交换辐条 |
+| INI | `pyrs-ini` | INI | 双向交换辐条 |
 | XML | `pyrs-xml` | XML | 双向交换辐条 |
 
 枢纽拥有解析器、往返序列化器、保留注释的编辑原语以及基于 splice 的文本拼装。
 内存映射读取路径是可选特性，不是默认行为。国际化消息与运行时 schema 路径仅支持 `std`。
-CSV 与 TSV 由各自的引擎原生处理，XML 没有写入器，JSON 与 TOML 引擎还额外提供
-无需构建树的事件生产者。
+CSV 与 TSV 由各自的引擎原生处理，INI 与 XML 是共享 AST 上的双向交换辐条，JSON 与 TOML
+引擎还额外提供无需构建树的事件生产者。
 
-```mermaid title="一个可编辑枢纽，四条交换辐条"
+```mermaid title="一个可编辑枢纽，五条交换辐条"
 graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML 枢纽"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
+    INI["pyrs-ini<br/>INI，双向"] --> HUB
     XML["pyrs-xml<br/>XML，双向"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]

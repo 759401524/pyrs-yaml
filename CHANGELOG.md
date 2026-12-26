@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Outward capability claims now follow `FORMAT_ROWS.writer`** — the five storefronts, both
+  READMEs and the four-locale home and architecture pages declare INI and XML as bidirectional,
+  matching the `to_ini` / `to_xml` writers shipped in v0.20.3. `scripts/check_doc_freshness.py`
+  adds rule R5 to reject read-only or writerless qualifiers on any `writer=True` family and to
+  require a positive bidirectional claim; `prek.toml` now fires the hook on those pages too.
+
 ## [v0.20.3] — 2026-12-25
 
 <details markdown="1">
@@ -19,12 +27,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in `docs/{en,zh,ja,ko}/license.md` still pointed at the pre-rename account; they now use
   `Malone-Dev-X`, matching the rest of the tree. `tests/test_repository_links.py` rejects old
   repository and documentation URLs in tracked text files and checks the four license mirrors.
-  No version bump in this change.
 
 - **Repository and documentation links follow the renamed GitHub account** — all repository,
   badge, docs, CodSpeed and zread URLs now point to `Malone-Dev-X`; the old documentation
   domain returns 404. Historical GitHub actor names and the author email are unchanged.
-  No version bump in this change.
 
 - **Memory-safety boundary is now a measured contract** — the 11 `unsafe` blocks in the
   workspace (five SSE2 loads, five TOML pointer-alias descents and the opt-in mmap read
@@ -36,7 +42,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `tests/test_memory_boundary.py` proves every failure shape with a mutation test and
   checks the `VALIDATOR_CACHE` ABA strong reference at runtime. A `memory-boundary` CI
   job runs five targeted Miri tests covering every unsafe primitive and joins the
-  merge verdict. No version bump in this change.
+  merge verdict.
 
 - **INI write-back is open: `to_ini` and `pyq to-ini`** — the INI spoke is now
   bidirectional. A new `pyrs-ini` crate migrates the `ini_to_node` reader and adds
@@ -55,7 +61,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `parse_ini` and `ini_roundtrip` — are registered in the CI matrix and seeded,
   and the new crate carries its own unit and property tiers. The quality matrix
   now reads INI `fuzz parse=yes` and `round-trip=yes` with cross-library parity
-  still an honest `n/a`. No version bump in this change.
+  still an honest `n/a`.
 
 - **XML write-back is open: `to_xml` and `pyq to-xml`** — the XML spoke is now
   bidirectional. `pyrs-xml` gains a `no_std` writer that renders the hub's
@@ -71,7 +77,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `xml-serialize-error` key in all four locales. A new `xml_roundtrip` fuzz
   target, N1–N8 property tier, options matrix, ElementTree oracle, spec-table
   writer rows and fixture triples defend the promise. The quality matrix now
-  reads XML `fuzz round trip=yes`; no version bump in this change.
+  reads XML `fuzz round trip=yes`.
 
 - **XML now has a parse-only fuzz target** — `fuzz/fuzz_targets/parse_xml.rs` asks two questions of
   every UTF-8 byte stream: `from_xml` under the default caps (depth 256 / one million nodes), and
@@ -83,7 +89,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   registered in `fuzz/Cargo.toml` and the CI matrix, and `seed_reach` files it under
   `EXPLAINED_ABSENT` beside `parse_schema` — both calls are `let _ =`, so a refused seed still
   reaches the no-panic assertion. The quality matrix now reads `fuzz parse=yes` for XML; the
-  read-only engine itself is unchanged.
+  read-only engine itself is unchanged — a statement scoped to the v0.20.0-era engine. XML
+  write-back and its layered C0/C1/C2 round trip ship in this same release; see the `to_ini` and
+  `to_xml` entries above.
 
 - **CSV has fuzz targets for both halves of its reader/writer contract** —
   `fuzz/fuzz_targets/parse_csv.rs` requires every tree `from_csv` accepts to be writable by
@@ -110,7 +118,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   unexplained or short cancellations and Linux/Windows cancellations stay RED. Consecutive DEGRADED
   verdicts now narrow a positive-evidence macOS leg budget (streak 3 -> 4, 4 -> 3, >= 5 -> 2 floor)
   instead of tripping a hard circuit breaker that deadlocked PR #892's nine reruns; only exceeding
-  the budget is RED. No version bump in this change.
+  the budget is RED.
 - **fuzz rounds now report real execution, surface libFuzzer stats, and use the full budget** —
   `scripts/fuzz_rounds.sh` used to print `no crash in 3 round(s)` after a single clean round,
   discard clean-round logs, and stop on that first clean round, so the clean period spent only
@@ -121,14 +129,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   non-zero exit with explicit compile/startup error markers and no crash artifacts prints the
   log tail to stderr and exits 3 (infrastructure failure), turning false health into an
   explicit CI failure; other non-zero exits remain warnings. `tests/test_fuzz_rounds.py`
-  covers each behaviour. No version bump in this change.
+  covers each behaviour.
 - **wheel-smoke now runs as one serial batch per OS** — the smoke tier used to fan out into
   twelve concurrent legs, six per OS; on PR #887 the `macos-latest, 3.10` leg was cancelled five
   times running with an empty log while its siblings finished in 11-30 s. Each OS now gets one
   runner that installs all six demoted interpreters with `uv` and exercises every dialect on
   each in turn, cutting the layer's concurrency peak from 12 to 2. Every cell and assertion is
   kept: the coverage contract is unchanged, no version is deleted, and the verdict still treats
-  `cancelled` as a refusal. No version bump in this change.
+  `cancelled` as a refusal.
 - **Dependabot's lockfile exemption now follows the PR author, not the event actor** — the
   coupling gate grants `--allow-lockfile-bumps` only to the bot, but `ci.yml` decided who counted
   as the bot from `github.actor`, the *trigger* of the run. On a manual re-run that is the human
@@ -139,14 +147,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   who triggers or re-runs the workflow. The three known serialisations (`app/dependabot`,
   `dependabot[bot]`, `dependabot`) are kept, the exact set the merge gate uses. Any other author
   still owes the note, and the gate still requires every changed path to be lockfile-only, so this
-  is not a privilege grant. No version bump in this change.
+  is not a privilege grant.
 - **Dependabot's lockfile exemption works with the actor GitHub actually sends** — the coupling
   gate grants `--allow-lockfile-bumps` only to the bot, but `ci.yml` matched only the REST spelling
   `dependabot[bot]`. GitHub reports the actor as `app/dependabot`, so the flag was never passed and
   every lockfile-only bump was treated as a product change owing a release note; its required
   check stayed red and the PR could not merge. The step now accepts all three known serialisations
   (`app/dependabot`, `dependabot[bot]`, `dependabot`), the same exact set the merge gate uses. Any
-  other actor still owes the note. No version bump in this change.
+  other actor still owes the note.
 - **Green dependency PRs no longer fail when `main` moves before the merge** — branch protection on
   `main` is strict, so a green `Test matrix (all legs)` is sufficient only on the tip of base. When
   another PR landed after a dependency PR's CI finished, `gh pr merge` refused the now-behind head
@@ -157,7 +165,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   merge failure, a failed update, or a second behind refusal still exits 2; `--explain` never merges
   or updates anything. The workflow now grants `contents: write` as well as `pull-requests: write`:
   updating a PR branch writes the head ref, which a GitHub App token may only do with that scope.
-  No version bump in this change.
 - **Dependency bumps merge again when `gh pr view` reports `OPEN` and `MERGEABLE`** — the gate
   compared the pull request state to lowercase `open` and tested `mergeable` for truthiness,
   while the CLI serialises these fields as the enums `OPEN` (REST: `open`) and
@@ -202,7 +209,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   list the seventh normalisation (inter-attribute whitespace) the engine already applies,
   the four pyq guides show `pyq from-xml` in their conversion examples, and their front
   matter names CSV/TSV and XML. No engine behaviour changed; every XML example still runs
-  with its documented output.
+  with its documented output. That read-only contract was the v0.20.0-era scope; the v0.20.3
+  bidirectional XML contract and its seven normalisations are in the `to_xml` entry above.
 - **A CSV column named with U+FEFF no longer turns into a document mark** — `must_quote` quoted
   the delimiter, quote, line breaks and edge blanks but not U+FEFF, so a first column name that
   was itself a BOM was written at byte zero and stripped by the reader on the next read; the two
@@ -243,6 +251,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   pages still listed the library without INI. The declarations now name INI as read-only; the
   quality matrix registers the format with its missing test tiers recorded as `no`/`n/a` rather
   than implied; and the doc-freshness gate now flags a shipped format that a storefront omits.
+  Naming INI as read-only described the v0.20.0-era scope; INI's bidirectional write-back and
+  layered round trip ship in this same release, see the `to_ini` entry above.
 - **Empty block scalars keep their chomping indicator behind an unmatched apostrophe** — the
   block-header scan now opens a quoted region only when the quote closes on that header line.
   A plain key whose text ends in an apostrophe after `? ` (`< ? ': |+`) used to open a phantom

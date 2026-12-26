@@ -1,7 +1,7 @@
 ---
 title: アーキテクチャ
 lang: ja-JP
-description: pyrs-yaml の 11 クレートから成るワークスペース、4 つの依存レイヤー、YAML ハブを中心とする 5 つのエンジン、そして記述の陳腐化を防ぐゲート。
+description: pyrs-yaml の 12 クレートから成るワークスペース、4 つの依存レイヤー、YAML ハブを中心とする 6 つのエンジン、そして記述の陳腐化を防ぐゲート。
 tags:
   - docs
 status: new
@@ -13,7 +13,7 @@ status: new
 
 pyrs-yaml は PyO3 バインディングと `pyq` CLI を備えた純 Rust のエンジン群です。YAML が唯一
 編集可能なハブであり、他のフォーマットはすべてテキストをハブへ投影し、また戻す交換用の
-スポークです。ワークスペースは 4 つのレイヤーに分かれた 11 クレートで構成され、依存は
+スポークです。ワークスペースは 4 つのレイヤーに分かれた 12 クレートで構成され、依存は
 下方向だけを指します。
 
 ### 4 つのレイヤー
@@ -22,7 +22,7 @@ pyrs-yaml は PyO3 バインディングと `pyq` CLI を備えた純 Rust の�
   依存しないスカラー規則を所有します。
 - **L1 — イベント。** `pyrs-event` が、生産者が発行しビルダーが読み取るイベント語彙を定義します。
 - **L2 — エンジン。** `pyrs-yaml-core` が YAML ハブであり、`pyrs-json`、`pyrs-toml`、
-  `pyrs-csv`、`pyrs-xml` が交換用スポークです。
+  `pyrs-csv`、`pyrs-ini`、`pyrs-xml` が交換用スポークです。
 - **L3 — 周縁。** `pyrs-yaml` が Python バインディング、`pyrs-yaml-cli` が `pyq` コマンドです。
 
 ここで重要なのは方向だけです。あるレイヤーは下のレイヤーを使ってもよく、逆は決してありません。
@@ -33,7 +33,7 @@ pyrs-yaml は PyO3 バインディングと `pyq` CLI を備えた純 Rust の�
 ```mermaid title="4 つのレイヤー、単一の方向"
 graph TB
     L3["L3 · 周縁 — pyrs-yaml, pyrs-yaml-cli"]
-    L2["L2 · エンジン — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-xml"]
+    L2["L2 · エンジン — pyrs-yaml-core, pyrs-json, pyrs-toml, pyrs-csv, pyrs-ini, pyrs-xml"]
     L1["L1 · イベント — pyrs-event"]
     L0["L0 · 語彙 — pyrs-ast, pyrs-schema, pyrs-direct-gate"]
     L3 --> L2
@@ -43,7 +43,7 @@ graph TB
 
 ## ワークスペース構造
 
-ルートの `Cargo.toml` が宣言する 11 のメンバーをレイヤー別に示します。
+ルートの `Cargo.toml` が宣言する 12 のメンバーをレイヤー別に示します。
 
 | クレート | レイヤー | 責務 |
 |:--|:--|:--|
@@ -78,7 +78,7 @@ AST は `pyrs-ast` で定義され、それ以外の場所にはありません�
 再利用します。これによってイベント生産者とノードビルダーがスカラーの意味について
 同じ判断をできます。
 
-## 5 つのエンジン、1 つのハブ
+## 6 つのエンジン、1 つのハブ
 
 | エンジン | クレート | フォーマット | 役割 |
 |:--|:--|:--|:--|
@@ -86,19 +86,21 @@ AST は `pyrs-ast` で定義され、それ以外の場所にはありません�
 | JSON | `pyrs-json` | JSON、JSONC、JSON5 | ツリー不要のイベント生産者を備えた交換スポーク |
 | TOML | `pyrs-toml` | TOML | ツリー不要のイベント生産者を備えた交換スポーク |
 | CSV | `pyrs-csv` | CSV、TSV | ネイティブな交換スポーク |
+| INI | `pyrs-ini` | INI | 双方向の交換スポーク |
 | XML | `pyrs-xml` | XML | 双方向の交換スポーク |
 
 ハブはパーサー、往復シリアライザー、注釈を保持する編集プリミティブ、そしてスプライスによる
 テキスト組立を所有します。メモリマップ読み取り経路はオプションの機能であり、既定では
 ありません。国際化メッセージと実行時スキーマ経路は `std` のみです。CSV と TSV は
-各エンジンでネイティブに扱われ、XML にはライターがなく、JSON と TOML のエンジンは
-ツリーを構築せずにイベントを発行する生産者も公開しています。
+各エンジンでネイティブに扱われ、INI と XML は共有 AST 上の双方向の交換スポークであり、
+JSON と TOML のエンジンはツリーを構築せずにイベントを発行する生産者も公開しています。
 
-```mermaid title="1 つの編集可能なハブ、4 つの交換スポーク"
+```mermaid title="1 つの編集可能なハブ、5 つの交換スポーク"
 graph LR
     JSON["pyrs-json<br/>JSON / JSONC / JSON5"] --> HUB["pyrs-yaml-core<br/>YAML ハブ"]
     TOML["pyrs-toml<br/>TOML"] --> HUB
     CSV["pyrs-csv<br/>CSV / TSV"] --> HUB
+    INI["pyrs-ini<br/>INI、双方向"] --> HUB
     XML["pyrs-xml<br/>XML、双方向"] --> HUB
     HUB --> BIND["pyrs-yaml<br/>Python API"]
     HUB --> CLI["pyrs-yaml-cli<br/>pyq"]

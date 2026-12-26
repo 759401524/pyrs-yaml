@@ -4,7 +4,7 @@ version = "0.20.3"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT OR Apache-2.0"
-description = "pyq - a jq/yq-style command-line tool for YAML, JSON, TOML and INI, powered by the pyrs engine crate matrix"
+description = "pyq - a jq/yq-style command-line tool for YAML, JSON/JSONC/JSON5, TOML, INI, CSV/TSV and XML, powered by the pyrs engine crate matrix"
 
 [[bin]]
 name = "pyq"

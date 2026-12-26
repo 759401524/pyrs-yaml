@@ -389,7 +389,7 @@ name = "README, latest release and roadmap agree with shipped formats"
 language = "system"
 entry = "python scripts/check_doc_freshness.py"
 pass_filenames = false
-files = "^(README\\.md|README\\.zh-CN\\.md|CHANGELOG\\.md|ROADMAP\\.md|scripts/check_doc_freshness\\.py|scripts/quality_matrix\\.py)$"
+files = "^(README\\.md|README\\.zh-CN\\.md|CHANGELOG\\.md|ROADMAP\\.md|pyproject\\.toml|zensical\\.toml|crates/pyrs-yaml/Cargo\\.toml|crates/pyrs-yaml/src/lib\\.rs|python/pyrs_yaml/__init__\\.py|docs/(en|zh|ja|ko)/(index|contributing/architecture)\\.md|scripts/check_doc_freshness\\.py|scripts/quality_matrix\\.py)$"
 priority = "checks"
 
 # A `python_version` cap on a counterparty library is a claim about what PyPI publishes, and five of

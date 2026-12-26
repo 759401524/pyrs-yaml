@@ -1,7 +1,7 @@
 ---
 title: pyrs-yaml
 lang: ja-JP
-description: 高性能な Python ライブラリ。YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、読み取り専用 INI、双方向 XML に対応し、完璧な Round-Trip サポートを備え、Rust と PyO3 で構築されています。
+description: 高性能な Python ライブラリ。YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、双方向 INI、双方向 XML に対応し、完璧な Round-Trip サポートを備え、Rust と PyO3 で構築されています。
 tags:
   - docs
 status: new
@@ -11,7 +11,7 @@ status: new
 
 ## pyrs-yaml
 
-**高性能な Python ライブラリ。YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、読み取り専用 INI、双方向 XML に対応し、完璧な Round-Trip サポートを備え、Rust と PyO3 で構築されています。**
+**高性能な Python ライブラリ。YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、双方向 INI、双方向 XML に対応し、完璧な Round-Trip サポートを備え、Rust と PyO3 で構築されています。**
 
 [:material-rocket-launch: クイックスタート :material-arrow-right:](quick-start.md){ .md-button .md-button--primary }
 [:material-code-braces: API リファレンス](api/reference.md){ .md-button }
@@ -86,3 +86,6 @@ assert doc.to_yaml() == original
 | Serialize (small) | 0.04 ms | 2.2 ms | **55×** |
 | Serialize (medium) | 0.08 ms | 12.6 ms | **159×** |
 | Serialize (large) | 0.17 ms | 30.2 ms | **177×** |
+
+**アップグレード:** v0.20.0/v0.20.1 から移行する際は、v0.20.1 の BREAKING `pyq --input json`
+変更と v0.20.3 の INI/XML 階層 C0/C1/C2 往復契約を [CHANGELOG.md](changelog.md) で確認してください。

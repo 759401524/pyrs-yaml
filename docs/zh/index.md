@@ -1,7 +1,7 @@
 ---
 title: pyrs-yaml
 lang: zh-CN
-description: pyrs-yaml 首页：高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、只读 INI 与双向 XML，完美往返，基于 Rust 和 PyO3 构建。
+description: pyrs-yaml 首页：高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、双向 INI 与双向 XML，完美往返，基于 Rust 和 PyO3 构建。
 tags:
   - docs
 status: new
@@ -11,7 +11,7 @@ status: new
 
 ## pyrs-yaml
 
-**高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、只读 INI 与双向 XML，完美往返，基于 Rust 和 PyO3 构建。**
+**高性能 Python 库，支持 YAML、TOML、JSON、JSONC、JSON5、CSV/TSV、双向 INI 与双向 XML，完美往返，基于 Rust 和 PyO3 构建。**
 
 [:material-rocket-launch: 开始使用 :material-arrow-right:](quick-start.md){ .md-button .md-button--primary }
 [:material-code-braces: 浏览 API 参考](api/reference.md){ .md-button }
@@ -86,3 +86,6 @@ assert doc.to_yaml() == original
 | Serialize (small) | 0.04 ms | 2.2 ms | **55×** |
 | Serialize (medium) | 0.08 ms | 12.6 ms | **159×** |
 | Serialize (large) | 0.17 ms | 30.2 ms | **177×** |
+
+**升级提示：** 从 v0.20.0/v0.20.1 升级时，请查看 v0.20.1 的 BREAKING `pyq --input json` 迁移说明，
+以及 v0.20.3 的 INI/XML 分层 C0/C1/C2 往返契约，见 [CHANGELOG.md](changelog.md)。
