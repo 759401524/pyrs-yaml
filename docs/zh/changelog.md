@@ -20,6 +20,12 @@ status: new
 
 #### 新增
 
+- **发布说明现从规范 changelog 派生** —— `publish.yml` 用
+  `scripts/release_notes.py --tag "$TAG" --notes-file` 取代 `gh release create --generate-notes`，
+  从 `CHANGELOG.md` 提取对应版本的折叠块与 `<summary>`（标签、折叠、摘要或正文缺失时退出 2）。
+  `tests/test_release_notes.py` 锁定提取逻辑与 workflow 接线；`AGENTS.md` 补记 OIDC 可信发布与
+  PyPI 按版本不可变约束，因此滞后的 v0.20.3 summary 只能在下个版本纠正。
+
 - **对外能力声明现由 `FORMAT_ROWS.writer` 派生** —— 五处 storefront、两份 README 与四语首页和架构页
   均将 INI 与 XML 声明为双向，与 v0.20.3 已发布的 `to_ini` / `to_xml` 写入器一致。
   `scripts/check_doc_freshness.py` 新增 R5 规则：禁止对任何 `writer=True` 家族使用只读或无写入器

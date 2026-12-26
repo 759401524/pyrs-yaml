@@ -18,6 +18,13 @@ status: new
 
 #### 추가
 
+- **릴리스 노트가 정식 changelog에서 도출됨** —— `publish.yml`이
+  `gh release create --generate-notes`를 `scripts/release_notes.py --tag "$TAG" --notes-file`로
+  교체해 `CHANGELOG.md`에서 해당 버전의 접힌 블록과 `<summary>`를 추출한다(태그·접기·요약·본문
+  누락 시 종료 코드 2). `tests/test_release_notes.py`가 추출과 workflow 연결을 고정하고
+  `AGENTS.md`에 OIDC 신뢰 게시와 PyPI 버전별 불변성을 기록했다. 오래된 v0.20.3 summary는
+  다음 릴리스에서만 수정할 수 있다.
+
 - **대외 기능 선언이 `FORMAT_ROWS.writer`에서 도출됨** —— 5곳의 storefront, 두 README, 4개 언어의
   홈 및 아키텍처 페이지가 INI와 XML을 양방향으로 선언하여 v0.20.3에 출하된 `to_ini` / `to_xml`
   기록기와 일치한다. `scripts/check_doc_freshness.py`에 R5 규칙을 추가해 `writer=True` 계열에

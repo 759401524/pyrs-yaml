@@ -616,8 +616,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
+          # PR titles are not release notes: v0.20.3's auto-generated body had 36 PR titles
+          # and none of the layered round-trip contract or migration notes. Derive the body
+          # from the canonical English changelog block for this tag instead.
+          python3 scripts/release_notes.py --tag "$TAG" > release-notes.md
           gh release create "$TAG" \
             --title "$TAG" \
-            --generate-notes \
+            --notes-file release-notes.md \
             --verify-tag \
             'pyq-*/*'
