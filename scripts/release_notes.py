@@ -83,7 +83,9 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"cannot derive release notes: {exc}", file=sys.stderr)
         return 2
-    sys.stdout.write(notes)
+    # Windows' cp1252 console cannot encode the arrows and em dashes used in the changelog.
+    # Publish UTF-8 bytes so the script behaves identically on every runner and Python 3.8.
+    sys.stdout.buffer.write(notes.encode("utf-8"))
     return 0
 
 

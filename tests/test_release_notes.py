@@ -30,6 +30,7 @@ def _run(tag: str, text: str | None = None, tmp_path: Path | None = None) -> tup
         [sys.executable, str(SCRIPT), "--tag", tag, "--changelog", str(changelog)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     return proc.returncode, proc.stdout, proc.stderr
