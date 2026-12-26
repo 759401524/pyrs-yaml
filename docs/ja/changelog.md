@@ -18,6 +18,13 @@ status: new
 
 #### 追加
 
+- **リリースノートが正規 changelog から導出されるようになった** —— `publish.yml` は
+  `gh release create --generate-notes` を `scripts/release_notes.py --tag "$TAG" --notes-file`
+  に置き換え、`CHANGELOG.md` から対象バージョンの折りたたみブロックと `<summary>` を抽出する
+  （タグ・折りたたみ・要約・本文の欠落時は終了コード 2）。`tests/test_release_notes.py` が抽出と
+  workflow の接続を固定し、`AGENTS.md` に OIDC 信頼済み公開と PyPI のバージョン不変性を記録した。
+  古い v0.20.3 の summary は次のリリースでしか修正できない。
+
 - **対外能力の記述が `FORMAT_ROWS.writer` から導出されるようになった** —— 5 か所の storefront、
   両 README、4 言語のホームとアーキテクチャページが INI と XML を双方向と宣言し、v0.20.3 で
   出荷された `to_ini` / `to_xml` ライターと一致する。`scripts/check_doc_freshness.py` に R5

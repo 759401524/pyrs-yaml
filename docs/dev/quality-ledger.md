@@ -16843,3 +16843,19 @@ crates plus both lockfiles and the four `__version__` doc mirrors, folds the rel
 five changelogs, and adds the ROADMAP row. No instruction-count baseline was regenerated and no
 compiler pin moved: the release toolchain check and every gate passed against the committed
 baseline, so no drift was accepted.
+
+### (pn) Release notes derive from the canonical changelog, never from PR titles (2026-12-26)
+
+`publish.yml` called `gh release create "$TAG" --generate-notes`, so v0.20.3's GitHub Release
+body was 36 PR titles with none of the C0/C1/C2 layered round trip, the `E-INI-*` / `E-XML-*`
+error codes, the DTD / `[DEFAULT]` / A3 limits, or the v0.20.1 BREAKING migration. The body was
+edited in place (GitHub Release notes are mutable; the tag, attestation and PyPI files are not),
+and the structural fix lands here: `scripts/release_notes.py` extracts the folded released block
+from the root `CHANGELOG.md` for a tag, prepends its `<summary>` line, strips fold and
+`<!-- released-formats: ... -->` markup, and exits 2 when the tag, fold, summary or body is
+missing rather than publishing an empty note. `publish.yml` passes it via `--notes-file` and
+`tests/test_release_notes.py` proves both the extraction and the wiring. `AGENTS.md` now records
+the OIDC trusted-publishing requirement exposed by the GitHub owner rename and PyPI's per-version
+immutability, so the v0.20.3 summary correction is understood to take effect in v0.20.4.
+No compiler pin or instruction-count baseline moved; the first live run of this route is the
+v0.20.4 tag.

@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Release notes now come from the canonical changelog** — `publish.yml` replaced
+  `gh release create --generate-notes` with `scripts/release_notes.py --tag "$TAG" --notes-file`,
+  which extracts the folded released block and `<summary>` from `CHANGELOG.md` (exit 2 when the
+  tag, fold, summary or body is missing). `tests/test_release_notes.py` pins the extraction and
+  the workflow wiring; `AGENTS.md` records OIDC trusted publishing and PyPI per-version
+  immutability, so a stale v0.20.3 summary can only be corrected in the next release.
+
 - **Outward capability claims now follow `FORMAT_ROWS.writer`** — the five storefronts, both
   READMEs and the four-locale home and architecture pages declare INI and XML as bidirectional,
   matching the `to_ini` / `to_xml` writers shipped in v0.20.3. `scripts/check_doc_freshness.py`
